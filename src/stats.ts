@@ -2,7 +2,37 @@
 // fase 2: los mismos datos alimentarán el modelo del jugador.
 
 import { classify, cpLoss, type MoveQuality } from './score';
-import type { GameRecord } from './types';
+import type { GameRecord, MoveRecord } from './types';
+
+export type Phase = 'apertura' | 'medio' | 'final';
+export type Speed = 'rapida' | 'normal' | 'lenta';
+
+/** Pérdida media (cp) y número de jugadas analizadas de un grupo. */
+export interface Bucket {
+  n: number;
+  avgLoss: number | null;
+}
+
+const PIECE_VALUE: Record<string, number> = { q: 9, r: 5, b: 3, n: 3 };
+
+/**
+ * Fase de la partida según la posición previa a la jugada: las 10 primeras
+ * jugadas de cada bando son apertura; con 13 puntos o menos de piezas (sin
+ * contar reyes ni peones) entre los dos bandos, final; el resto, medio juego.
+ */
+export function phaseOf(m: Pick<MoveRecord, 'ply' | 'fenBefore'>): Phase {
+  let material = 0;
+  for (const ch of m.fenBefore.split(' ')[0] ?? '') material += PIECE_VALUE[ch.toLowerCase()] ?? 0;
+  if (m.fenBefore && material <= 13) return 'final';
+  if (m.ply <= 20) return 'apertura';
+  return 'medio';
+}
+
+export function speedOf(timeMs: number): Speed {
+  if (timeMs < 5000) return 'rapida';
+  if (timeMs <= 20000) return 'normal';
+  return 'lenta';
+}
 
 export interface PlayerStats {
   games: number;
@@ -18,6 +48,18 @@ export interface PlayerStats {
   firstMovesWhite: [string, number][];
   /** Respuesta con negras a la primera jugada de la IA -> veces. */
   repliesBlack: [string, number][];
+  /** Dónde pierdes más: por fase y por tiempo que tardaste en jugar. */
+  byPhase: Record<Phase, Bucket>;
+  bySpeed: Record<Speed, Bucket>;
+}
+
+function finish<K extends string>(acc: Record<K, { n: number; sum: number }>): Record<K, Bucket> {
+  const out = {} as Record<K, Bucket>;
+  for (const k of Object.keys(acc) as K[]) {
+    const { n, sum } = acc[k];
+    out[k] = { n, avgLoss: n ? Math.round(sum / n) : null };
+  }
+  return out;
 }
 
 function top(counts: Map<string, number>, n = 5): [string, number][] {
@@ -37,7 +79,11 @@ export function computeStats(games: GameRecord[]): PlayerStats {
     quality: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
     firstMovesWhite: [],
     repliesBlack: [],
+    byPhase: { apertura: { n: 0, avgLoss: null }, medio: { n: 0, avgLoss: null }, final: { n: 0, avgLoss: null } },
+    bySpeed: { rapida: { n: 0, avgLoss: null }, normal: { n: 0, avgLoss: null }, lenta: { n: 0, avgLoss: null } },
   };
+  const phaseAcc = { apertura: { n: 0, sum: 0 }, medio: { n: 0, sum: 0 }, final: { n: 0, sum: 0 } };
+  const speedAcc = { rapida: { n: 0, sum: 0 }, normal: { n: 0, sum: 0 }, lenta: { n: 0, sum: 0 } };
   let timeSum = 0;
   let lossSum = 0;
   let lossN = 0;
@@ -59,6 +105,12 @@ export function computeStats(games: GameRecord[]): PlayerStats {
       if (loss !== undefined) {
         lossSum += loss;
         lossN++;
+        const ph = phaseAcc[phaseOf(m)];
+        ph.n++;
+        ph.sum += loss;
+        const sp = speedAcc[speedOf(m.timeMs)];
+        sp.n++;
+        sp.sum += loss;
       }
       const q = classify(m);
       if (q) s.quality[q]++;
@@ -74,5 +126,7 @@ export function computeStats(games: GameRecord[]): PlayerStats {
   if (lossN) s.avgCpLoss = Math.round(lossSum / lossN);
   s.firstMovesWhite = top(firstW);
   s.repliesBlack = top(replyB);
+  s.byPhase = finish(phaseAcc);
+  s.bySpeed = finish(speedAcc);
   return s;
 }

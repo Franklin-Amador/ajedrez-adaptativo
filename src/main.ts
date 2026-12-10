@@ -221,6 +221,15 @@ async function openHistory() {
   for (const [k, label] of Object.entries(QUALITY_LABEL)) {
     grid.append(row(label, String(s.quality[k as keyof typeof s.quality])));
   }
+  const bucket = (b: { n: number; avgLoss: number | null }) => (b.avgLoss === null ? '—' : `${b.avgLoss} cp (${b.n} jug.)`);
+  grid.append(
+    row('Pérdida en apertura', bucket(s.byPhase.apertura)),
+    row('Pérdida en medio juego', bucket(s.byPhase.medio)),
+    row('Pérdida en finales', bucket(s.byPhase.final)),
+    row('Jugadas rápidas (<5 s)', bucket(s.bySpeed.rapida)),
+    row('Jugadas normales (5-20 s)', bucket(s.bySpeed.normal)),
+    row('Jugadas pensadas (>20 s)', bucket(s.bySpeed.lenta)),
+  );
   if (s.firstMovesWhite.length) grid.append(row('Abres con blancas', s.firstMovesWhite.map(([m, n]) => `${m} ×${n}`).join(', ')));
   if (s.repliesBlack.length) grid.append(row('Respondes con negras', s.repliesBlack.map(([m, n]) => `${m} ×${n}`).join(', ')));
   el.stats.replaceChildren(grid);

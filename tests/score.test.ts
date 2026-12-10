@@ -53,3 +53,36 @@ describe('stats', () => {
     expect(s.repliesBlack).toEqual([['1.d4 Nf6', 1]]);
   });
 });
+
+describe('perfil por fase y velocidad', () => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const MIDDLE = 'r1bq1rk1/pp2bppp/2n2n2/3p4/3P4/2N2N2/PP2BPPP/R1BQ1RK1 w - - 0 12';
+  const ENDING = '8/5pk1/6p1/3R4/8/6P1/5PK1/3r4 w - - 0 40';
+
+  it('clasifica la fase por jugada y material', async () => {
+    const { phaseOf } = await import('../src/stats');
+    expect(phaseOf({ ply: 1, fenBefore: START })).toBe('apertura');
+    expect(phaseOf({ ply: 23, fenBefore: MIDDLE })).toBe('medio');
+    expect(phaseOf({ ply: 79, fenBefore: ENDING })).toBe('final');
+  });
+
+  it('agrupa la pérdida por fase y por tiempo', async () => {
+    const { computeStats } = await import('../src/stats');
+    const g: GameRecord = {
+      id: 'x', schema: 1, startedAt: '', mode: 'vs-ai', playerColor: 'w', aiLevel: 3,
+      result: '0-1', termination: 'checkmate', pgn: '',
+      moves: [
+        mv({ ply: 1, fenBefore: START, timeMs: 2000, evalBefore: { cp: 20 }, evalAfter: { cp: 0 } }),
+        mv({ ply: 23, fenBefore: MIDDLE, timeMs: 3000, evalBefore: { cp: 0 }, evalAfter: { cp: -300 } }),
+        mv({ ply: 79, fenBefore: ENDING, timeMs: 30000, evalBefore: { cp: 0 }, evalAfter: { cp: -40 } }),
+      ],
+    };
+    const s = computeStats([g]);
+    expect(s.byPhase.apertura).toEqual({ n: 1, avgLoss: 20 });
+    expect(s.byPhase.medio).toEqual({ n: 1, avgLoss: 300 });
+    expect(s.byPhase.final).toEqual({ n: 1, avgLoss: 40 });
+    expect(s.bySpeed.rapida).toEqual({ n: 2, avgLoss: 160 });
+    expect(s.bySpeed.lenta).toEqual({ n: 1, avgLoss: 40 });
+    expect(s.bySpeed.normal.avgLoss).toBeNull();
+  });
+});
