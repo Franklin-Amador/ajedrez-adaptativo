@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d2a2f" />
+    <meta name="description" content="Ajedrez contra una IA que aprende de tu forma de jugar." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>Ajedrez Adaptativo</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Ajedrez <span>Adaptativo</span></h1>
+      <button id="btn-history" class="ghost" type="button">Historial</button>
+    </header>
+
+    <main class="layout">
+      <div id="board" class="board-wrap"></div>
+      <aside class="panel">
+        <div class="status-row">
+          <span id="turn-dot" class="dot" aria-hidden="true"></span>
+          <p id="status" role="status">Cargando motor…</p>
+        </div>
+        <p id="meta" class="meta"></p>
+        <ol id="moves" class="moves" aria-label="Jugadas"></ol>
+        <div class="actions">
+          <button id="btn-new" type="button">Nueva partida</button>
+          <button id="btn-flip" class="ghost" type="button" title="Girar tablero">Girar</button>
+          <button id="btn-resign" class="ghost danger" type="button">Rendirse</button>
+        </div>
+      </aside>
+    </main>
+
+    <dialog id="dlg-new">
+      <form method="dialog" class="sheet">
+        <h2>Nueva partida</h2>
+        <fieldset class="segmented">
+          <legend>Juegas con</legend>
+          <label><input type="radio" name="color" value="w" checked /><span>Blancas</span></label>
+          <label><input type="radio" name="color" value="random" /><span>Al azar</span></label>
+          <label><input type="radio" name="color" value="b" /><span>Negras</span></label>
+        </fieldset>
+        <label class="level">
+          <span>Nivel de la IA: <output id="level-out">3</output> / 8</span>
+          <input id="level" name="level" type="range" min="1" max="8" value="3" />
+        </label>
+        <div class="actions">
+          <button value="cancel" class="ghost" type="submit" formnovalidate>Cancelar</button>
+          <button value="start" type="submit">Empezar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-promo">
+      <div class="sheet">
+        <h2>Coronar</h2>
+        <div id="promo-choices" class="promo"></div>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-history">
+      <div class="sheet wide">
+        <h2>Tu historial</h2>
+        <div id="stats"></div>
+        <h3>Partidas</h3>
+        <ul id="game-list" class="game-list"></ul>
+        <div class="actions">
+          <button id="btn-export-json" class="ghost" type="button">Exportar JSON</button>
+          <button id="btn-export-pgn" class="ghost" type="button">Exportar PGN</button>
+          <button id="btn-close-history" type="button">Cerrar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

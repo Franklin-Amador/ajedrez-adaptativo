@@ -1,0 +1,85 @@
+# Ajedrez Adaptativo — arquitectura y plan
+
+Objetivo: un ajedrez propio, instalable en el teléfono, con una IA que aprende
+**tu** forma de jugar y la explota, y con partidas entre personas.
+
+## Decisiones tomadas (fase 1)
+
+| Tema | Decisión | Por qué |
+|---|---|---|
+| Plataforma | **PWA** (web instalable), responsiva | Un solo código para PC y el Pixel; se instala desde Chrome sin Play Store. |
+| Dónde corre la IA | **En el dispositivo** (Stockfish 19 *lite* compilado a WASM, 1,8 MB) | Quieres jugar con el PC apagado: la IA no puede depender de un servidor tuyo. |
+| Reglas | **chess.js** (librería, no motor propio) | Escribir reglas (enroque, al paso, tablas) es trabajo sin valor diferencial y fuente de errores. |
+| Motor | **Stockfish** (GPLv3) con *Skill Level*, en 8 niveles | Juego regulable y, sobre todo, un **análisis fiable** de tus errores, que es la base del ML. |
+| Registro | **IndexedDB** en el dispositivo, guardado jugada a jugada, exportable a JSON/PGN | Sin servidor y sin pérdida si Android cierra la app. |
+| Frontend | Vite + TypeScript sin framework; tablero y piezas SVG propios | Ligero (≈20 KB gzip de JS propio) y sin dependencias que mantener. |
+
+Consecuencia de licencia: Stockfish es GPLv3. Si algún día distribuyes la app,
+el proyecto entero debe ser GPL (ya está declarado así en `package.json`).
+
+## Qué se registra por jugada (`src/types.ts`)
+
+`san`, `uci`, FEN previa, **tiempo de decisión** (descontando la app en segundo
+plano), **evaluación antes y después** (motor a fuerza completa, profundidad
+11) y **mejor jugada según el motor**. De ahí salen la pérdida en centipeones
+y la clasificación de cada jugada (mejor / buena / imprecisión / error / error
+grave). Las partidas dejadas a medias quedan como `abandoned`, porque también
+dicen algo del jugador.
+
+## Fase 2 — aprendizaje (lo realista primero)
+
+Sé honesto con el volumen de datos: una persona juega quizá 5-20 partidas por
+semana, es decir unas 300-600 jugadas tuyas al mes. Eso **no** alcanza para
+entrenar una red neuronal de estilo propia (Maia, el referente académico, usó
+millones de partidas por nivel de ELO). Sí alcanza para modelos estadísticos.
+
+**2a. Perfil del jugador (sin entrenamiento, se calcula en el dispositivo)**
+- Árbol de aperturas: qué juegas y cómo respondes, con frecuencias.
+- Debilidades por tipo de posición: pérdida media según fase (apertura, medio
+  juego, final), material sobre el tablero, si hay jaques o capturas
+  disponibles, rey enrocado o no, etc.
+- Tiempo: jugadas rápidas con mucha pérdida = impulsividad; dónde te atascas.
+
+**2b. IA que explota el perfil (la parte interesante)**
+- *Libro anti-jugador*: en la apertura la IA elige las líneas donde
+  históricamente pierdes más centipeones o te desvías antes.
+- *Búsqueda con modelo del oponente*: en lugar de minimax puro (asume que
+  respondes perfecto), la IA pide a Stockfish sus N mejores jugadas (MultiPV) y
+  para cada una estima tu respuesta probable con el perfil. Prefiere jugadas
+  objetivamente sanas que te lleven a tus posiciones débiles. Esto es lo que
+  convierte "jugar fuerte" en "jugar contra ti".
+- Se puede medir: tu pérdida media contra la IA explotadora frente a la
+  normal, al mismo nivel.
+
+**2c. Opcional, con más datos: modelo de predicción de jugadas**
+- Ajustar (fine-tuning) un modelo pequeño ya entrenado, del estilo de Maia, a
+  tus partidas, o entrenar un clasificador ligero (scikit-learn/LightGBM) sobre
+  rasgos de la posición. Se entrena en Python en el PC con el JSON exportado y
+  se exporta a ONNX o a JSON para que lo use la PWA. No hace falta GPU ni
+  datasets enormes; sin embargo, antes de descargar cualquier modelo o dataset
+  grande hay que avisar (disco).
+
+## Fase 3 — multijugador
+
+- **3a. Red local (para probar):** un servidor pequeño de WebSockets (Node o
+  Python) en el PC; los dispositivos del mismo Wi-Fi se conectan, crean una
+  sala con código y juegan. El servidor valida cada jugada con chess.js.
+- **3b. En línea "siempre disponible":** el PC no sirve como servidor
+  permanente. Opciones baratas: Cloudflare Workers + Durable Objects (una sala =
+  un objeto; capa gratuita generosa), o un VPS pequeño. Hace falta: cuentas o al
+  menos identificadores anónimos, reconexión, relojes en el servidor y
+  emparejamiento por ELO. Es el doble de trabajo que la red local; conviene
+  hacerlo después de validar 3a.
+- Asíncrono (por correspondencia) es una alternativa más simple que encaja con
+  "jugar en cualquier momento" sin necesitar que ambos estéis conectados.
+
+## Riesgos y compensaciones
+
+- El motor *lite* es más débil que Stockfish completo, pero sigue siendo muy
+  superior a cualquier humano aficionado; para analizar y para jugar sobra.
+- El análisis por jugada (≈0,7 s) consume batería en el teléfono. Si molesta,
+  se puede bajar la profundidad o analizar al terminar la partida.
+- El modo sin conexión (service worker) solo funciona servido por HTTPS o en
+  `localhost`. Para instalarla en el teléfono hay que publicarla en un hosting
+  estático con HTTPS (GitHub Pages, Cloudflare Pages: gratis). Por `http://IP-del-PC`
+  en la red local se puede **jugar**, pero no instalar.

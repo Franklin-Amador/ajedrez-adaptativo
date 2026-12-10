@@ -1,0 +1,121 @@
+// Envoltorio del motor Stockfish (build WASM "lite single-thread", que corre
+// en cualquier navegador sin cabeceras especiales) dentro de un Web Worker.
+// Todas las peticiones se encolan: el motor solo hace una cosa a la vez.
+
+import type { Color, Score } from './types';
+import { fromUci } from './score';
+
+export interface SearchResult {
+  bestUci: string;
+  score?: Score; // desde el punto de vista de las blancas
+}
+
+interface LevelSpec {
+  skill: number; // "Skill Level" de Stockfish, 0-20
+  movetime: number; // ms
+  depth: number;
+}
+
+/** Niveles 1-8 de la IA "normal" (en la fase 2 se sumará la explotación). */
+export const LEVELS: LevelSpec[] = [
+  { skill: 0, movetime: 80, depth: 2 },
+  { skill: 3, movetime: 120, depth: 4 },
+  { skill: 6, movetime: 200, depth: 6 },
+  { skill: 9, movetime: 300, depth: 8 },
+  { skill: 12, movetime: 400, depth: 10 },
+  { skill: 15, movetime: 600, depth: 12 },
+  { skill: 18, movetime: 800, depth: 14 },
+  { skill: 20, movetime: 1200, depth: 18 },
+];
+
+/** Análisis a fuerza completa, usado para registrar evaluaciones. */
+const ANALYSIS = { depth: 11, movetime: 700 };
+
+export class Engine {
+  private worker: Worker;
+  private queue: Promise<unknown> = Promise.resolve();
+  private listener: ((line: string) => void) | null = null;
+  readonly ready: Promise<void>;
+
+  constructor() {
+    const url = new URL('engine/stockfish-19-lite-single.js', document.baseURI);
+    this.worker = new Worker(url);
+    this.worker.onmessage = (ev: MessageEvent) => {
+      const line = typeof ev.data === 'string' ? ev.data : String(ev.data);
+      this.listener?.(line);
+    };
+    this.ready = this.enqueue(async () => {
+      await this.waitFor('uci', (l) => l === 'uciok');
+      await this.sync();
+    });
+  }
+
+  private enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job, job);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private send(cmd: string) {
+    this.worker.postMessage(cmd);
+  }
+
+  private waitFor(cmd: string | null, done: (line: string) => boolean, onLine?: (l: string) => void) {
+    return new Promise<string>((resolve) => {
+      this.listener = (line) => {
+        onLine?.(line);
+        if (done(line)) {
+          this.listener = null;
+          resolve(line);
+        }
+      };
+      if (cmd) this.send(cmd);
+    });
+  }
+
+  private sync() {
+    return this.waitFor('isready', (l) => l === 'readyok');
+  }
+
+  newGame() {
+    return this.enqueue(async () => {
+      this.send('ucinewgame');
+      await this.sync();
+    });
+  }
+
+  private search(fen: string, skill: number, go: string): Promise<SearchResult> {
+    return this.enqueue(async () => {
+      const side = fen.split(' ')[1] as Color;
+      this.send(`setoption name Skill Level value ${skill}`);
+      this.send(`position fen ${fen}`);
+      await this.sync();
+      let score: Score | undefined;
+      const last = await this.waitFor(go, (l) => l.startsWith('bestmove'), (l) => {
+        // Nos quedamos con la última puntuación de la línea principal.
+        if (!l.startsWith('info') || / multipv [2-9]/.test(l)) return;
+        const m = / score (cp|mate) (-?\d+)/.exec(l);
+        if (m && !/ (lowerbound|upperbound)/.test(l)) {
+          score = fromUci(m[1] as 'cp' | 'mate', Number(m[2]), side);
+        }
+      });
+      const bestUci = last.split(' ')[1];
+      return { bestUci, score };
+    });
+  }
+
+  /** Jugada de la IA con la fuerza del nivel (1-8). */
+  play(fen: string, level: number): Promise<SearchResult> {
+    const spec = LEVELS[Math.min(Math.max(level, 1), LEVELS.length) - 1];
+    return this.search(fen, spec.skill, `go depth ${spec.depth} movetime ${spec.movetime}`);
+  }
+
+  /** Evaluación objetiva de una posición (para el registro y el ML). */
+  analyse(fen: string): Promise<SearchResult> {
+    return this.search(fen, 20, `go depth ${ANALYSIS.depth} movetime ${ANALYSIS.movetime}`);
+  }
+
+  terminate() {
+    this.worker.terminate();
+  }
+}
