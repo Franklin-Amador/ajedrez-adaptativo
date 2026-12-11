@@ -98,7 +98,7 @@ reescribirla. Las partidas contra personas se registran y se analizan en el
 dispositivo, pero sin marcas en vivo (serían una ayuda injusta). Falta: reloj,
 revancha y emparejamiento.
 
-**Estado (3b hecha en código, falta publicar):** `worker/index.js` enruta
+**Estado (3b publicada el 2026-12-10 en https://ajedrez-adaptativo.joelamador55.workers.dev):** `worker/index.js` enruta
 `/ws?room=CÓDIGO` al Durable Object de esa sala (`idFromName`), que usa la
 API de hibernación de WebSockets (no cuesta mientras nadie juega) y guarda la
 sala en su almacenamiento SQLite tras cada cambio. Ambos servidores comparten
