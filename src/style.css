@@ -122,11 +122,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   border-radius: 10px;
   max-height: 9rem;
   overflow-y: auto;
+  overflow-x: hidden;
   font-variant-numeric: tabular-nums;
-  columns: 2;
   font-size: 0.95rem;
 }
-@media (min-width: 900px) { .moves { max-height: none; flex: 1; columns: 1; } }
+@media (min-width: 900px) { .moves { max-height: none; flex: 1; } }
 .moves li { padding: 0.1rem 0; break-inside: avoid; }
 .moves li span { display: inline-block; min-width: 4.2rem; }
 .moves .mine { color: var(--accent); }
@@ -172,3 +172,82 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .stat span { color: var(--muted); font-size: 0.8rem; }
 .game-list { margin: 0; padding: 0; list-style: none; max-height: 30dvh; overflow-y: auto; font-size: 0.9rem; }
 .game-list li { padding: 0.4rem 0; border-bottom: 1px solid var(--surface-2); }
+
+/* --- Calidad de las jugadas */
+:root {
+  --q-brilliant: #4fc3d9;
+  --q-best: #7cc46a;
+  --q-good: #9fb0b3;
+  --q-inaccuracy: #e6c35c;
+  --q-mistake: #e8944a;
+  --q-blunder: #d9705f;
+}
+.badge circle { stroke: #13191c; stroke-width: 3; }
+.badge text { font-size: 20px; font-weight: 800; fill: #13191c; }
+.badge { transform-box: fill-box; transform-origin: center; animation: pop 0.25s ease-out; }
+@keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .badge { animation: none; } }
+.badge.brilliant circle { fill: var(--q-brilliant); }
+.badge.best circle { fill: var(--q-best); }
+.badge.good circle { fill: var(--q-good); }
+.badge.inaccuracy circle { fill: var(--q-inaccuracy); }
+.badge.mistake circle { fill: var(--q-mistake); }
+.badge.blunder circle { fill: var(--q-blunder); }
+
+.moves b.q { margin-left: 0.15rem; font-size: 0.85em; }
+.q.brilliant { color: var(--q-brilliant); }
+.q.best { color: var(--q-best); }
+.q.inaccuracy { color: var(--q-inaccuracy); }
+.q.mistake { color: var(--q-mistake); }
+.q.blunder { color: var(--q-blunder); }
+.moves .jump { cursor: pointer; border-radius: 4px; padding: 0 0.2rem; }
+.moves .jump:hover { background: var(--bg); }
+.moves .current { background: var(--accent); color: #1b1410 !important; }
+.moves .current b.q { color: #1b1410; }
+
+.game-actions { display: flex; flex-direction: column; gap: 0.5rem; }
+.game-actions[hidden], .review-bar[hidden], #btn-summary[hidden] { display: none; }
+.toggle { display: flex; gap: 0.5rem; align-items: center; color: var(--muted); font-size: 0.85rem; cursor: pointer; }
+.toggle input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
+
+.review-bar { display: flex; flex-direction: column; gap: 0.5rem; }
+.review-note { margin: 0; min-height: 1.4em; font-weight: 600; }
+.review-nav { display: flex; gap: 0.4rem; align-items: center; }
+.review-nav button { flex: 1; padding: 0.5rem; }
+.review-pos { min-width: 4.5rem; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* --- Resumen */
+#dlg-summary { width: min(94vw, 34rem); max-height: 92dvh; }
+.summary-body { display: flex; flex-direction: column; gap: 1rem; }
+.summary-body section { display: flex; flex-direction: column; gap: 0.4rem; }
+.chart { width: 100%; height: 110px; display: block; border-radius: 10px; }
+.chart-bg { fill: var(--piece-dark); }
+.chart-area { fill: var(--piece-light); opacity: 0.9; }
+.chart-mid { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.chart-line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.chart .dot-blunder { fill: var(--q-blunder); }
+.chart .dot-mistake { fill: var(--q-mistake); }
+.chart .dot-inaccuracy { fill: var(--q-inaccuracy); }
+.chart-legend { display: flex; justify-content: space-between; margin: 0.25rem 0 0; color: var(--muted); font-size: 0.75rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.chip { background: var(--surface-2); border-radius: 999px; padding: 0.25rem 0.65rem; font-size: 0.85rem; border-left: 4px solid var(--muted); }
+.chip.brilliant { border-color: var(--q-brilliant); }
+.chip.best { border-color: var(--q-best); }
+.chip.inaccuracy { border-color: var(--q-inaccuracy); }
+.chip.mistake { border-color: var(--q-mistake); }
+.chip.blunder { border-color: var(--q-blunder); }
+.moment {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; text-align: left;
+  background: var(--surface-2); color: var(--text); font-weight: 400; border-left: 4px solid var(--muted);
+}
+.moment strong { font-weight: 700; }
+.moment span { color: var(--muted); font-size: 0.85rem; }
+.moment.brilliant { border-color: var(--q-brilliant); }
+.moment.mistake { border-color: var(--q-mistake); }
+.moment.blunder { border-color: var(--q-blunder); }
+.moment.inaccuracy { border-color: var(--q-inaccuracy); }
+.tips { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; line-height: 1.4; }
+.game-row { width: 100%; text-align: left; background: none; color: var(--text); font-weight: 400; padding: 0.4rem 0; min-height: 0; border-radius: 0; }
+.game-row:not(:disabled):hover { color: var(--accent); }
+.game-row:disabled { opacity: 0.6; }
+.accuracy { margin: 0; color: var(--muted); font-size: 0.9rem; }

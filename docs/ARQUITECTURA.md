@@ -26,6 +26,30 @@ y la clasificación de cada jugada (mejor / buena / imprecisión / error / error
 grave). Las partidas dejadas a medias quedan como `abandoned`, porque también
 dicen algo del jugador.
 
+## Cómo se analiza una partida (sin ML todavía)
+
+1. **Evaluación:** Stockfish 19 lite (búsqueda alfa-beta + red NNUE pequeña,
+   ya entrenada) analiza cada posición a fuerza completa, hasta profundidad 11
+   o 0,7 s, lo que llegue antes.
+2. **Probabilidad de ganar:** la evaluación se convierte con una curva
+   logística (`src/score.ts`). Se usa una pendiente más plana que la de lichess
+   (0,002 frente a 0,0037), porque contra aficionados una desventaja de 4 peones
+   todavía se puede salvar.
+3. **Clasificación** según los puntos de probabilidad que pierde la jugada:
+   <3 buena, <6 imprecisión, <12 error, ≥12 error grave; "mejor" si coincide
+   con el motor; "brillante" si además entrega la pieza movida sin empeorar
+   (heurística: no ve sacrificios indirectos).
+4. **Precisión:** la fórmula de lichess sobre su propia curva, pero contando solo
+   las jugadas con la partida abierta (10-90 %): jugar bien una posición ya
+   perdida no la infla.
+5. **Consejos:** reglas sobre tus datos (errores en menos de 5 s, material
+   regalado, mates que se escaparon, fase más floja). Solo salen si los datos
+   los respaldan.
+
+Límites: a profundidad 11 se le pueden escapar tácticas profundas, y la
+diferencia entre "mejor" y "buena" es ruidosa cuando hay varias jugadas casi
+iguales.
+
 ## Fase 2 — aprendizaje (lo realista primero)
 
 Sé honesto con el volumen de datos: una persona juega quizá 5-20 partidas por

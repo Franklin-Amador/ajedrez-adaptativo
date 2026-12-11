@@ -27,6 +27,25 @@ describe('score', () => {
     expect(cpLoss(mv({}))).toBeUndefined();
   });
 
+  it('mide la pérdida en probabilidad de ganar, no en peones', async () => {
+    const { winPct, winDrop } = await import('../src/score');
+    expect(winPct({ cp: 0 }, 'w')).toBeCloseTo(50);
+    expect(winPct({ cp: 300 }, 'b')).toBeLessThan(40);
+    // El mismo peón regalado pesa mucho igualado y casi nada con la partida perdida.
+    const even = winDrop(mv({ evalBefore: { cp: 0 }, evalAfter: { cp: -100 } }))!;
+    const lost = winDrop(mv({ evalBefore: { cp: -1000 }, evalAfter: { cp: -1100 } }))!;
+    expect(even).toBeGreaterThan(4);
+    expect(lost).toBeLessThan(even / 2);
+  });
+
+  it('ajusta la gravedad a lo que queda de partida', async () => {
+    const piece = (before: number) => classify(mv({ evalBefore: { cp: before }, evalAfter: { cp: before - 300 }, bestUci: 'd2d4' }));
+    expect(piece(0)).toBe('blunder');
+    expect(piece(-500)).toBe('mistake');
+    expect(piece(-1000)).toBe('inaccuracy');
+    expect(classify(mv({ evalBefore: { cp: 0 }, evalAfter: { cp: -100 }, bestUci: 'd2d4' }))).toBe('inaccuracy');
+  });
+
   it('clasifica las jugadas', () => {
     expect(classify(mv({ evalBefore: { cp: 0 }, evalAfter: { cp: 0 }, bestUci: 'e2e4' }))).toBe('best');
     expect(classify(mv({ evalBefore: { cp: 0 }, evalAfter: { cp: -400 }, bestUci: 'd2d4' }))).toBe('blunder');
@@ -78,11 +97,15 @@ describe('perfil por fase y velocidad', () => {
       ],
     };
     const s = computeStats([g]);
-    expect(s.byPhase.apertura).toEqual({ n: 1, avgLoss: 20 });
-    expect(s.byPhase.medio).toEqual({ n: 1, avgLoss: 300 });
-    expect(s.byPhase.final).toEqual({ n: 1, avgLoss: 40 });
-    expect(s.bySpeed.rapida).toEqual({ n: 2, avgLoss: 160 });
-    expect(s.bySpeed.lenta).toEqual({ n: 1, avgLoss: 40 });
-    expect(s.bySpeed.normal.avgLoss).toBeNull();
+    const { apertura, medio, final } = s.byPhase;
+    expect([apertura.n, medio.n, final.n]).toEqual([1, 1, 1]);
+    // Perder 3 peones con la posición igualada es mucho peor que perder 0,4.
+    expect(apertura.accuracy!).toBeGreaterThan(final.accuracy!);
+    expect(final.accuracy!).toBeGreaterThan(80);
+    expect(medio.accuracy!).toBeLessThan(60);
+    expect(final.accuracy!).toBeGreaterThan(medio.accuracy!);
+    expect(s.bySpeed.rapida.n).toBe(2);
+    expect(s.bySpeed.lenta.accuracy).toBe(final.accuracy);
+    expect(s.bySpeed.normal.accuracy).toBeNull();
   });
 });

@@ -25,10 +25,28 @@
         </div>
         <p id="meta" class="meta"></p>
         <ol id="moves" class="moves" aria-label="Jugadas"></ol>
-        <div class="actions">
-          <button id="btn-new" type="button">Nueva partida</button>
-          <button id="btn-flip" class="ghost" type="button" title="Girar tablero">Girar</button>
-          <button id="btn-resign" class="ghost danger" type="button">Rendirse</button>
+        <div id="review-bar" class="review-bar" hidden>
+          <p id="review-note" class="review-note"></p>
+          <div class="review-nav">
+            <button id="rv-first" class="ghost" type="button" aria-label="Inicio">⏮</button>
+            <button id="rv-prev" class="ghost" type="button" aria-label="Anterior">◀</button>
+            <span id="review-pos" class="review-pos"></span>
+            <button id="rv-next" class="ghost" type="button" aria-label="Siguiente">▶</button>
+            <button id="rv-last" class="ghost" type="button" aria-label="Final">⏭</button>
+          </div>
+          <button id="rv-exit" type="button">Salir del repaso</button>
+        </div>
+        <div id="game-actions" class="game-actions">
+          <button id="btn-summary" type="button" hidden>Ver resumen</button>
+          <div class="actions">
+            <button id="btn-new" type="button">Nueva partida</button>
+            <button id="btn-flip" class="ghost" type="button" title="Girar tablero">Girar</button>
+            <button id="btn-resign" class="ghost danger" type="button">Rendirse</button>
+          </div>
+          <label class="toggle">
+            <input id="opt-quality" type="checkbox" checked />
+            <span>Mostrar la calidad de mis jugadas durante la partida</span>
+          </label>
         </div>
       </aside>
     </main>
@@ -57,6 +75,18 @@
       <div class="sheet">
         <h2>Coronar</h2>
         <div id="promo-choices" class="promo"></div>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-summary">
+      <div class="sheet wide">
+        <h2 id="summary-title">Resumen</h2>
+        <div id="summary-body" class="summary-body"></div>
+        <div class="actions">
+          <button id="sm-review" class="ghost" type="button">Repasar partida</button>
+          <button id="sm-new" class="ghost" type="button">Nueva partida</button>
+          <button id="sm-close" type="button">Cerrar</button>
+        </div>
       </div>
     </dialog>
 

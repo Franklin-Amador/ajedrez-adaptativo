@@ -1,16 +1,16 @@
 // Resumen del jugador a partir de sus partidas. Es una vista previa de la
 // fase 2: los mismos datos alimentarán el modelo del jugador.
 
-import { classify, cpLoss, type MoveQuality } from './score';
+import { classify, cpLoss, isContested, moveAccuracy, type MoveQuality } from './score';
 import type { GameRecord, MoveRecord } from './types';
 
 export type Phase = 'apertura' | 'medio' | 'final';
 export type Speed = 'rapida' | 'normal' | 'lenta';
 
-/** Pérdida media (cp) y número de jugadas analizadas de un grupo. */
+/** Precisión media (0-100) y número de jugadas analizadas de un grupo. */
 export interface Bucket {
   n: number;
-  avgLoss: number | null;
+  accuracy: number | null;
 }
 
 const PIECE_VALUE: Record<string, number> = { q: 9, r: 5, b: 3, n: 3 };
@@ -43,12 +43,14 @@ export interface PlayerStats {
   playerMoves: number;
   avgTimeMs: number | null;
   avgCpLoss: number | null;
+  /** Precisión media (0-100) de todas tus jugadas analizadas. */
+  accuracy: number | null;
   quality: Record<MoveQuality, number>;
   /** Primera jugada con blancas -> veces. */
   firstMovesWhite: [string, number][];
   /** Respuesta con negras a la primera jugada de la IA -> veces. */
   repliesBlack: [string, number][];
-  /** Dónde pierdes más: por fase y por tiempo que tardaste en jugar. */
+  /** Dónde fallas más: por fase y por tiempo que tardaste en jugar. */
   byPhase: Record<Phase, Bucket>;
   bySpeed: Record<Speed, Bucket>;
 }
@@ -57,7 +59,7 @@ function finish<K extends string>(acc: Record<K, { n: number; sum: number }>): R
   const out = {} as Record<K, Bucket>;
   for (const k of Object.keys(acc) as K[]) {
     const { n, sum } = acc[k];
-    out[k] = { n, avgLoss: n ? Math.round(sum / n) : null };
+    out[k] = { n, accuracy: n ? Math.round(sum / n) : null };
   }
   return out;
 }
@@ -76,17 +78,20 @@ export function computeStats(games: GameRecord[]): PlayerStats {
     playerMoves: 0,
     avgTimeMs: null,
     avgCpLoss: null,
-    quality: { best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
+    accuracy: null,
+    quality: { brilliant: 0, best: 0, good: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
     firstMovesWhite: [],
     repliesBlack: [],
-    byPhase: { apertura: { n: 0, avgLoss: null }, medio: { n: 0, avgLoss: null }, final: { n: 0, avgLoss: null } },
-    bySpeed: { rapida: { n: 0, avgLoss: null }, normal: { n: 0, avgLoss: null }, lenta: { n: 0, avgLoss: null } },
+    byPhase: { apertura: { n: 0, accuracy: null }, medio: { n: 0, accuracy: null }, final: { n: 0, accuracy: null } },
+    bySpeed: { rapida: { n: 0, accuracy: null }, normal: { n: 0, accuracy: null }, lenta: { n: 0, accuracy: null } },
   };
   const phaseAcc = { apertura: { n: 0, sum: 0 }, medio: { n: 0, sum: 0 }, final: { n: 0, sum: 0 } };
   const speedAcc = { rapida: { n: 0, sum: 0 }, normal: { n: 0, sum: 0 }, lenta: { n: 0, sum: 0 } };
   let timeSum = 0;
   let lossSum = 0;
   let lossN = 0;
+  let accSum = 0;
+  let accN = 0;
   const firstW = new Map<string, number>();
   const replyB = new Map<string, number>();
 
@@ -105,12 +110,18 @@ export function computeStats(games: GameRecord[]): PlayerStats {
       if (loss !== undefined) {
         lossSum += loss;
         lossN++;
+      }
+      // La precisión solo cuenta jugadas con la partida aún en juego.
+      if (loss !== undefined && isContested(m)) {
+        const acc = moveAccuracy(m) ?? 100;
+        accSum += acc;
+        accN++;
         const ph = phaseAcc[phaseOf(m)];
         ph.n++;
-        ph.sum += loss;
+        ph.sum += acc;
         const sp = speedAcc[speedOf(m.timeMs)];
         sp.n++;
-        sp.sum += loss;
+        sp.sum += acc;
       }
       const q = classify(m);
       if (q) s.quality[q]++;
@@ -124,6 +135,7 @@ export function computeStats(games: GameRecord[]): PlayerStats {
   }
   if (s.playerMoves) s.avgTimeMs = Math.round(timeSum / s.playerMoves);
   if (lossN) s.avgCpLoss = Math.round(lossSum / lossN);
+  if (accN) s.accuracy = Math.round(accSum / accN);
   s.firstMovesWhite = top(firstW);
   s.repliesBlack = top(replyB);
   s.byPhase = finish(phaseAcc);

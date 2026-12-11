@@ -18,6 +18,8 @@ export interface BoardState {
   orientation: Color;
   lastMove?: [string, string];
   check?: string;
+  /** Marca de calidad sobre una casilla (por ejemplo "??" en tu última jugada). */
+  badge?: { square: string; symbol: string; kind: string };
   /** Jugadas permitidas ahora (origen -> destinos); null = no se puede mover. */
   movable: Map<string, string[]> | null;
 }
@@ -28,6 +30,7 @@ export class Board {
   private layerMarks: SVGGElement;
   private layerPieces: SVGGElement;
   private layerHints: SVGGElement;
+  private layerBadge: SVGGElement;
   private state: BoardState | null = null;
   private selected: string | null = null;
   private drag: { from: string; el: SVGElement; moved: boolean; pointerId: number } | null = null;
@@ -45,6 +48,8 @@ export class Board {
     this.layerMarks = this.layer();
     this.layerPieces = this.layer();
     this.layerHints = this.layer();
+    this.layerBadge = this.layer();
+    this.layerBadge.style.pointerEvents = 'none';
     container.appendChild(this.svg);
     this.drawSquares('w');
     this.svg.addEventListener('pointerdown', (e) => this.onDown(e));
@@ -103,6 +108,26 @@ export class Board {
     this.drawMarks();
     this.drawPieces();
     this.drawHints();
+    this.drawBadge();
+  }
+
+  private badgeKey = '';
+
+  private drawBadge() {
+    const b = this.state!.badge;
+    // Solo se redibuja si cambia, para que la animación de entrada no se repita.
+    const key = b ? `${b.square}|${b.symbol}|${this.state!.orientation}` : '';
+    if (key === this.badgeKey) return;
+    this.badgeKey = key;
+    if (!b) {
+      this.layerBadge.innerHTML = '';
+      return;
+    }
+    const [x, y] = this.xy(b.square, this.state!.orientation);
+    // Esquina superior derecha de la casilla, siempre dentro del tablero.
+    this.layerBadge.innerHTML =
+      `<g class="badge ${b.kind}"><circle cx="${x + 80}" cy="${y + 20}" r="19"/>` +
+      `<text x="${x + 80}" y="${y + 27}" text-anchor="middle">${b.symbol}</text></g>`;
   }
 
   private drawMarks() {

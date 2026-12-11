@@ -10,6 +10,8 @@ export interface GameEvents {
   onChange: () => void;
   onThinking: (thinking: boolean) => void;
   onError: (msg: string) => void;
+  /** Ya están las evaluaciones de una jugada (para mostrar su calidad). */
+  onAnalysis?: (move: MoveRecord) => void;
 }
 
 /** Mide el tiempo del jugador sin contar la app en segundo plano. */
@@ -94,6 +96,12 @@ export class Game {
     if (this.chess.turn() === this.playerColor) this.timer.reset();
     else await this.engineMove();
     this.events.onChange();
+  }
+
+  /** Se resuelve cuando todas las jugadas hechas tienen su evaluación. */
+  async whenAnalysed() {
+    await this.currentAnalysis;
+    await this.persist();
   }
 
   dispose() {
@@ -189,9 +197,10 @@ export class Game {
       rec.bestUci = a.bestUci;
     });
     this.analyseCurrent();
-    void this.currentAnalysis?.then((a) => {
+    void this.currentAnalysis?.then(async (a) => {
       rec.evalAfter = a.score;
-      return this.persist();
+      await this.persist();
+      if (!this.disposed) this.events.onAnalysis?.(rec);
     });
   }
 
