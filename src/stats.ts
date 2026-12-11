@@ -2,6 +2,7 @@
 // fase 2: los mismos datos alimentarán el modelo del jugador.
 
 import { classify, cpLoss, isContested, moveAccuracy, type MoveQuality } from './score';
+import { explainMove, type TacticKind } from './tactics';
 import type { GameRecord, MoveRecord } from './types';
 
 export type Phase = 'apertura' | 'medio' | 'final';
@@ -53,6 +54,8 @@ export interface PlayerStats {
   /** Dónde fallas más: por fase y por tiempo que tardaste en jugar. */
   byPhase: Record<Phase, Bucket>;
   bySpeed: Record<Speed, Bucket>;
+  /** Veces que cada patrón táctico explicó uno de tus errores. */
+  tactics: Record<TacticKind, number>;
 }
 
 function finish<K extends string>(acc: Record<K, { n: number; sum: number }>): Record<K, Bucket> {
@@ -84,6 +87,7 @@ export function computeStats(games: GameRecord[]): PlayerStats {
     repliesBlack: [],
     byPhase: { apertura: { n: 0, accuracy: null }, medio: { n: 0, accuracy: null }, final: { n: 0, accuracy: null } },
     bySpeed: { rapida: { n: 0, accuracy: null }, normal: { n: 0, accuracy: null }, lenta: { n: 0, accuracy: null } },
+    tactics: { 'bad-exchange': 0, uncovered: 0, hanging: 0 },
   };
   const phaseAcc = { apertura: { n: 0, sum: 0 }, medio: { n: 0, sum: 0 }, final: { n: 0, sum: 0 } };
   const speedAcc = { rapida: { n: 0, sum: 0 }, normal: { n: 0, sum: 0 }, lenta: { n: 0, sum: 0 } };
@@ -102,8 +106,8 @@ export function computeStats(games: GameRecord[]): PlayerStats {
     else if (won) s.wins++;
     else s.losses++;
 
-    for (const m of g.moves) {
-      if (m.by !== 'player') continue;
+    g.moves.forEach((m, i) => {
+      if (m.by !== 'player') return;
       s.playerMoves++;
       timeSum += m.timeMs;
       const loss = cpLoss(m);
@@ -125,7 +129,11 @@ export function computeStats(games: GameRecord[]): PlayerStats {
       }
       const q = classify(m);
       if (q) s.quality[q]++;
-    }
+      if (q === 'inaccuracy' || q === 'mistake' || q === 'blunder') {
+        const t = explainMove(g.moves, i);
+        if (t) s.tactics[t.kind]++;
+      }
+    });
     const [m1, m2] = g.moves;
     if (g.playerColor === 'w' && m1) firstW.set(m1.san, (firstW.get(m1.san) ?? 0) + 1);
     if (g.playerColor === 'b' && m1 && m2) {

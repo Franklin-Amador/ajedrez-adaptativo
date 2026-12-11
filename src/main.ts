@@ -7,6 +7,7 @@ import { pieceIcon, type PieceType } from './pieces';
 import { fmtMove, reviewGame, uciToSan, type GameReview, type Moment } from './review';
 import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score';
 import { computeStats } from './stats';
+import { explainMove, TACTIC_LABEL } from './tactics';
 import { allGames, exportJson, exportPgn, getGame } from './storage';
 import type { Color, GameRecord, MoveRecord } from './types';
 
@@ -32,6 +33,7 @@ const el = {
   reviewBar: $('review-bar'),
   reviewPos: $('review-pos'),
   reviewNote: $('review-note'),
+  reviewWhy: $('review-why'),
   gameActions: $('game-actions'),
   summaryBody: $('summary-body'),
   summaryTitle: $('summary-title'),
@@ -226,6 +228,10 @@ function renderReview() {
   el.meta.textContent = resultText(rec);
   el.reviewPos.textContent = `${index} / ${rec.moves.length}`;
   el.reviewNote.textContent = m ? describeMove(m) : 'Posición inicial';
+  const q = m && m.by === 'player' ? classify(m) : undefined;
+  const why = q === 'mistake' || q === 'blunder' || q === 'inaccuracy' ? explainMove(rec.moves, index - 1)?.text : undefined;
+  el.reviewWhy.textContent = why ?? '';
+  el.reviewWhy.hidden = !why;
   renderMoves(rec.moves, true, index);
 }
 
@@ -296,6 +302,11 @@ function momentButton(mo: Moment, rec: GameRecord): HTMLButtonElement {
   }
   body.textContent = parts.join(' · ');
   b.append(head, body);
+  if (mo.explanation) {
+    const why = document.createElement('em');
+    why.textContent = mo.explanation;
+    b.append(why);
+  }
   b.onclick = () => {
     el.dlgSummary.close();
     startReview(rec, mo.index + 1);
@@ -515,6 +526,10 @@ async function openHistory() {
     row('Jugadas normales (5-20 s)', bucket(s.bySpeed.normal)),
     row('Jugadas pensadas (>20 s)', bucket(s.bySpeed.lenta)),
   );
+  for (const [kind, label] of Object.entries(TACTIC_LABEL)) {
+    const n = s.tactics[kind as keyof typeof s.tactics];
+    grid.append(row(label.many[0].toUpperCase() + label.many.slice(1), String(n)));
+  }
   if (s.firstMovesWhite.length) grid.append(row('Abres con blancas', s.firstMovesWhite.map(([m, n]) => `${m} ×${n}`).join(', ')));
   if (s.repliesBlack.length) grid.append(row('Respondes con negras', s.repliesBlack.map(([m, n]) => `${m} ×${n}`).join(', ')));
   el.stats.replaceChildren(grid);

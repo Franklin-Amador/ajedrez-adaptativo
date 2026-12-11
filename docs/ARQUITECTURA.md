@@ -42,7 +42,12 @@ dicen algo del jugador.
 4. **Precisión:** la fórmula de lichess sobre su propia curva, pero contando solo
    las jugadas con la partida abierta (10-90 %): jugar bien una posición ya
    perdida no la infla.
-5. **Consejos:** reglas sobre tus datos (errores en menos de 5 s, material
+5. **Por qué fue un error** (`src/tactics.ts`, sin motor, con las reglas y lo
+   que pasó en la partida): cambio mal contado (ya pierdes material tras la
+   primera recaptura), pieza que dejaste de tapar (moviste la que bloqueaba el
+   ataque que el rival ejecutó) y pieza sin defensa (o atacada por otra de
+   menos valor). No ve amenazas que el rival no llegó a ejecutar ni clavadas.
+6. **Consejos:** reglas sobre tus datos (errores en menos de 5 s, material
    regalado, mates que se escaparon, fase más floja). Solo salen si los datos
    los respaldan.
 

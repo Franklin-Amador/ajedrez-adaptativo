@@ -5,6 +5,7 @@
 import { Chess } from 'chess.js';
 import { classify, cpFor, isContested, moveAccuracy, QUALITY_ORDER, winDrop, winPct, type MoveQuality } from './score';
 import { phaseOf, speedOf, type Phase } from './stats';
+import { explainMove, TACTIC_LABEL, type TacticKind } from './tactics';
 import type { GameRecord, MoveRecord } from './types';
 
 export interface Moment {
@@ -22,6 +23,8 @@ export interface Moment {
   winAfter: number;
   quality: MoveQuality;
   timeMs: number;
+  /** Por qué fue un error, si encaja en un patrón táctico. */
+  explanation?: string;
 }
 
 export interface GameReview {
@@ -64,6 +67,7 @@ function moment(rec: GameRecord, i: number, quality: MoveQuality): Moment {
     winAfter: m.evalAfter ? winPct(m.evalAfter, m.color) : 50,
     quality,
     timeMs: m.timeMs,
+    explanation: quality === 'brilliant' ? undefined : explainMove(rec.moves, i)?.text,
   };
 }
 
@@ -133,14 +137,28 @@ function buildTips(rec: GameRecord, classified: Classified[]): string[] {
   const fastBad = bad.filter((c) => speedOf(c.m.timeMs) === 'rapida');
   if (bad.length >= 2 && fastBad.length / bad.length >= 0.5) {
     tips.push(
-      `${fastBad.length} de tus ${bad.length} errores fueron jugadas de menos de 5 s. ` +
+      (fastBad.length === bad.length
+        ? `Tus ${bad.length} errores fueron jugadas de menos de 5 s. `
+        : `${fastBad.length} de tus ${bad.length} errores fueron jugadas de menos de 5 s. `) +
         'Antes de mover, pregúntate qué amenaza la última jugada de la IA.',
     );
   }
 
-  // 3. Material regalado: la IA capturó justo después de tu error.
+  // 3. Patrones tácticos concretos (cambios mal contados, piezas destapadas o
+  //    colgadas). Si no hay ninguno, el aviso genérico de material regalado.
+  // Cuentan también las imprecisiones: perder una pieza con la partida ya
+  // perdida pesa poco en probabilidad, pero el patrón es el mismo.
+  const tactics = new Map<TacticKind, number>();
+  for (const c of classified.filter((x) => x.q === 'inaccuracy' || x.q === 'mistake' || x.q === 'blunder')) {
+    const t = explainMove(rec.moves, c.i);
+    if (t) tactics.set(t.kind, (tactics.get(t.kind) ?? 0) + 1);
+  }
+  for (const [kind, n] of [...tactics.entries()].sort((a, b) => b[1] - a[1])) {
+    const l = TACTIC_LABEL[kind];
+    tips.push(`${n === 1 ? `1 ${l.one}` : `${n} ${l.many}`}. ${l.advice}`);
+  }
   const punished = bad.filter((c) => rec.moves[c.i + 1]?.san.includes('x'));
-  if (punished.length >= 2 || (punished.length === 1 && bad.length === 1)) {
+  if (!tactics.size && (punished.length >= 2 || (punished.length === 1 && bad.length === 1))) {
     tips.push(
       punished.length === 1
         ? `Tras ${punished[0].m.san} la IA capturó con ${rec.moves[punished[0].i + 1].san}. Antes de soltar la pieza, comprueba qué queda sin defensa.`

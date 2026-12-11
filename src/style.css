@@ -251,3 +251,6 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .game-row:not(:disabled):hover { color: var(--accent); }
 .game-row:disabled { opacity: 0.6; }
 .accuracy { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.moment em { font-style: normal; font-size: 0.9rem; color: var(--text); line-height: 1.35; }
+.review-why { margin: 0; font-size: 0.9rem; line-height: 1.4; color: var(--text); background: var(--surface-2); border-radius: 10px; padding: 0.5rem 0.7rem; border-left: 4px solid var(--q-mistake); }
+.review-why[hidden] { display: none; }
