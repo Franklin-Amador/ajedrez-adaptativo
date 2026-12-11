@@ -10,8 +10,36 @@
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <title>Ajedrez Adaptativo</title>
   </head>
-  <body>
+  <body class="view-home">
+    <section id="home" class="home" aria-labelledby="home-title">
+      <div class="home-hero">
+        <img src="./icons/icon.svg" alt="" class="home-logo" width="88" height="88" />
+        <h1 id="home-title">Ajedrez <span>Adaptativo</span></h1>
+        <p class="home-tag">Juega, entiende tus errores y mejora.</p>
+      </div>
+      <nav class="home-menu" aria-label="Menú principal">
+        <button id="m-continue" class="menu-item primary" type="button" hidden>
+          <span class="menu-icon" data-piece="k"></span>
+          <span class="menu-text"><strong>Continuar partida</strong><small id="m-continue-info"></small></span>
+        </button>
+        <button id="m-ai" class="menu-item" type="button">
+          <span class="menu-icon" data-piece="n"></span>
+          <span class="menu-text"><strong>Jugar contra la IA</strong><small>8 niveles, con análisis de cada jugada</small></span>
+        </button>
+        <button id="m-human" class="menu-item" type="button">
+          <span class="menu-icon" data-piece="p"></span>
+          <span class="menu-text"><strong>Jugar con una persona</strong><small>Crea una sala o únete con un código</small></span>
+        </button>
+        <button id="m-history" class="menu-item" type="button">
+          <span class="menu-icon" data-piece="r"></span>
+          <span class="menu-text"><strong>Historial y estadísticas</strong><small id="m-stats">Aún no hay partidas</small></span>
+        </button>
+      </nav>
+      <p id="m-engine" class="home-foot">Cargando motor…</p>
+    </section>
+
     <header class="topbar">
+      <button id="btn-menu" class="ghost menu-back" type="button" aria-label="Volver al menú">☰ Menú</button>
       <h1>Ajedrez <span>Adaptativo</span></h1>
       <button id="btn-history" class="ghost" type="button">Historial</button>
     </header>
@@ -59,8 +87,8 @@
 
     <dialog id="dlg-new">
       <form method="dialog" class="sheet">
-        <h2>Nueva partida</h2>
-        <fieldset class="segmented">
+        <h2 id="new-title">Nueva partida</h2>
+        <fieldset id="mode-field" class="segmented">
           <legend>Rival</legend>
           <label><input type="radio" name="mode" value="ai" checked /><span>La IA</span></label>
           <label><input type="radio" name="mode" value="human" /><span>Una persona</span></label>

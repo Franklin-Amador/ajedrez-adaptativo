@@ -45,6 +45,8 @@ const el = {
   netName: $<HTMLInputElement>('net-name'),
   netCode: $<HTMLInputElement>('net-code'),
   netError: $('net-error'),
+  modeField: $('mode-field'),
+  newTitle: $('new-title'),
 };
 
 const CURRENT_KEY = 'ajedrez.currentGame';
@@ -437,7 +439,10 @@ function openSummary(rec: GameRecord) {
 $('btn-summary').addEventListener('click', () => game && openSummary(game.record));
 $('sm-review').addEventListener('click', () => {
   el.dlgSummary.close();
-  if (summaryRec) startReview(summaryRec, 0);
+  if (summaryRec) {
+    startReview(summaryRec, 0);
+    showView('game');
+  }
 });
 $('sm-new').addEventListener('click', () => {
   el.dlgSummary.close();
@@ -581,14 +586,26 @@ function loadPrefs() {
 
 el.level.addEventListener('input', () => (el.levelOut.textContent = el.level.value));
 
-function openNewGame(error?: string) {
+/**
+ * Abre "Nueva partida". `mode` fija el rival (desde el menú) y oculta el
+ * selector; sin él, se puede elegir. `error` reabre tras un fallo al conectar.
+ */
+function openNewGame(error?: string, mode?: 'ai' | 'human') {
   if (!error && game && !game.isOver && game.record.moves.length > 0) {
     const msg = online()
       ? 'Si sales, la partida en red cuenta como abandono (pierdes). ¿Empezar otra?'
       : 'La partida actual quedará como abandonada en el historial. ¿Empezar otra?';
     if (!confirm(msg)) return;
   }
-  if (!error) loadPrefs();
+  if (!error) {
+    loadPrefs();
+    if (mode) {
+      el.dlgNew.querySelector<HTMLInputElement>(`input[name=mode][value=${mode}]`)!.checked = true;
+      syncModeUi();
+    }
+    el.modeField.hidden = !!mode;
+    el.newTitle.textContent = mode === 'ai' ? 'Contra la IA' : mode === 'human' ? 'Contra una persona' : 'Nueva partida';
+  }
   el.netError.textContent = error ?? '';
   el.netError.hidden = !error;
   el.dlgNew.showModal();
@@ -604,6 +621,7 @@ el.dlgNew.addEventListener('close', async () => {
   if (action === 'start') {
     const playerColor: Color = choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (choice as Color);
     startGame({ playerColor, aiLevel: level });
+    showView('game');
     return;
   }
   const code = el.netCode.value.trim().toUpperCase();
@@ -612,7 +630,10 @@ el.dlgNew.addEventListener('close', async () => {
     action === 'create' ? { create: { name, color: choice as Color | 'random' } } : { join: { code, name } },
   );
   if (error) openNewGame(error);
-  else el.netCode.value = '';
+  else {
+    el.netCode.value = '';
+    showView('game');
+  }
 });
 
 $('btn-new').addEventListener('click', () => openNewGame());
@@ -744,13 +765,67 @@ function openInvite(code: string) {
   syncModeUi();
   el.netCode.value = code;
   el.netError.hidden = true;
+  el.modeField.hidden = true;
+  el.newTitle.textContent = 'Te invitaron a jugar';
   el.dlgNew.showModal();
   (el.netName.value ? $('btn-join') : el.netName).focus();
 }
 
+// --- Menú principal ------------------------------------------------------------
+
+type View = 'home' | 'game';
+
+function showView(v: View) {
+  document.body.classList.toggle('view-home', v === 'home');
+  document.body.classList.toggle('view-game', v === 'game');
+  if (v === 'home') renderHome();
+  else render();
+  window.scrollTo(0, 0);
+}
+
+/** Datos del menú: partida en curso y resumen del historial. */
+async function renderHome() {
+  const g = game;
+  const ongoing = g && !g.isOver;
+  const cont = $<HTMLButtonElement>('m-continue');
+  cont.hidden = !ongoing;
+  if (g && ongoing) {
+    const r = g.record;
+    const net = online()?.net;
+    const rival = net ? `contra ${net.opponentName ?? 'tu rival'} · sala ${net.code}` : `contra la IA, nivel ${r.aiLevel}`;
+    const n = Math.ceil(r.moves.length / 2);
+    $('m-continue-info').textContent = `${rival} · ${n === 0 ? 'sin empezar' : `${n} ${n === 1 ? 'jugada' : 'jugadas'}`}`;
+  }
+  try {
+    const s = computeStats(await allGames());
+    const parts = [`${s.games} ${s.games === 1 ? 'partida' : 'partidas'}`, `${s.wins} G · ${s.draws} T · ${s.losses} P`];
+    if (s.accuracy !== null) parts.push(`precisión ${s.accuracy} %`);
+    $('m-stats').textContent = s.games ? parts.join(' · ') : 'Aún no hay partidas';
+  } catch {
+    // Sin IndexedDB: el menú funciona igual.
+  }
+}
+
+document.querySelectorAll<HTMLElement>('.menu-icon').forEach((icon) => {
+  icon.innerHTML = pieceIcon(icon.dataset.piece as PieceType, 'w');
+});
+$('m-continue').addEventListener('click', () => showView('game'));
+$('m-ai').addEventListener('click', () => openNewGame(undefined, 'ai'));
+$('m-human').addEventListener('click', () => openNewGame(undefined, 'human'));
+$('m-history').addEventListener('click', () => void openHistory());
+$('btn-menu').addEventListener('click', () => {
+  if (review) exitReview();
+  showView('home');
+});
+engine.ready.then(
+  () => ($('m-engine').textContent = 'Motor de análisis listo'),
+  () => ($('m-engine').textContent = 'No se pudo cargar el motor de análisis'),
+);
+
 // --- Arranque ----------------------------------------------------------------
 
 async function boot() {
+  showView('home');
   render();
   const invite = takeInvite();
   const id = localStorage.getItem(CURRENT_KEY);
@@ -778,15 +853,8 @@ async function boot() {
       localStorage.removeItem(CURRENT_KEY);
     }
   }
-  if (invite && !(online() && !game!.isOver)) {
-    el.status.textContent = `Invitación a la sala ${invite}`;
-    openInvite(invite);
-  } else if (!resumed) {
-    el.status.textContent = 'Elige color y nivel para empezar';
-    loadPrefs();
-    el.dlgNew.showModal();
-  }
-  engine.ready.then(() => game || (el.status.textContent = 'Motor listo. Elige color y nivel.'));
+  renderHome();
+  if (invite && !(online() && !game!.isOver)) openInvite(invite);
 }
 
 void boot();
