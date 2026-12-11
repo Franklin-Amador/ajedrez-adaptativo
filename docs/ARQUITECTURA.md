@@ -90,6 +90,14 @@ millones de partidas por nivel de ELO). Sí alcanza para modelos estadísticos.
 
 ## Fase 3 — multijugador
 
+**Estado (3a hecha):** servidor Node (`server/`) con salas por código,
+validación de jugadas en el servidor, reconexión con un token secreto,
+abandono y tablas de mutuo acuerdo. La lógica de salas (`server/rooms.js`) no
+sabe nada de la red, para poder llevarla a un servidor en la nube sin
+reescribirla. Las partidas contra personas se registran y se analizan en el
+dispositivo, pero sin marcas en vivo (serían una ayuda injusta). Falta: reloj,
+revancha y emparejamiento.
+
 - **3a. Red local (para probar):** un servidor pequeño de WebSockets (Node o
   Python) en el PC; los dispositivos del mismo Wi-Fi se conectan, crean una
   sala con código y juegan. El servidor valida cada jugada con chess.js.

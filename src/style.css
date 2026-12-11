@@ -254,3 +254,18 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .moment em { font-style: normal; font-size: 0.9rem; color: var(--text); line-height: 1.35; }
 .review-why { margin: 0; font-size: 0.9rem; line-height: 1.4; color: var(--text); background: var(--surface-2); border-radius: 10px; padding: 0.5rem 0.7rem; border-left: 4px solid var(--q-mistake); }
 .review-why[hidden] { display: none; }
+
+/* --- Partidas en red */
+.human-options { display: flex; flex-direction: column; gap: 0.6rem; }
+.human-options[hidden], #ai-options[hidden], .net-bar[hidden], .net-error[hidden], #btn-draw[hidden] { display: none; }
+.field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; color: var(--muted); }
+.field input {
+  font: inherit; color: var(--text); background: var(--surface-2); border: 2px solid transparent;
+  border-radius: 10px; padding: 0.55rem 0.7rem; min-height: 44px;
+}
+.field input:focus { border-color: var(--accent); outline: none; }
+#net-code { text-transform: uppercase; letter-spacing: 0.3em; font-weight: 700; }
+.hint { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+.net-error { margin: 0; color: var(--danger); font-weight: 600; }
+.net-bar { background: var(--surface-2); border-radius: 10px; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; border-left: 4px solid var(--accent); }
+.net-bar p { margin: 0; }

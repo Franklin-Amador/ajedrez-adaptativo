@@ -17,7 +17,8 @@ export interface Score {
 export interface MoveRecord {
   ply: number; // 1 = primera jugada de las blancas
   color: Color;
-  by: 'player' | 'engine';
+  /** Quién la jugó: tú, la IA o una persona (partidas en red). */
+  by: 'player' | 'engine' | 'opponent';
   san: string;
   uci: string;
   fenBefore: string;
@@ -40,6 +41,7 @@ export type Termination =
   | 'insufficient'
   | 'fifty-moves'
   | 'resign'
+  | 'agreement'
   | 'abandoned'
   | 'ongoing';
 
@@ -48,9 +50,14 @@ export interface GameRecord {
   schema: number;
   startedAt: string; // ISO
   endedAt?: string;
-  mode: 'vs-ai';
+  mode: 'vs-ai' | 'vs-human';
   playerColor: Color;
+  /** Nivel de la IA (0 en partidas contra personas). */
   aiLevel: number;
+  /** Nombre del rival en partidas contra personas. */
+  opponentName?: string;
+  /** Código de la sala en partidas contra personas. */
+  roomCode?: string;
   result: Result;
   termination: Termination;
   pgn: string;

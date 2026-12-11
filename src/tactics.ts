@@ -130,6 +130,7 @@ export function explainMove(moves: MoveRecord[], i: number): Tactic | undefined 
   const answer = playSan(new Chess(after.fen()), reply.san);
   if (!answer?.captured || VALUE[answer.captured] < 3) return undefined;
   const target = answer.to;
+  const rival = reply.by === 'opponent' ? 'tu rival' : 'la IA';
 
   // 2. Pieza destapada: el atacante no veía la casilla antes de tu jugada y
   //    la pieza que moviste estaba en medio.
@@ -156,7 +157,7 @@ export function explainMove(moves: MoveRecord[], i: number): Tactic | undefined 
     const why = defended ? `${p} atacaba ${aName(answer.piece)}, que vale menos,` : 'estaba sin defensa';
     return {
       kind: 'hanging',
-      text: `Tras ${m.san}, tu ${name(answer.captured)} de ${target} ${why} y la IA ${p} ganó con ${reply.san}.`,
+      text: `Tras ${m.san}, tu ${name(answer.captured)} de ${target} ${why} y ${rival} ${p} ganó con ${reply.san}.`,
     };
   }
   return undefined;

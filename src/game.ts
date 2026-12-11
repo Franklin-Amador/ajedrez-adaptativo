@@ -15,7 +15,7 @@ export interface GameEvents {
 }
 
 /** Mide el tiempo del jugador sin contar la app en segundo plano. */
-class MoveTimer {
+export class MoveTimer {
   private start = 0;
   private hiddenSince: number | null = null;
   private hiddenTotal = 0;
@@ -39,11 +39,36 @@ class MoveTimer {
   }
 }
 
-function newId() {
+/** Lo que la interfaz necesita de una partida, sea contra la IA o en red. */
+export interface PlayableGame {
+  readonly chess: Chess;
+  readonly record: GameRecord;
+  readonly playerColor: Color;
+  readonly isOver: boolean;
+  /** Le toca al rival (la IA pensando o la otra persona). */
+  readonly thinking: boolean;
+  start(): Promise<void>;
+  dispose(): void;
+  movable(): Map<string, string[]> | null;
+  needsPromotion(from: string, to: string): boolean;
+  playerMove(from: string, to: string, promotion?: string): Promise<void>;
+  resign(): void;
+  whenAnalysed(): Promise<void>;
+}
+
+/** Evaluación de una posición; las posiciones finales no necesitan motor. */
+export function analysePosition(engine: Engine, fen: string): Promise<{ score?: Score; bestUci?: string }> {
+  const c = new Chess(fen);
+  if (c.isCheckmate()) return Promise.resolve({ score: { cp: c.turn() === 'w' ? -10000 : 10000 } });
+  if (c.isGameOver()) return Promise.resolve({ score: { cp: 0 } });
+  return engine.analyse(fen).catch(() => ({}));
+}
+
+export function newId() {
   return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export class Game {
+export class Game implements PlayableGame {
   readonly chess = new Chess();
   record: GameRecord;
   private timer = new MoveTimer();

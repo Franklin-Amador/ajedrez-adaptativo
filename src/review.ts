@@ -71,6 +71,11 @@ function moment(rec: GameRecord, i: number, quality: MoveQuality): Moment {
   };
 }
 
+/** Cómo llamar al rival en los textos. */
+export function rivalName(rec: GameRecord): string {
+  return rec.mode === 'vs-human' ? rec.opponentName ?? 'tu rival' : 'la IA';
+}
+
 const fmtMove = (mo: Moment, color: 'w' | 'b') => `${mo.moveNumber}${color === 'w' ? '.' : '...'} ${mo.san}`;
 
 export function reviewGame(rec: GameRecord): GameReview {
@@ -140,7 +145,7 @@ function buildTips(rec: GameRecord, classified: Classified[]): string[] {
       (fastBad.length === bad.length
         ? `Tus ${bad.length} errores fueron jugadas de menos de 5 s. `
         : `${fastBad.length} de tus ${bad.length} errores fueron jugadas de menos de 5 s. `) +
-        'Antes de mover, pregúntate qué amenaza la última jugada de la IA.',
+        `Antes de mover, pregúntate qué amenaza la última jugada de ${rivalName(rec) === 'la IA' ? 'la IA' : 'tu rival'}.`,
     );
   }
 
@@ -161,8 +166,8 @@ function buildTips(rec: GameRecord, classified: Classified[]): string[] {
   if (!tactics.size && (punished.length >= 2 || (punished.length === 1 && bad.length === 1))) {
     tips.push(
       punished.length === 1
-        ? `Tras ${punished[0].m.san} la IA capturó con ${rec.moves[punished[0].i + 1].san}. Antes de soltar la pieza, comprueba qué queda sin defensa.`
-        : `En ${punished.length} ocasiones la IA capturó material justo después de tu error. Antes de soltar la pieza, comprueba qué queda sin defensa.`,
+        ? `Tras ${punished[0].m.san}, ${rivalName(rec)} capturó con ${rec.moves[punished[0].i + 1].san}. Antes de soltar la pieza, comprueba qué queda sin defensa.`
+        : `En ${punished.length} ocasiones ${rivalName(rec)} capturó material justo después de tu error. Antes de soltar la pieza, comprueba qué queda sin defensa.`,
     );
   }
 

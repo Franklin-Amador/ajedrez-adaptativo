@@ -24,6 +24,10 @@
           <p id="status" role="status">Cargando motor…</p>
         </div>
         <p id="meta" class="meta"></p>
+        <div id="net-bar" class="net-bar" hidden>
+          <p id="net-text"></p>
+          <div id="net-actions" class="actions"></div>
+        </div>
         <ol id="moves" class="moves" aria-label="Jugadas"></ol>
         <div id="review-bar" class="review-bar" hidden>
           <p id="review-note" class="review-note"></p>
@@ -42,6 +46,7 @@
           <div class="actions">
             <button id="btn-new" type="button">Nueva partida</button>
             <button id="btn-flip" class="ghost" type="button" title="Girar tablero">Girar</button>
+            <button id="btn-draw" class="ghost" type="button" hidden>Tablas</button>
             <button id="btn-resign" class="ghost danger" type="button">Rendirse</button>
           </div>
           <label class="toggle">
@@ -56,18 +61,31 @@
       <form method="dialog" class="sheet">
         <h2>Nueva partida</h2>
         <fieldset class="segmented">
+          <legend>Rival</legend>
+          <label><input type="radio" name="mode" value="ai" checked /><span>La IA</span></label>
+          <label><input type="radio" name="mode" value="human" /><span>Una persona</span></label>
+        </fieldset>
+        <fieldset class="segmented">
           <legend>Juegas con</legend>
           <label><input type="radio" name="color" value="w" checked /><span>Blancas</span></label>
           <label><input type="radio" name="color" value="random" /><span>Al azar</span></label>
           <label><input type="radio" name="color" value="b" /><span>Negras</span></label>
         </fieldset>
-        <label class="level">
+        <label class="level" id="ai-options">
           <span>Nivel de la IA: <output id="level-out">3</output> / 8</span>
           <input id="level" name="level" type="range" min="1" max="8" value="3" />
         </label>
+        <div id="human-options" class="human-options" hidden>
+          <label class="field"><span>Tu nombre</span><input id="net-name" maxlength="24" autocomplete="nickname" placeholder="Jugador" /></label>
+          <label class="field"><span>Código de sala, si vas a unirte</span><input id="net-code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" /></label>
+          <p class="hint">Crea una sala y pasa el código a tu rival, o escribe el que te pasaron. El color solo cuenta al crear.</p>
+        </div>
+        <p id="net-error" class="net-error" role="alert" hidden></p>
         <div class="actions">
           <button value="cancel" class="ghost" type="submit" formnovalidate>Cancelar</button>
-          <button value="start" type="submit">Empezar</button>
+          <button id="btn-start-ai" value="start" type="submit">Empezar</button>
+          <button id="btn-create" value="create" type="submit" hidden>Crear sala</button>
+          <button id="btn-join" value="join" class="ghost" type="submit" hidden>Unirse</button>
         </div>
       </form>
     </dialog>

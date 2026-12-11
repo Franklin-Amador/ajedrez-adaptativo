@@ -39,11 +39,19 @@ describe('score', () => {
   });
 
   it('ajusta la gravedad a lo que queda de partida', async () => {
-    const piece = (before: number) => classify(mv({ evalBefore: { cp: before }, evalAfter: { cp: before - 300 }, bestUci: 'd2d4' }));
+    const piece = (before: number) => classify(mv({ ply: 31, evalBefore: { cp: before }, evalAfter: { cp: before - 300 }, bestUci: 'd2d4' }));
     expect(piece(0)).toBe('blunder');
     expect(piece(-500)).toBe('mistake');
     expect(piece(-1000)).toBe('inaccuracy');
     expect(classify(mv({ evalBefore: { cp: 0 }, evalAfter: { cp: -100 }, bestUci: 'd2d4' }))).toBe('inaccuracy');
+  });
+
+  it('en la apertura no marca como error una oscilación del análisis', () => {
+    const swing = { evalBefore: { cp: 30 }, evalAfter: { cp: -110 }, bestUci: 'd2d4' };
+    expect(classify(mv({ ply: 3, ...swing }))).toBe('inaccuracy');
+    expect(classify(mv({ ply: 41, ...swing }))).toBe('mistake');
+    // Colgar una pieza en la apertura sigue siendo un error grave.
+    expect(classify(mv({ ply: 3, evalBefore: { cp: 30 }, evalAfter: { cp: -300 }, bestUci: 'd2d4' }))).toBe('blunder');
   });
 
   it('clasifica las jugadas', () => {

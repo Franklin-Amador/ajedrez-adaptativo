@@ -2,13 +2,14 @@ import './style.css';
 import { Chess } from 'chess.js';
 import { Board, type BoardState } from './board';
 import { Engine } from './engine';
-import { Game } from './game';
+import { Game, type PlayableGame } from './game';
+import { OnlineGame, savedSeat, type OnlineStart } from './online';
 import { pieceIcon, type PieceType } from './pieces';
-import { fmtMove, reviewGame, uciToSan, type GameReview, type Moment } from './review';
+import { fmtMove, reviewGame, rivalName, uciToSan, type GameReview, type Moment } from './review';
 import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score';
 import { computeStats } from './stats';
 import { explainMove, TACTIC_LABEL } from './tactics';
-import { allGames, exportJson, exportPgn, getGame } from './storage';
+import { allGames, exportJson, exportPgn, getGame, saveGame } from './storage';
 import type { Color, GameRecord, MoveRecord } from './types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -37,6 +38,13 @@ const el = {
   gameActions: $('game-actions'),
   summaryBody: $('summary-body'),
   summaryTitle: $('summary-title'),
+  draw: $<HTMLButtonElement>('btn-draw'),
+  netBar: $('net-bar'),
+  netText: $('net-text'),
+  netActions: $('net-actions'),
+  netName: $<HTMLInputElement>('net-name'),
+  netCode: $<HTMLInputElement>('net-code'),
+  netError: $('net-error'),
 };
 
 const CURRENT_KEY = 'ajedrez.currentGame';
@@ -44,7 +52,9 @@ const PREFS_KEY = 'ajedrez.prefs';
 
 const engine = new Engine();
 const board = new Board($('board'), onBoardMove);
-let game: Game | null = null;
+let game: PlayableGame | null = null;
+/** La partida actual si es en red. */
+const online = () => (game instanceof OnlineGame ? game : null);
 let orientation: Color = 'w';
 /** Repaso de una partida: posición tras `index` jugadas (0 = inicial). */
 let review: { rec: GameRecord; index: number } | null = null;
@@ -58,6 +68,7 @@ const TERMINATION_TEXT: Record<string, string> = {
   insufficient: 'por material insuficiente',
   'fifty-moves': 'por la regla de 50 jugadas',
   resign: 'por abandono',
+  agreement: 'por acuerdo',
 };
 
 // --- Preferencias ------------------------------------------------------------
@@ -65,6 +76,8 @@ const TERMINATION_TEXT: Record<string, string> = {
 interface Prefs {
   level?: number;
   color?: string;
+  mode?: 'ai' | 'human';
+  name?: string;
   showQuality?: boolean;
 }
 
@@ -118,7 +131,9 @@ function render() {
   // IA haya capturado justo en esa casilla.
   const lastMine = [...moves].reverse().find((m) => m.by === 'player');
   const captured = last && lastMine && last !== lastMine && last.uci.slice(2, 4) === lastMine.uci.slice(2, 4);
-  const showBadge = el.showQuality.checked && lastMine && !captured;
+  // Contra una persona no hay marcas en vivo: avisarte de un error sería una ayuda.
+  const live = el.showQuality.checked && game.record.mode === 'vs-ai';
+  const showBadge = live && lastMine && !captured;
   board.render({
     squares: boardSquares(c),
     orientation,
@@ -128,29 +143,69 @@ function render() {
     badge: showBadge ? badgeFor(lastMine) : undefined,
   });
   renderStatus();
-  renderMoves(moves, el.showQuality.checked || game.isOver);
+  renderMoves(moves, live || game.isOver);
 }
 
 function renderStatus() {
   if (!game || review) return;
   const r = game.record;
   el.turnDot.className = `dot ${game.chess.turn() === 'w' ? 'w' : 'b'}`;
-  el.meta.textContent = `Juegas con ${r.playerColor === 'w' ? 'blancas' : 'negras'} · IA nivel ${r.aiLevel}`;
-  el.resign.disabled = game.isOver;
+  const color = r.playerColor === 'w' ? 'blancas' : 'negras';
+  const og = online();
+  const net = og?.net;
+  el.meta.textContent = net
+    ? `Juegas con ${color} contra ${net.opponentName ?? '…'} · sala ${net.code}`
+    : `Juegas con ${color} · IA nivel ${r.aiLevel}`;
+  el.resign.disabled = game.isOver || !!og?.waiting;
   el.summaryBtn.hidden = !game.isOver;
+  el.draw.hidden = !og || game.isOver || og.waiting;
   if (game.isOver) {
     el.status.textContent = resultText(r);
+  } else if (og && net && og.waiting) {
+    el.status.textContent = `Esperando rival · comparte el código ${net.code}`;
+  } else if (net && !net.connected) {
+    el.status.textContent = 'Sin conexión con el servidor; reintentando…';
   } else if (game.thinking) {
-    el.status.textContent = 'La IA está pensando…';
+    el.status.textContent = net ? `Turno de ${net.opponentName ?? 'tu rival'}` : 'La IA está pensando…';
   } else {
     el.status.textContent = game.chess.inCheck() ? 'Tu turno — ¡jaque!' : 'Tu turno';
   }
+  renderNetBar();
+}
+
+/** Avisos de la partida en red: rival desconectado y ofertas de tablas. */
+function renderNetBar() {
+  const og = online();
+  const net = og?.net;
+  el.netActions.replaceChildren();
+  let text = '';
+  if (og && net && !og.isOver && !og.waiting) {
+    if (net.drawOffer === 'them') {
+      text = `${net.opponentName ?? 'Tu rival'} ofrece tablas.`;
+      const yes = document.createElement('button');
+      yes.type = 'button';
+      yes.textContent = 'Aceptar';
+      yes.onclick = () => og.acceptDraw();
+      const no = document.createElement('button');
+      no.type = 'button';
+      no.className = 'ghost';
+      no.textContent = 'Rechazar';
+      no.onclick = () => og.declineDraw();
+      el.netActions.append(yes, no);
+    } else if (net.drawOffer === 'me') {
+      text = 'Ofreciste tablas; esperando respuesta.';
+    } else if (!net.opponentConnected) {
+      text = `${net.opponentName ?? 'Tu rival'} se desconectó. La partida sigue cuando vuelva.`;
+    }
+  }
+  el.netText.textContent = text;
+  el.netBar.hidden = !text;
 }
 
 function resultText(r: GameRecord): string {
   if (r.result === '*') return r.termination === 'abandoned' ? 'Partida abandonada' : 'Partida sin terminar';
   const won = (r.result === '1-0' && r.playerColor === 'w') || (r.result === '0-1' && r.playerColor === 'b');
-  const head = r.result === '1/2-1/2' ? 'Tablas' : won ? 'Ganaste' : 'Ganó la IA';
+  const head = r.result === '1/2-1/2' ? 'Tablas' : won ? 'Ganaste' : r.mode === 'vs-human' ? `Ganó ${r.opponentName ?? 'tu rival'}` : 'Ganó la IA';
   return `${head} ${TERMINATION_TEXT[r.termination] ?? ''}`.trim();
 }
 
@@ -263,7 +318,7 @@ document.addEventListener('keydown', (e) => {
 // --- Resumen de la partida ---------------------------------------------------
 
 /** Curva de evaluación como SVG. Escala no lineal: los detalles cerca del 0 importan más. */
-function chartSvg(rv: GameReview): string {
+function chartSvg(rv: GameReview, rival: string): string {
   const W = 300;
   const H = 100;
   const n = rv.curve.length;
@@ -281,7 +336,7 @@ function chartSvg(rv: GameReview): string {
     `<polygon class="chart-area" points="${area}"/>` +
     `<line class="chart-mid" x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/>` +
     `<polyline class="chart-line" points="${pts.join(' ')}"/>${dots}</svg>` +
-    '<p class="chart-legend"><span>Arriba: vas ganando</span><span>Abajo: va ganando la IA</span></p>'
+    `<p class="chart-legend"><span>Arriba: vas ganando</span><span>Abajo: va ganando ${rival === 'la IA' ? 'la IA' : 'tu rival'}</span></p>`
   );
 }
 
@@ -296,7 +351,7 @@ function momentButton(mo: Moment, rec: GameRecord): HTMLButtonElement {
   if (mo.quality === 'brilliant') parts.push('sacrificio que aguanta la posición');
   else {
     if (mo.bestSan) parts.push(`mejor era ${mo.bestSan}`);
-    if (mo.replySan) parts.push(`la IA respondió ${mo.replySan}`);
+    if (mo.replySan) parts.push(`${rivalName(rec)} respondió ${mo.replySan}`);
     parts.push(`tu probabilidad de ganar pasó de ${Math.round(mo.winBefore)} % a ${Math.round(mo.winAfter)} %`);
     if (mo.timeMs < 5000) parts.push(`en ${(mo.timeMs / 1000).toFixed(1)} s`);
   }
@@ -329,7 +384,7 @@ function openSummary(rec: GameRecord) {
   const parts: Node[] = [];
 
   const chart = document.createElement('div');
-  chart.innerHTML = chartSvg(rv); // SVG generado aquí, sin texto del usuario
+  chart.innerHTML = chartSvg(rv, rivalName(rec)); // SVG generado aquí; el nombre del rival no entra
   parts.push(chart);
 
   const chips = document.createElement('div');
@@ -427,6 +482,44 @@ function askPromotion(color: Color): Promise<string | undefined> {
   });
 }
 
+const gameEvents = {
+  onChange: () => {
+    render();
+    void maybeShowSummary();
+  },
+  onError: (msg: string) => {
+    el.status.textContent = msg;
+  },
+};
+
+/** Pone una partida (de IA o en red) como la actual. */
+function setGame(g: PlayableGame) {
+  game = g;
+  review = null;
+  // Una partida reanudada que ya había terminado no vuelve a abrir el resumen.
+  if (g.isOver) summaryShownFor = g.record.id;
+  orientation = g.playerColor;
+  localStorage.setItem(CURRENT_KEY, g.record.id);
+  render();
+  void g.start();
+}
+
+/** Conecta a una sala. Devuelve el error, si lo hubo. */
+async function startOnline(start: OnlineStart): Promise<string | null> {
+  game?.dispose();
+  game = null;
+  review = null;
+  el.status.textContent = 'Conectando con el servidor…';
+  render();
+  try {
+    setGame(await OnlineGame.connect(engine, gameEvents, start));
+    return null;
+  } catch (err) {
+    el.status.textContent = 'Sin partida';
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
 function startGame(opts: ConstructorParameters<typeof Game>[2]) {
   game?.dispose();
   review = null;
@@ -445,19 +538,33 @@ function startGame(opts: ConstructorParameters<typeof Game>[2]) {
     },
     opts,
   );
-  // Una partida reanudada que ya había terminado no vuelve a abrir el resumen.
-  if (game.isOver) summaryShownFor = game.record.id;
-  orientation = game.playerColor;
-  localStorage.setItem(CURRENT_KEY, game.record.id);
-  render();
-  void game.start();
+  setGame(game);
 }
 
 // --- Nueva partida -----------------------------------------------------------
 
+function selectedMode(): 'ai' | 'human' {
+  return el.dlgNew.querySelector<HTMLInputElement>('input[name=mode]:checked')?.value === 'human' ? 'human' : 'ai';
+}
+
+function syncModeUi() {
+  const human = selectedMode() === 'human';
+  $('ai-options').hidden = human;
+  $('human-options').hidden = !human;
+  $('btn-start-ai').hidden = human;
+  $('btn-create').hidden = !human;
+  $('btn-join').hidden = !human;
+}
+
+el.dlgNew.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', syncModeUi));
+
 function loadPrefs() {
   const p = readPrefs();
   if (p.level) el.level.value = String(p.level);
+  if (p.name) el.netName.value = p.name;
+  const mode = el.dlgNew.querySelector<HTMLInputElement>(`input[name=mode][value="${p.mode ?? 'ai'}"]`);
+  if (mode) mode.checked = true;
+  syncModeUi();
   if (p.color) {
     const radio = el.dlgNew.querySelector<HTMLInputElement>(`input[name=color][value="${p.color}"]`);
     if (radio) radio.checked = true;
@@ -467,23 +574,45 @@ function loadPrefs() {
 
 el.level.addEventListener('input', () => (el.levelOut.textContent = el.level.value));
 
-function openNewGame() {
-  if (game && !game.isOver && game.record.moves.length > 0 &&
-      !confirm('La partida actual quedará como abandonada en el historial. ¿Empezar otra?')) return;
-  loadPrefs();
+function openNewGame(error?: string) {
+  if (!error && game && !game.isOver && game.record.moves.length > 0) {
+    const msg = online()
+      ? 'Si sales, la partida en red cuenta como abandono (pierdes). ¿Empezar otra?'
+      : 'La partida actual quedará como abandonada en el historial. ¿Empezar otra?';
+    if (!confirm(msg)) return;
+  }
+  if (!error) loadPrefs();
+  el.netError.textContent = error ?? '';
+  el.netError.hidden = !error;
   el.dlgNew.showModal();
 }
 
-el.dlgNew.addEventListener('close', () => {
-  if (el.dlgNew.returnValue !== 'start') return;
+el.dlgNew.addEventListener('close', async () => {
+  const action = el.dlgNew.returnValue;
+  if (action !== 'start' && action !== 'create' && action !== 'join') return;
   const choice = el.dlgNew.querySelector<HTMLInputElement>('input[name=color]:checked')!.value;
   const level = Number(el.level.value);
-  writePrefs({ level, color: choice });
-  const playerColor: Color = choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (choice as Color);
-  startGame({ playerColor, aiLevel: level });
+  const name = el.netName.value.trim();
+  writePrefs({ level, color: choice, mode: selectedMode(), name });
+  if (action === 'start') {
+    const playerColor: Color = choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (choice as Color);
+    startGame({ playerColor, aiLevel: level });
+    return;
+  }
+  const code = el.netCode.value.trim().toUpperCase();
+  if (action === 'join' && code.length !== 4) return openNewGame('Escribe el código de 4 letras que te pasaron.');
+  const error = await startOnline(
+    action === 'create' ? { create: { name, color: choice as Color | 'random' } } : { join: { code, name } },
+  );
+  if (error) openNewGame(error);
+  else el.netCode.value = '';
 });
 
-$('btn-new').addEventListener('click', openNewGame);
+$('btn-new').addEventListener('click', () => openNewGame());
+el.draw.addEventListener('click', () => {
+  const og = online();
+  if (og && !og.isOver && confirm('¿Ofrecer tablas a tu rival?')) og.offerDraw();
+});
 $('btn-flip').addEventListener('click', () => {
   orientation = orientation === 'w' ? 'b' : 'w';
   render();
@@ -546,7 +675,8 @@ async function openHistory() {
         : g.id === game?.record.id && !game.isOver ? 'en curso'
         : g.termination === 'abandoned' ? 'abandonada'
         : 'sin terminar';
-      btn.textContent = `${date} · ${g.playerColor === 'w' ? 'Blancas' : 'Negras'} · nivel ${g.aiLevel} · ${Math.ceil(g.moves.length / 2)} jug. · ${result}`;
+      const rival = g.mode === 'vs-human' ? `vs ${g.opponentName ?? 'persona'}` : `nivel ${g.aiLevel}`;
+      btn.textContent = `${date} · ${g.playerColor === 'w' ? 'Blancas' : 'Negras'} · ${rival} · ${Math.ceil(g.moves.length / 2)} jug. · ${result}`;
       const inProgress = g.id === game?.record.id && !game.isOver;
       btn.disabled = inProgress || g.moves.length === 0;
       btn.title = inProgress ? 'Termina la partida para ver su resumen' : 'Ver resumen';
@@ -575,7 +705,17 @@ async function boot() {
   let resume: GameRecord | undefined;
   if (id) resume = await getGame(id).catch(() => undefined);
   let resumed = false;
-  if (resume && resume.result === '*' && resume.termination === 'ongoing') {
+  if (resume && resume.mode === 'vs-human' && resume.result === '*' && resume.termination === 'ongoing') {
+    // Vuelve a la sala si el servidor la conserva; si no, queda abandonada.
+    const error = savedSeat()?.gameId === resume.id ? await startOnline({ resume }) : 'sin datos de la sala';
+    if (!error) resumed = true;
+    else {
+      resume.termination = 'abandoned';
+      resume.endedAt = new Date().toISOString();
+      await saveGame(resume).catch(() => undefined);
+      localStorage.removeItem(CURRENT_KEY);
+    }
+  } else if (resume && resume.result === '*' && resume.termination === 'ongoing') {
     try {
       startGame({ resume });
       resumed = true;

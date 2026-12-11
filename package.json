@@ -7,13 +7,15 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "icons": "python scripts/make_icons.py"
+    "icons": "python scripts/make_icons.py",
+    "serve": "node server/server.js"
   },
   "author": "",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "dependencies": {
-    "chess.js": "^1.4.0"
+    "chess.js": "^1.4.0",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

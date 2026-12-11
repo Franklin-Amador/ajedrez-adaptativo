@@ -149,6 +149,10 @@ export function classify(m: MoveRecord): MoveQuality | undefined {
   if (isBest) return 'best';
   if (drop < 3) return 'good';
   if (drop < 6) return 'inaccuracy';
+  // En la apertura, el análisis a poca profundidad oscila bastante entre
+  // posiciones: por debajo de un error grave, como mucho imprecisión, para no
+  // marcar como error una línea teórica normal.
+  if (m.ply <= 20 && drop < 12) return 'inaccuracy';
   if (drop < 12) return 'mistake';
   return 'blunder';
 }
