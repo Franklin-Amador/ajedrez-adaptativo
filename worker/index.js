@@ -1,0 +1,148 @@
+// Servidor en la nube (Cloudflare Workers + Durable Objects).
+//
+// El Worker sirve la app (archivos estáticos de dist/) y enruta cada
+// conexión /ws?room=CÓDIGO al Durable Object de esa sala. Cada sala es un
+// objeto propio que guarda su estado en disco, así sobrevive a reinicios y
+// puede "hibernar" sin coste mientras nadie juega.
+//
+// Las reglas de las salas son las mismas que en red local (server/rooms.js).
+
+import { DurableObject } from 'cloudflare:workers';
+import { CODE_RE, ROOM_TTL_MS, RoomManager, applyMessage, randomCode } from '../server/rooms.js';
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname !== '/ws') return env.ASSETS.fetch(request);
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba un WebSocket', { status: 426 });
+    // Sin código: sala nueva, con un código elegido aquí. Con código: esa sala.
+    const asked = (url.searchParams.get('room') ?? '').toUpperCase();
+    if (asked && !CODE_RE.test(asked)) return new Response('Código no válido', { status: 400 });
+    const code = asked || randomCode();
+    const headers = new Headers(request.headers);
+    headers.set('X-Room-Code', code);
+    headers.set('X-Room-New', asked ? '0' : '1');
+    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request(request, { headers }));
+  },
+};
+
+const MAX_MESSAGE = 4096;
+
+export class ChessRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.rooms = new RoomManager();
+    /** @type {any} */
+    this.room = null;
+    // Responde al latido del cliente sin despertar al objeto.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    ctx.blockConcurrencyWhile(async () => {
+      const data = await ctx.storage.get('room');
+      if (data) this.room = this.rooms.restore(data);
+    });
+  }
+
+  async fetch(request) {
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({
+      code: request.headers.get('X-Room-Code'),
+      isNew: request.headers.get('X-Room-New') === '1',
+      color: null,
+    });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws, data) {
+    if (typeof data !== 'string' || data.length > MAX_MESSAGE) return this.send(ws, { t: 'error', msg: 'Mensaje no válido.' });
+    let msg;
+    try {
+      msg = JSON.parse(data);
+    } catch {
+      return this.send(ws, { t: 'error', msg: 'Mensaje no válido.' });
+    }
+    const att = ws.deserializeAttachment();
+    // Esta conexión solo puede tocar su propia sala.
+    if (msg?.t === 'create' && !att.isNew) return this.send(ws, { t: 'error', msg: 'Acción no válida.' });
+    if ((msg?.t === 'join' || msg?.t === 'rejoin') && String(msg.code ?? '').toUpperCase() !== att.code) {
+      return this.send(ws, { t: 'error', msg: 'Código no válido.', fatal: msg.t === 'rejoin' });
+    }
+    const seat = this.room && att.color ? { room: this.room, color: att.color } : null;
+    const r = applyMessage(this.rooms, seat, msg, att.code);
+    if (r.leave) return ws.close(1000, 'Salió');
+    if (r.error) this.send(ws, { t: 'error', msg: r.error, fatal: r.fatal });
+    if (r.seat) {
+      this.room = r.seat.room;
+      // Si ese jugador tenía otra conexión abierta (otra pestaña), se cierra.
+      for (const other of this.ctx.getWebSockets()) {
+        if (other !== ws && other.deserializeAttachment()?.color === r.seat.color) {
+          other.serializeAttachment({ ...other.deserializeAttachment(), color: null });
+          other.close(4000, 'Conectado desde otro sitio');
+        }
+      }
+      ws.serializeAttachment({ ...att, color: r.seat.color, isNew: false });
+      this.send(ws, r.joined);
+    }
+    if (r.changed) await this.save();
+  }
+
+  async webSocketClose(ws) {
+    const color = ws.deserializeAttachment()?.color;
+    if (color && this.room) {
+      ws.serializeAttachment({ ...ws.deserializeAttachment(), color: null });
+      await this.save();
+    }
+  }
+
+  async webSocketError(ws) {
+    await this.webSocketClose(ws);
+  }
+
+  /** Borra la sala si lleva un día sin actividad y no hay nadie. */
+  async alarm() {
+    if (!this.room) return this.ctx.storage.deleteAll();
+    this.syncConnected();
+    const someoneHere = this.room.players.w?.connected || this.room.players.b?.connected;
+    if (!someoneHere && this.rooms.expired(this.room)) {
+      this.room = null;
+      await this.ctx.storage.deleteAll();
+    } else {
+      await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
+    }
+  }
+
+  /** "Conectado" sale de las conexiones abiertas, no de lo guardado. */
+  syncConnected() {
+    const here = new Set(
+      this.ctx.getWebSockets().map((ws) => ws.deserializeAttachment()?.color).filter(Boolean),
+    );
+    for (const c of ['w', 'b']) if (this.room.players[c]) this.room.players[c].connected = here.has(c);
+  }
+
+  async save() {
+    if (!this.room) return;
+    this.syncConnected();
+    this.rooms.touch(this.room);
+    await this.ctx.storage.put('room', this.rooms.serialize(this.room));
+    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS + 60_000);
+    const state = JSON.stringify({ t: 'state', state: this.rooms.publicState(this.room) });
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.deserializeAttachment()?.color) {
+        try {
+          ws.send(state);
+        } catch {
+          // conexión cerrándose
+        }
+      }
+    }
+  }
+
+  send(ws, msg) {
+    try {
+      ws.send(JSON.stringify(msg));
+    } catch {
+      // conexión cerrándose
+    }
+  }
+}

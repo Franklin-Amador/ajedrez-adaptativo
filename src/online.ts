@@ -57,8 +57,28 @@ type ServerMsg =
   | { t: 'state'; state: RoomState }
   | { t: 'error'; msg: string; fatal?: boolean };
 
-function wsUrl() {
-  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+/** Sin código, el servidor crea una sala nueva; con código, entra en esa. */
+function wsUrl(room?: string) {
+  const q = room ? `?room=${encodeURIComponent(room)}` : '';
+  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${q}`;
+}
+
+/** Abre un WebSocket con latido: sin tráfico, algunas redes cortan la conexión. */
+function openSocket(room?: string): WebSocket {
+  const ws = new WebSocket(wsUrl(room));
+  const beat = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), 25_000);
+  ws.addEventListener('close', () => clearInterval(beat));
+  return ws;
+}
+
+/** Mensaje del servidor; null si es la respuesta al latido u otra cosa. */
+function parseMsg(ev: MessageEvent): ServerMsg | null {
+  if (ev.data === 'pong') return null;
+  try {
+    return JSON.parse(String(ev.data)) as ServerMsg;
+  } catch {
+    return null;
+  }
 }
 
 /** Credenciales para volver a la sala tras recargar (no van en el registro exportable). */
@@ -104,24 +124,23 @@ export class OnlineGame implements PlayableGame {
   private open(start: OnlineStart): Promise<void> {
     return new Promise((resolve, reject) => {
       let settled = false;
-      const ws = new WebSocket(wsUrl());
+      const seat = 'resume' in start ? savedSeat() : null;
+      if ('resume' in start && (!seat || seat.gameId !== start.resume.id)) {
+        reject(new Error('No hay datos para volver a esa sala.'));
+        return;
+      }
+      const room = 'join' in start ? start.join.code : seat?.code;
+      const ws = openSocket(room);
       this.ws = ws;
       ws.onopen = () => {
         this.retry = 0;
         if ('create' in start) ws.send(JSON.stringify({ t: 'create', ...start.create }));
         else if ('join' in start) ws.send(JSON.stringify({ t: 'join', ...start.join }));
-        else {
-          const seat = savedSeat();
-          if (!seat || seat.gameId !== start.resume.id) {
-            settled = true;
-            reject(new Error('No hay datos para volver a esa sala.'));
-            return;
-          }
-          ws.send(JSON.stringify({ t: 'rejoin', code: seat.code, token: seat.token }));
-        }
+        else ws.send(JSON.stringify({ t: 'rejoin', code: seat!.code, token: seat!.token }));
       };
       ws.onmessage = (ev) => {
-        const msg = JSON.parse(String(ev.data)) as ServerMsg;
+        const msg = parseMsg(ev);
+        if (!msg) return;
         if (msg.t === 'joined' && !settled) {
           settled = true;
           this.onJoined(msg, start);
@@ -137,7 +156,7 @@ export class OnlineGame implements PlayableGame {
       ws.onclose = () => {
         if (!settled) {
           settled = true;
-          reject(new Error('No se pudo conectar con el servidor de partidas. ¿Está arrancado (npm run serve)?'));
+          reject(new Error('No se pudo conectar con el servidor de partidas. Revisa la conexión a internet.'));
           return;
         }
         this.onClose();
@@ -189,13 +208,16 @@ export class OnlineGame implements PlayableGame {
     const wait = Math.min(15000, 1000 * 2 ** this.retry++);
     setTimeout(() => {
       if (this.disposed || !this.seat) return;
-      const ws = new WebSocket(wsUrl());
+      const ws = openSocket(this.seat.code);
       this.ws = ws;
       ws.onopen = () => {
         this.retry = 0;
         ws.send(JSON.stringify({ t: 'rejoin', code: this.seat!.code, token: this.seat!.token }));
       };
-      ws.onmessage = (ev) => this.onMessage(JSON.parse(String(ev.data)) as ServerMsg);
+      ws.onmessage = (ev) => {
+        const msg = parseMsg(ev);
+        if (msg) this.onMessage(msg);
+      };
       ws.onclose = () => this.onClose();
     }, wait);
   }
@@ -362,7 +384,7 @@ export class OnlineGame implements PlayableGame {
     const r = this.record;
     const me = 'Jugador';
     const them = r.opponentName ?? 'Rival';
-    this.chess.setHeader('Event', 'Partida en red local');
+    this.chess.setHeader('Event', 'Partida en red');
     this.chess.setHeader('Date', r.startedAt.slice(0, 10).replace(/-/g, '.'));
     this.chess.setHeader('White', r.playerColor === 'w' ? me : them);
     this.chess.setHeader('Black', r.playerColor === 'b' ? me : them);

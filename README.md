@@ -29,7 +29,7 @@ npm run serve      # muestra las direcciones: http://<IP-del-PC>:8787
 
 1. Los dos abren `http://<IP-del-PC>:8787`, conectados al mismo Wi-Fi.
 2. Uno elige **Nueva partida → Una persona → Crear sala** y pasa el código de
-   4 letras; el otro lo escribe y pulsa **Unirse**.
+   6 caracteres; el otro lo escribe y pulsa **Unirse**.
 3. La primera vez, Windows puede preguntar si Node.js puede usar redes
    privadas: hay que permitirlo para que el teléfono llegue al PC.
 
@@ -37,6 +37,22 @@ El PC tiene que estar encendido con el servidor arrancado. Las salas viven en
 memoria: si se reinicia el servidor, las partidas en curso quedan como
 abandonadas. Para desarrollar con recarga en caliente, deja `npm run serve`
 corriendo y usa `npm run dev` (Vite redirige `/ws` al servidor).
+
+## Jugar por internet (Cloudflare)
+
+La misma app y las mismas salas, en Cloudflare Workers con un Durable Object
+por sala (plan gratuito). Las salas se guardan en disco: sobreviven a
+reinicios y se borran tras 24 h sin actividad.
+
+```powershell
+npm run cf:dev     # simula la nube en este PC: http://127.0.0.1:8788
+npx wrangler login # una vez: autoriza a wrangler en tu cuenta de Cloudflare
+npm run deploy     # compila y publica en https://ajedrez-adaptativo.<tu-subdominio>.workers.dev
+```
+
+Con HTTPS la app ya se puede **instalar** en el teléfono. Para invitar a
+alguien, crea una sala y pulsa **Compartir enlace**: al abrirlo, entra directo
+al diálogo con el código puesto.
 
 ## Estado (fase 1, MVP)
 
@@ -46,7 +62,8 @@ corriendo y usa `npm run dev` (Vite redirige `/ws` al servidor).
   jugada. La partida se reanuda si se cierra la app.
 - Historial con estadísticas y exportación a JSON/PGN.
 - Análisis: marcas de calidad, resumen final con explicación de errores y repaso.
-- Partidas contra personas en red local, con reconexión y tablas.
+- Partidas contra personas en red local o por internet, con reconexión, tablas
+  y enlaces de invitación.
 
 ## Estructura
 
@@ -66,6 +83,9 @@ src/
 server/
   rooms.js     salas: lógica pura, valida jugadas con chess.js
   server.js    HTTP + WebSocket para la red local
+worker/
+  index.js     Worker + Durable Object para jugar por internet
+wrangler.jsonc configuración de Cloudflare
 public/
   engine/      Stockfish 19 lite single-thread (GPLv3)
   sw.js        service worker (sin conexión)

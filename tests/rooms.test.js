@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RoomManager } from '../server/rooms.js';
+import { RoomManager, applyMessage } from '../server/rooms.js';
 
 function seq(values) {
   let i = 0;
@@ -17,7 +17,7 @@ function setup() {
 describe('salas', () => {
   it('crea y une: cada uno con su color', () => {
     const { a, b, room, rm } = setup();
-    expect(room.code).toMatch(/^[A-Z2-9]{4}$/);
+    expect(room.code).toMatch(/^[A-Z2-9]{6}$/);
     expect([a.color, b.color]).toEqual(['w', 'b']);
     expect(a.token).not.toBe(b.token);
     expect(rm.publicState(room).players).toEqual({ w: { name: 'Ana', connected: true }, b: { name: 'Beto', connected: true } });
@@ -27,7 +27,7 @@ describe('salas', () => {
   it('rechaza un tercer jugador y códigos inexistentes', () => {
     const { rm, room } = setup();
     expect(rm.join(room.code, 'Caro').error).toMatch(/llena/);
-    expect(rm.join('ZZZZ', 'Caro').error).toMatch(/No existe/);
+    expect(rm.join('ZZZZZZ', 'Caro').error).toMatch(/No existe/);
   });
 
   it('valida turno y legalidad en el servidor', () => {
@@ -89,7 +89,7 @@ describe('salas', () => {
     advance(60 * 60 * 1000);
     expect(rm.sweep()).toBe(0); // alguien sigue conectado
     rm.disconnect(room, 'b');
-    advance(3 * 60 * 60 * 1000);
+    advance(25 * 60 * 60 * 1000);
     expect(rm.sweep()).toBe(1);
     expect(rm.rooms.size).toBe(0);
   });
@@ -98,5 +98,35 @@ describe('salas', () => {
     const rm = new RoomManager();
     expect(rm.create('  <b>x</b>  ', 'w').room.players.w.name).toBe('bx/b');
     expect(rm.create('', 'w').room.players.w.name).toBe('Jugador');
+  });
+
+  it('guarda y recupera una sala a mitad de partida', () => {
+    const { rm, a, room } = setup();
+    for (const [c, u] of [['w', 'e2e4'], ['b', 'e7e5'], ['w', 'g1f3']]) rm.move(room, c, u, 100);
+    const data = JSON.parse(JSON.stringify(rm.serialize(room)));
+    expect(data.chess).toBeUndefined();
+    const other = new RoomManager();
+    const back = other.restore(data);
+    expect(back.chess.fen()).toBe(room.chess.fen());
+    expect(other.rejoin(room.code, a.token).color).toBe('w');
+    expect(other.move(back, 'b', 'b8c6', 0)).toEqual({});
+  });
+
+  it('crea con un código dado y no pisa una sala existente', () => {
+    const rm = new RoomManager();
+    expect(rm.create('Ana', 'w', 'ABCDEF').room.code).toBe('ABCDEF');
+    expect(rm.create('Otro', 'w', 'ABCDEF').error).toMatch(/en uso/);
+  });
+
+  it('protocolo común: unirse, jugar y errores', () => {
+    const rm = new RoomManager();
+    const c = applyMessage(rm, null, { t: 'create', name: 'Ana', color: 'w' });
+    expect(c.joined).toMatchObject({ t: 'joined', color: 'w' });
+    const j = applyMessage(rm, null, { t: 'join', code: c.joined.code, name: 'Beto' });
+    expect(applyMessage(rm, c.seat, { t: 'move', uci: 'e2e4', timeMs: 5 })).toEqual({ error: undefined, changed: c.seat.room });
+    expect(applyMessage(rm, j.seat, { t: 'move', uci: 'e2e4' }).error).toMatch(/ilegal/);
+    expect(applyMessage(rm, null, { t: 'resign' }).error).toMatch(/ninguna sala/);
+    expect(applyMessage(rm, null, { t: 'rejoin', code: 'XXXXXX', token: 'x' })).toMatchObject({ fatal: true });
+    expect(applyMessage(rm, null, { t: 'hack' }).error).toMatch(/desconocida/);
   });
 });

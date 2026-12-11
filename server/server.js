@@ -9,7 +9,7 @@ import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { RoomManager } from './rooms.js';
+import { RoomManager, applyMessage } from './rooms.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const DIST = resolve(fileURLToPath(new URL('../dist', import.meta.url)));
@@ -112,47 +112,23 @@ wss.on('connection', (ws) => {
   ws.on('close', () => detach(ws));
 
   ws.on('message', (data) => {
+    const text = String(data);
+    if (text === 'ping') return ws.send('pong'); // latido del cliente
     let msg;
     try {
-      msg = JSON.parse(String(data));
+      msg = JSON.parse(text);
     } catch {
       return send(ws, { t: 'error', msg: 'Mensaje no válido.' });
     }
-    const seat = ws.seat;
-    let r;
-    switch (msg?.t) {
-      case 'create':
-      case 'join':
-      case 'rejoin': {
-        detach(ws);
-        r = msg.t === 'create' ? rooms.create(msg.name, msg.color)
-          : msg.t === 'join' ? rooms.join(msg.code, msg.name)
-          : rooms.rejoin(msg.code, msg.token);
-        if (r.error) return send(ws, { t: 'error', msg: r.error, fatal: msg.t === 'rejoin' });
-        attach(ws, r.room, r.color);
-        send(ws, { t: 'joined', code: r.room.code, color: r.color, token: r.token ?? msg.token });
-        return broadcast(r.room);
-      }
-      case 'move':
-      case 'resign':
-      case 'draw-offer':
-      case 'draw-accept':
-      case 'draw-decline': {
-        if (!seat) return send(ws, { t: 'error', msg: 'No estás en ninguna sala.' });
-        const { room, color } = seat;
-        r = msg.t === 'move' ? rooms.move(room, color, msg.uci, msg.timeMs)
-          : msg.t === 'resign' ? rooms.resign(room, color)
-          : msg.t === 'draw-offer' ? rooms.offerDraw(room, color)
-          : msg.t === 'draw-accept' ? rooms.acceptDraw(room, color)
-          : rooms.declineDraw(room, color);
-        if (r.error) send(ws, { t: 'error', msg: r.error });
-        return broadcast(room);
-      }
-      case 'leave':
-        return detach(ws);
-      default:
-        return send(ws, { t: 'error', msg: 'Acción desconocida.' });
+    if (msg?.t === 'create' || msg?.t === 'join' || msg?.t === 'rejoin') detach(ws);
+    const r = applyMessage(rooms, ws.seat, msg);
+    if (r.leave) return detach(ws);
+    if (r.error) send(ws, { t: 'error', msg: r.error, fatal: r.fatal });
+    if (r.seat) {
+      attach(ws, r.seat.room, r.seat.color);
+      send(ws, r.joined);
     }
+    if (r.changed) broadcast(r.changed);
   });
 });
 

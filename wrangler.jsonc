@@ -1,0 +1,17 @@
+// Configuración de Cloudflare (npm run cf:dev para probar, npm run deploy para publicar).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ajedrez-adaptativo",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/ws"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "ChessRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChessRoom"] }],
+  "observability": { "enabled": true }
+}

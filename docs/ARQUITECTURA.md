@@ -98,6 +98,15 @@ reescribirla. Las partidas contra personas se registran y se analizan en el
 dispositivo, pero sin marcas en vivo (serían una ayuda injusta). Falta: reloj,
 revancha y emparejamiento.
 
+**Estado (3b hecha en código, falta publicar):** `worker/index.js` enruta
+`/ws?room=CÓDIGO` al Durable Object de esa sala (`idFromName`), que usa la
+API de hibernación de WebSockets (no cuesta mientras nadie juega) y guarda la
+sala en su almacenamiento SQLite tras cada cambio. Ambos servidores comparten
+`applyMessage` de `server/rooms.js`. Códigos de 6 caracteres (≈10⁹
+combinaciones) y cada conexión solo puede tocar la sala de su URL. Latido
+`ping`/`pong` de texto, respondido por Cloudflare sin despertar la sala.
+Pendiente: límite de intentos por IP, reloj, revancha y emparejamiento.
+
 - **3a. Red local (para probar):** un servidor pequeño de WebSockets (Node o
   Python) en el PC; los dispositivos del mismo Wi-Fi se conectan, crean una
   sala con código y juegan. El servidor valida cada jugada con chess.js.

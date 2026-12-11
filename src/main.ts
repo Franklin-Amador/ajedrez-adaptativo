@@ -179,7 +179,14 @@ function renderNetBar() {
   const net = og?.net;
   el.netActions.replaceChildren();
   let text = '';
-  if (og && net && !og.isOver && !og.waiting) {
+  if (og && net && og.waiting) {
+    text = `Pásale a tu rival el código ${net.code} o el enlace.`;
+    const share = document.createElement('button');
+    share.type = 'button';
+    share.textContent = 'Compartir enlace';
+    share.onclick = () => void shareInvite(net.code, share);
+    el.netActions.append(share);
+  } else if (og && net && !og.isOver) {
     if (net.drawOffer === 'them') {
       text = `${net.opponentName ?? 'Tu rival'} ofrece tablas.`;
       const yes = document.createElement('button');
@@ -600,7 +607,7 @@ el.dlgNew.addEventListener('close', async () => {
     return;
   }
   const code = el.netCode.value.trim().toUpperCase();
-  if (action === 'join' && code.length !== 4) return openNewGame('Escribe el código de 4 letras que te pasaron.');
+  if (action === 'join' && !/^[A-Z0-9]{6}$/.test(code)) return openNewGame('Escribe el código de 6 caracteres que te pasaron.');
   const error = await startOnline(
     action === 'create' ? { create: { name, color: choice as Color | 'random' } } : { join: { code, name } },
   );
@@ -697,10 +704,55 @@ $('btn-close-history').addEventListener('click', () => el.dlgHistory.close());
 $('btn-export-json').addEventListener('click', () => void exportJson());
 $('btn-export-pgn').addEventListener('click', () => void exportPgn());
 
+// --- Invitaciones -------------------------------------------------------------
+
+function inviteUrl(code: string): string {
+  const u = new URL(location.href);
+  u.search = `?sala=${code}`;
+  u.hash = '';
+  return u.toString();
+}
+
+async function shareInvite(code: string, btn: HTMLButtonElement) {
+  const url = inviteUrl(code);
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'Ajedrez', text: `Juega conmigo al ajedrez. Código de sala: ${code}`, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    btn.textContent = 'Enlace copiado';
+  } catch (err) {
+    // Cancelar el menú de compartir no es un error.
+    if ((err as Error)?.name !== 'AbortError') btn.textContent = url;
+  }
+}
+
+/** Código de sala si se abrió la app con un enlace de invitación. */
+function takeInvite(): string | null {
+  const url = new URL(location.href);
+  const code = (url.searchParams.get('sala') ?? '').toUpperCase();
+  if (!url.searchParams.has('sala')) return null;
+  url.searchParams.delete('sala');
+  history.replaceState(null, '', url.toString());
+  return /^[A-Z0-9]{6}$/.test(code) ? code : null;
+}
+
+function openInvite(code: string) {
+  loadPrefs();
+  el.dlgNew.querySelector<HTMLInputElement>('input[name=mode][value=human]')!.checked = true;
+  syncModeUi();
+  el.netCode.value = code;
+  el.netError.hidden = true;
+  el.dlgNew.showModal();
+  (el.netName.value ? $('btn-join') : el.netName).focus();
+}
+
 // --- Arranque ----------------------------------------------------------------
 
 async function boot() {
   render();
+  const invite = takeInvite();
   const id = localStorage.getItem(CURRENT_KEY);
   let resume: GameRecord | undefined;
   if (id) resume = await getGame(id).catch(() => undefined);
@@ -726,7 +778,10 @@ async function boot() {
       localStorage.removeItem(CURRENT_KEY);
     }
   }
-  if (!resumed) {
+  if (invite && !(online() && !game!.isOver)) {
+    el.status.textContent = `Invitación a la sala ${invite}`;
+    openInvite(invite);
+  } else if (!resumed) {
     el.status.textContent = 'Elige color y nivel para empezar';
     loadPrefs();
     el.dlgNew.showModal();

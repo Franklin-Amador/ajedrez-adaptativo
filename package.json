@@ -8,7 +8,9 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "icons": "python scripts/make_icons.py",
-    "serve": "node server/server.js"
+    "serve": "node server/server.js",
+    "cf:dev": "vite build && wrangler dev --port 8788",
+    "deploy": "vite build && wrangler deploy"
   },
   "author": "",
   "license": "GPL-3.0-or-later",
@@ -20,7 +22,8 @@
   "devDependencies": {
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
   },
   "private": true
 }
