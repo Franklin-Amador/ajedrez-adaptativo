@@ -72,3 +72,16 @@ export async function exportPgn() {
   const stamp = new Date().toISOString().slice(0, 10);
   download(`partidas-${stamp}.pgn`, games.map((g) => g.pgn).join('\n\n') + '\n', 'application/x-chess-pgn');
 }
+
+/** Guarda partidas importadas; las que ya existen (mismo id) no se tocan. */
+export async function importGames(games: GameRecord[]): Promise<{ added: number; duplicates: number }> {
+  const existing = new Set((await allGames()).map((g) => g.id));
+  let added = 0;
+  for (const g of games) {
+    if (existing.has(g.id)) continue;
+    await saveGame(g);
+    existing.add(g.id);
+    added++;
+  }
+  return { added, duplicates: games.length - added };
+}

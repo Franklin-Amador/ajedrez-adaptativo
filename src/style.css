@@ -310,3 +310,7 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 #mode-field[hidden] { display: none; }
 @media (max-width: 420px) { .topbar h1 { display: none; } }
 @media (prefers-reduced-motion: reduce) { .menu-item { transition: none; } .menu-item:active { transform: none; } }
+.import-msg { margin: 0; padding: 0.5rem 0.7rem; border-radius: 10px; background: var(--surface-2); font-size: 0.9rem; }
+.import-msg.error { color: var(--danger); }
+.import-msg[hidden] { display: none; }
+#dlg-history .actions button { flex: 1 1 8.5rem; }

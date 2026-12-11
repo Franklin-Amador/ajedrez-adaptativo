@@ -143,7 +143,10 @@
         <div id="stats"></div>
         <h3>Partidas</h3>
         <ul id="game-list" class="game-list"></ul>
+        <p id="import-msg" class="import-msg" role="status" hidden></p>
+        <input id="import-file" type="file" accept=".json,application/json" hidden />
         <div class="actions">
+          <button id="btn-import-json" class="ghost" type="button">Importar JSON</button>
           <button id="btn-export-json" class="ghost" type="button">Exportar JSON</button>
           <button id="btn-export-pgn" class="ghost" type="button">Exportar PGN</button>
           <button id="btn-close-history" type="button">Cerrar</button>

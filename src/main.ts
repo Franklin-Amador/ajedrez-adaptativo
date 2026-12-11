@@ -9,7 +9,8 @@ import { fmtMove, reviewGame, rivalName, uciToSan, type GameReview, type Moment 
 import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score';
 import { computeStats } from './stats';
 import { explainMove, TACTIC_LABEL } from './tactics';
-import { allGames, exportJson, exportPgn, getGame, saveGame } from './storage';
+import { allGames, exportJson, exportPgn, getGame, importGames, saveGame } from './storage';
+import { MAX_IMPORT_BYTES, parseImport } from './importer';
 import type { Color, GameRecord, MoveRecord } from './types';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -663,6 +664,12 @@ function row(label: string, value: string) {
 }
 
 async function openHistory() {
+  $('import-msg').hidden = true;
+  await renderHistory();
+  if (!el.dlgHistory.open) el.dlgHistory.showModal();
+}
+
+async function renderHistory() {
   const games = await allGames();
   const s = computeStats(games);
   const grid = document.createElement('div');
@@ -717,8 +724,34 @@ async function openHistory() {
     }),
   );
   if (!games.length) el.gameList.innerHTML = '<li>Aún no hay partidas.</li>';
-  el.dlgHistory.showModal();
 }
+
+// --- Importar ------------------------------------------------------------------
+
+const importFile = $<HTMLInputElement>('import-file');
+$('btn-import-json').addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', async () => {
+  const file = importFile.files?.[0];
+  importFile.value = ''; // permite volver a elegir el mismo archivo
+  if (!file) return;
+  const msg = $('import-msg');
+  msg.hidden = false;
+  msg.className = 'import-msg';
+  try {
+    if (file.size > MAX_IMPORT_BYTES) throw new Error('El archivo es demasiado grande (máximo 20 MB).');
+    const { games, invalid } = parseImport(await file.text());
+    const { added, duplicates } = await importGames(games);
+    const parts = [`${added} ${added === 1 ? 'partida importada' : 'partidas importadas'}`];
+    if (duplicates) parts.push(`${duplicates} ya estaban`);
+    if (invalid) parts.push(`${invalid} no válidas, ignoradas`);
+    msg.textContent = parts.join(' · ') + '.';
+    await renderHistory();
+    void renderHome();
+  } catch (err) {
+    msg.className = 'import-msg error';
+    msg.textContent = err instanceof Error ? err.message : 'No se pudo importar el archivo.';
+  }
+});
 
 $('btn-history').addEventListener('click', () => void openHistory());
 $('btn-close-history').addEventListener('click', () => el.dlgHistory.close());
