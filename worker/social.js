@@ -343,5 +343,15 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
   };
 }
 
-/** Rutas con límite de intentos por IP (buscar nombres e invitar). */
-export const SOCIAL_LIMITED = new Set(['POST /api/friends/request', 'POST /api/invite']);
+/**
+ * Rutas con límite de intentos por IP: todas las que buscan un nombre de
+ * usuario (dicen si existe) y la de invitar.
+ */
+export const SOCIAL_LIMITED = new Set([
+  'POST /api/friends/request',
+  'POST /api/friends/respond',
+  'POST /api/friends/remove',
+  'POST /api/friends/block',
+  'POST /api/friends/unblock',
+  'POST /api/invite',
+]);

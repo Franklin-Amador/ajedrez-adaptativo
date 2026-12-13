@@ -167,6 +167,9 @@ describe('amigos', () => {
     expect((await ana.call('POST', '/api/friends/request', { username: 'nadie' })).status).toBe(429);
     // Contador propio, separado del de inicio de sesión.
     expect(keys[0]).toMatch(/^social:/);
+    // Las demás rutas que buscan un nombre tampoco sirven para probar nombres sin freno.
+    for (const path of ['/api/friends/respond', '/api/friends/remove', '/api/friends/block', '/api/friends/unblock'])
+      expect((await ana.call('POST', path, { username: 'nadie' })).status).toBe(429);
     // El latido no cuenta.
     expect((await ana.call('POST', '/api/friends/poll', {})).status).toBe(200);
   });
