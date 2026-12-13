@@ -9,6 +9,23 @@ import { evaluate, markSeen, takeNew, type AchievementState } from './achievemen
 import { confetti } from './celebrate';
 import { play, setSoundEnabled, soundEnabled, unlockAudio } from './sound';
 import { textureUrl } from './textures';
+import {
+  AccountError,
+  accountsSupported,
+  addPasskey,
+  cachedUser,
+  deleteAccount,
+  lastSync,
+  login,
+  logout,
+  recover,
+  refreshUser,
+  register,
+  rotateRecoveryCode,
+  sync,
+  touchSettings,
+  type SyncResult,
+} from './account';
 import { applyTheme, BOARD_THEMES, loadTheme, PIECE_THEMES, saveTheme, type ThemeChoice } from './themes';
 import { fmtMove, reviewGame, rivalName, uciToSan, type GameReview, type Moment } from './review';
 import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score';
@@ -484,6 +501,7 @@ async function maybeShowSummary() {
   if (won) confetti();
   el.status.textContent = `${resultText(g.record)} · analizando…`;
   await g.whenAnalysed();
+  scheduleSync();
   if (game !== g) return;
   renderStatus();
   openSummary(g.record);
@@ -781,6 +799,7 @@ importFile.addEventListener('change', async () => {
     msg.textContent = parts.join(' · ') + '.';
     await renderHistory();
     void renderHome();
+    scheduleSync();
   } catch (err) {
     msg.className = 'import-msg error';
     msg.textContent = err instanceof Error ? err.message : 'No se pudo importar el archivo.';
@@ -1091,6 +1110,8 @@ function openAppearance() {
 function pickTheme(t: ThemeChoice) {
   themeChoice = t;
   saveTheme(t);
+  touchSettings();
+  scheduleSync();
   applyCurrentTheme();
   openAppearance();
 }
@@ -1113,6 +1134,214 @@ $('m-appearance').addEventListener('click', openAppearance);
 document.querySelectorAll<HTMLButtonElement>('dialog [data-close]').forEach((b) =>
   b.addEventListener('click', () => b.closest('dialog')!.close()),
 );
+
+// --- Cuenta --------------------------------------------------------------------
+
+const accDlg = $<HTMLDialogElement>('dlg-account');
+/** Código de recuperación pendiente de que el usuario confirme que lo guardó. */
+let pendingCode: { code: string; fromRecovery: boolean } | null = null;
+let syncTimer = 0;
+let syncError = '';
+
+function scheduleSync(delay = 1500) {
+  if (!cachedUser() || !navigator.onLine || !accountsSupported()) return;
+  clearTimeout(syncTimer);
+  syncTimer = window.setTimeout(() => void runSync(), delay);
+}
+
+async function runSync(): Promise<SyncResult | null> {
+  try {
+    const r = await sync();
+    syncError = '';
+    if (r.themeChanged) {
+      themeChoice = loadTheme();
+      applyCurrentTheme();
+    }
+    if (r.downloaded) {
+      await refreshAchievements();
+      void renderHome();
+      if ($<HTMLDialogElement>('dlg-history').open) await renderHistory();
+    }
+    return r;
+  } catch (e) {
+    syncError = e instanceof AccountError ? e.message : 'No se pudo sincronizar.';
+    return null;
+  } finally {
+    renderAccountInfo();
+    if (accDlg.open && !pendingCode) renderAccount();
+  }
+}
+
+function syncText(): string {
+  if (syncError) return `Sin sincronizar: ${syncError}`;
+  const t = lastSync();
+  if (!t) return 'Aún no se ha sincronizado.';
+  const mins = Math.round((Date.now() - t) / 60000);
+  const when = mins < 1 ? 'ahora mismo' : mins < 60 ? `hace ${mins} min` : new Date(t).toLocaleString();
+  return `Última sincronización: ${when}.`;
+}
+
+function renderAccountInfo() {
+  const user = cachedUser();
+  const info = $('m-account-info');
+  if (!accountsSupported()) info.textContent = 'No disponible en este navegador';
+  else if (!user) info.textContent = 'Guarda tus partidas en la nube';
+  else info.textContent = `${user} · ${syncError ? 'sin sincronizar' : lastSync() ? 'partidas a salvo' : 'pendiente de sincronizar'}`;
+}
+
+function renderAccount() {
+  const user = cachedUser();
+  $('acc-code').hidden = !pendingCode;
+  $('acc-out').hidden = !!pendingCode || !!user;
+  $('acc-in').hidden = !!pendingCode || !user;
+  if (pendingCode) {
+    $('acc-code-value').textContent = pendingCode.code;
+    $('acc-code-addkey').hidden = !pendingCode.fromRecovery;
+  }
+  if (user) {
+    $('acc-name').textContent = user;
+    $('acc-sync-status').textContent = syncText();
+  }
+}
+
+function accMsg(text: string, error = false) {
+  const m = $('acc-msg');
+  m.textContent = text;
+  m.classList.toggle('error', error);
+  m.hidden = !text;
+}
+
+/** Ejecuta una acción de la cuenta con los botones bloqueados y el error a la vista. */
+async function accAction(fn: () => Promise<string | void>) {
+  const buttons = [...accDlg.querySelectorAll<HTMLButtonElement>('button:not([data-close])')];
+  buttons.forEach((b) => (b.disabled = true));
+  accMsg('');
+  try {
+    const text = await fn();
+    if (text) accMsg(text);
+  } catch (e) {
+    accMsg(e instanceof AccountError ? e.message : 'Algo salió mal. Inténtalo de nuevo.', true);
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+    renderAccount();
+    renderAccountInfo();
+  }
+}
+
+function openAccount() {
+  accMsg('');
+  renderAccount();
+  if (!accountsSupported()) {
+    accMsg('Este navegador no permite llaves de acceso. Las cuentas funcionan en la app publicada con un navegador actual.', true);
+    accDlg.querySelectorAll<HTMLButtonElement>('section button').forEach((b) => (b.disabled = true));
+  } else if (navigator.onLine) {
+    // Comprueba que la sesión sigue viva (quizá se cerró desde otro sitio).
+    refreshUser().then(
+      () => (renderAccount(), renderAccountInfo()),
+      () => undefined,
+    );
+  }
+  if (!accDlg.open) accDlg.showModal();
+}
+
+$('m-account').addEventListener('click', openAccount);
+
+$('acc-register').addEventListener('click', () =>
+  accAction(async () => {
+    const out = await register($<HTMLInputElement>('acc-username').value);
+    pendingCode = { code: out.recoveryCode, fromRecovery: false };
+    void runSync();
+  }),
+);
+
+$('acc-login').addEventListener('click', () =>
+  accAction(async () => {
+    const user = await login();
+    const r = await runSync();
+    return r ? `Hola, ${user}. ${syncSummary(r)}` : `Hola, ${user}.`;
+  }),
+);
+
+$('acc-recover').addEventListener('click', () =>
+  accAction(async () => {
+    const out = await recover($<HTMLInputElement>('acc-rec-user').value, $<HTMLInputElement>('acc-rec-code').value);
+    $<HTMLInputElement>('acc-rec-code').value = '';
+    pendingCode = { code: out.recoveryCode, fromRecovery: true };
+    void runSync();
+    return 'Has entrado. Tu código anterior ya no sirve: este es el nuevo.';
+  }),
+);
+
+$('acc-code-copy').addEventListener('click', () =>
+  accAction(async () => {
+    if (!pendingCode) return;
+    await navigator.clipboard.writeText(pendingCode.code).catch(() => {
+      throw new AccountError('No se pudo copiar. Selecciona el código y cópialo a mano.');
+    });
+    return 'Código copiado.';
+  }),
+);
+
+$('acc-code-addkey').addEventListener('click', () =>
+  accAction(async () => {
+    await addPasskey();
+    $('acc-code-addkey').hidden = true;
+    return 'Llave creada: la próxima vez entrarás con la huella.';
+  }),
+);
+
+$('acc-code-done').addEventListener('click', () => {
+  pendingCode = null;
+  accMsg('');
+  renderAccount();
+});
+
+function syncSummary(r: SyncResult): string {
+  if (!r.uploaded && !r.downloaded) return 'Todo estaba al día.';
+  const parts = [];
+  if (r.uploaded) parts.push(`${r.uploaded} ${r.uploaded === 1 ? 'partida subida' : 'partidas subidas'}`);
+  if (r.downloaded) parts.push(`${r.downloaded} ${r.downloaded === 1 ? 'partida recuperada' : 'partidas recuperadas'}`);
+  return parts.join(' y ') + '.';
+}
+
+$('acc-sync').addEventListener('click', () =>
+  accAction(async () => {
+    const r = await runSync();
+    if (!r) throw new AccountError(syncError);
+    return syncSummary(r);
+  }),
+);
+
+$('acc-addkey').addEventListener('click', () =>
+  accAction(async () => {
+    await addPasskey();
+    return 'Llave añadida a tu cuenta.';
+  }),
+);
+
+$('acc-newcode').addEventListener('click', () =>
+  accAction(async () => {
+    pendingCode = { code: await rotateRecoveryCode(), fromRecovery: false };
+    return 'El código anterior ya no sirve.';
+  }),
+);
+
+$('acc-logout').addEventListener('click', () =>
+  accAction(async () => {
+    await logout();
+    return 'Sesión cerrada. Tus partidas siguen en este dispositivo.';
+  }),
+);
+
+$('acc-delete').addEventListener('click', () =>
+  accAction(async () => {
+    await deleteAccount($<HTMLInputElement>('acc-del-confirm').value);
+    $<HTMLInputElement>('acc-del-confirm').value = '';
+    return 'Cuenta borrada. Tus partidas siguen en este dispositivo.';
+  }),
+);
+
+window.addEventListener('online', () => scheduleSync(0));
 
 // --- Arranque ----------------------------------------------------------------
 
@@ -1148,6 +1377,8 @@ async function boot() {
     }
   }
   renderHome();
+  renderAccountInfo();
+  scheduleSync(0);
   if (invite && !(online() && !game!.isOver)) openInvite(invite);
 }
 

@@ -1,0 +1,220 @@
+// Cuenta opcional: llave de acceso (passkey) + copia de partidas y ajustes en
+// la nube. Sin cuenta la app funciona igual; con cuenta, lo jugado se puede
+// recuperar en otro dispositivo o tras borrar la app.
+
+import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { sanitizeGame } from './importer';
+import { allGames, importGames } from './storage';
+import { seenIds, markSeen } from './achievements';
+import { loadTheme, saveTheme, type ThemeChoice } from './themes';
+import type { GameRecord } from './types';
+
+const ACCOUNT_KEY = 'ajedrez.account';
+const REVS_KEY = 'ajedrez.syncRevs';
+const SETTINGS_TIME_KEY = 'ajedrez.settingsUpdatedAt';
+const LAST_SYNC_KEY = 'ajedrez.lastSync';
+const BATCH = 25;
+
+export class AccountError extends Error {}
+
+/** Las llaves solo funcionan en https (o localhost) y con un navegador que las soporte. */
+export function accountsSupported(): boolean {
+  return window.isSecureContext && !!crypto.subtle && browserSupportsWebAuthn();
+}
+
+/** Usuario recordado en este dispositivo (para mostrarlo también sin conexión). */
+export function cachedUser(): string | null {
+  return localStorage.getItem(ACCOUNT_KEY);
+}
+
+function remember(username: string | null) {
+  if (username) localStorage.setItem(ACCOUNT_KEY, username);
+  else {
+    localStorage.removeItem(ACCOUNT_KEY);
+    localStorage.removeItem(REVS_KEY);
+    localStorage.removeItem(LAST_SYNC_KEY);
+  }
+}
+
+export function lastSync(): number | null {
+  const n = Number(localStorage.getItem(LAST_SYNC_KEY));
+  return n > 0 ? n : null;
+}
+
+async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: method === 'POST' ? { 'Content-Type': 'application/json' } : undefined,
+      body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined,
+    });
+  } catch {
+    throw new AccountError('No hay conexión con el servidor. Revisa internet.');
+  }
+  const data = await res.json().catch(() => null);
+  // Sin servidor de cuentas (por ejemplo, en desarrollo con Vite) llega HTML.
+  if (res.ok && !data) throw new AccountError('Las cuentas solo funcionan en la versión publicada del juego.');
+  if (res.status === 401 && path !== '/api/recover') remember(null);
+  if (!res.ok) {
+    if (res.status === 404 && !data?.error) throw new AccountError('Las cuentas solo funcionan en la versión publicada del juego.');
+    throw new AccountError(data?.error ?? `Error ${res.status}.`);
+  }
+  return data as T;
+}
+
+/** Traduce los errores del navegador al usar una llave. */
+function keyError(e: unknown): never {
+  if (e instanceof AccountError) throw e;
+  const name = (e as Error)?.name;
+  if (name === 'NotAllowedError' || name === 'AbortError') throw new AccountError('Se canceló la llave de acceso o se agotó el tiempo.');
+  if (name === 'InvalidStateError') throw new AccountError('Este dispositivo ya tiene una llave para esta cuenta.');
+  if (name === 'SecurityError') throw new AccountError('Este sitio no puede usar llaves de acceso (hace falta https).');
+  throw new AccountError('No se pudo usar la llave de acceso en este dispositivo.');
+}
+
+/** Pregunta al servidor quién es la sesión actual. */
+export async function refreshUser(): Promise<string | null> {
+  const { user } = await api<{ user: { username: string } | null }>('GET', '/api/me');
+  remember(user?.username ?? null);
+  return user?.username ?? null;
+}
+
+export async function register(username: string): Promise<{ username: string; recoveryCode: string }> {
+  const { challengeId, options } = await api<{ challengeId: string; options: any }>('POST', '/api/register/options', { username });
+  const response = await startRegistration({ optionsJSON: options }).catch(keyError);
+  const out = await api<{ username: string; recoveryCode: string }>('POST', '/api/register/verify', { challengeId, response });
+  remember(out.username);
+  return out;
+}
+
+export async function login(): Promise<string> {
+  const { challengeId, options } = await api<{ challengeId: string; options: any }>('POST', '/api/login/options');
+  const response = await startAuthentication({ optionsJSON: options }).catch(keyError);
+  const out = await api<{ username: string }>('POST', '/api/login/verify', { challengeId, response });
+  remember(out.username);
+  return out.username;
+}
+
+export async function recover(username: string, code: string): Promise<{ username: string; recoveryCode: string }> {
+  const out = await api<{ username: string; recoveryCode: string }>('POST', '/api/recover', { username, code });
+  remember(out.username);
+  return out;
+}
+
+export async function addPasskey(): Promise<void> {
+  const { challengeId, options } = await api<{ challengeId: string; options: any }>('POST', '/api/passkey/options');
+  const response = await startRegistration({ optionsJSON: options }).catch(keyError);
+  await api('POST', '/api/passkey/verify', { challengeId, response });
+}
+
+export async function rotateRecoveryCode(): Promise<string> {
+  return (await api<{ recoveryCode: string }>('POST', '/api/recovery-code')).recoveryCode;
+}
+
+export async function logout(): Promise<void> {
+  await api('POST', '/api/logout').catch(() => undefined);
+  remember(null);
+}
+
+export async function deleteAccount(username: string): Promise<void> {
+  await api('POST', '/api/account/delete', { username });
+  remember(null);
+}
+
+// --- Sincronización -----------------------------------------------------------
+
+/** El usuario cambió algo de los ajustes que se sincronizan. */
+export function touchSettings() {
+  localStorage.setItem(SETTINGS_TIME_KEY, String(Date.now()));
+}
+
+async function digest(text: string): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...hash.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function readRevs(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(REVS_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+interface SyncState {
+  games: { id: string; rev: string }[];
+  settings: { data: { theme?: ThemeChoice; seen?: string[] }; updatedAt: number } | null;
+}
+
+export interface SyncResult {
+  uploaded: number;
+  downloaded: number;
+  themeChanged: boolean;
+}
+
+let running: Promise<SyncResult> | null = null;
+
+/** Sube lo que falta en la nube y baja lo que falta aquí. Nunca borra nada. */
+export function sync(): Promise<SyncResult> {
+  running ??= doSync().finally(() => (running = null));
+  return running;
+}
+
+async function doSync(): Promise<SyncResult> {
+  const state = await api<SyncState>('GET', '/api/sync');
+  const remote = new Set(state.games.map((g) => g.id));
+  // Huella local de cada partida cuando se subió o bajó por última vez:
+  // si cambia (por ejemplo, tras analizarla), se vuelve a subir.
+  const revs = readRevs();
+  const local = (await allGames()).filter((g) => g.result !== '*');
+  const localIds = new Set(local.map((g) => g.id));
+
+  const toUpload: GameRecord[] = [];
+  for (const g of local) {
+    const h = await digest(JSON.stringify(g));
+    if (!remote.has(g.id) || (revs[g.id] && revs[g.id] !== h)) toUpload.push(g);
+    revs[g.id] = h;
+  }
+  for (let i = 0; i < toUpload.length; i += BATCH)
+    await api('POST', '/api/games', { games: toUpload.slice(i, i + BATCH) });
+
+  const missing = state.games.map((g) => g.id).filter((id) => !localIds.has(id));
+  let downloaded = 0;
+  for (let i = 0; i < missing.length; i += BATCH) {
+    const { games } = await api<{ games: { game: unknown }[] }>('POST', '/api/games/get', { ids: missing.slice(i, i + BATCH) });
+    // Lo que llega de la red se valida igual que un archivo importado.
+    const valid = games.map((g) => sanitizeGame(g.game)).filter((g): g is GameRecord => !!g);
+    downloaded += (await importGames(valid)).added;
+    for (const g of valid) revs[g.id] = await digest(JSON.stringify(g));
+  }
+  localStorage.setItem(REVS_KEY, JSON.stringify(revs));
+
+  // Ajustes: gana el más reciente; los logros vistos se suman.
+  const localTime = Number(localStorage.getItem(SETTINGS_TIME_KEY)) || 0;
+  const remoteSettings = state.settings;
+  let themeChanged = false;
+  if (remoteSettings?.data.seen) markSeen(remoteSettings.data.seen.filter((s) => typeof s === 'string').slice(0, 200));
+  if (remoteSettings && remoteSettings.updatedAt > localTime && remoteSettings.data.theme) {
+    const t = remoteSettings.data.theme;
+    const cur = loadTheme();
+    if (typeof t.board === 'string' && typeof t.pieces === 'string' && (t.board !== cur.board || t.pieces !== cur.pieces)) {
+      saveTheme({ board: t.board, pieces: t.pieces });
+      themeChanged = true;
+    }
+    localStorage.setItem(SETTINGS_TIME_KEY, String(remoteSettings.updatedAt));
+  }
+  const seen = seenIds();
+  const remoteSeen = new Set(remoteSettings?.data.seen ?? []);
+  const newerHere = !remoteSettings || localTime > remoteSettings.updatedAt;
+  if (newerHere || seen.some((s) => !remoteSeen.has(s))) {
+    await api('POST', '/api/settings', {
+      settings: { theme: loadTheme(), seen },
+      updatedAt: Math.max(localTime, remoteSettings?.updatedAt ?? 0) || Date.now(),
+    });
+  }
+
+  localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
+  return { uploaded: toUpload.length, downloaded, themeChanged };
+}

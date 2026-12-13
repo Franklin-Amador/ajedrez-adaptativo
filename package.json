@@ -16,6 +16,8 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.0",
     "chess.js": "^1.4.0",
     "ws": "^8.23.2"
   },

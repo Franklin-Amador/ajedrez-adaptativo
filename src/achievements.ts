@@ -96,6 +96,11 @@ function readSeen(): Set<string> | null {
   }
 }
 
+/** Logros ya anunciados en este dispositivo (para sincronizarlos). */
+export function seenIds(): string[] {
+  return [...(readSeen() ?? [])];
+}
+
 export function markSeen(ids: Iterable<string>) {
   const seen = readSeen() ?? new Set<string>();
   for (const id of ids) seen.add(id);

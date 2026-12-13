@@ -9,10 +9,12 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { CODE_RE, ROOM_TTL_MS, RoomManager, applyMessage, randomCode } from '../server/rooms.js';
+import { handleApi } from './accounts.js';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) return handleApi(request, env);
     if (url.pathname !== '/ws') return env.ASSETS.fetch(request);
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba un WebSocket', { status: 426 });
     // Sin código: sala nueva, con un código elegido aquí. Con código: esa sala.

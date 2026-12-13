@@ -368,3 +368,21 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 @keyframes check-flash { 0% { transform: scale(0.4); opacity: 0.2; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .pc.captured, .mark.check.flash { animation: none; } .pc.captured { opacity: 0; } }
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100dvh; pointer-events: none; z-index: 1000; }
+
+/* --- Cuenta */
+#dlg-account { width: min(94vw, 28rem); max-height: 90dvh; }
+#dlg-account section { display: flex; flex-direction: column; gap: 0.75rem; }
+#dlg-account section[hidden] { display: none; }
+#dlg-account p { margin: 0; }
+.acc-buttons { display: flex; flex-direction: column; gap: 0.5rem; }
+.row-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.row-buttons button { flex: 1 1 8rem; }
+.acc-details { border-top: 1px solid var(--surface-2); padding-top: 0.6rem; }
+.acc-details > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; min-height: 44px; display: flex; align-items: center; }
+.acc-details[open] { display: flex; flex-direction: column; gap: 0.6rem; }
+.danger-zone > summary { color: var(--danger); }
+.recovery-code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 1.15rem; letter-spacing: 0.06em;
+  text-align: center; padding: 0.8rem; border-radius: 10px; background: var(--surface-2); user-select: all; word-break: break-all;
+}
+.privacy { font-size: 0.8rem; }

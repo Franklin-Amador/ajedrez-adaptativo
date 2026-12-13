@@ -54,6 +54,37 @@ Con HTTPS la app ya se puede **instalar** en el teléfono. Para invitar a
 alguien, crea una sala y pulsa **Compartir enlace**: al abrirlo, entra directo
 al diálogo con el código puesto.
 
+## Cuentas (opcionales)
+
+Con una cuenta, las partidas terminadas, los logros vistos y la apariencia se
+copian en la nube (Cloudflare D1) y se recuperan al iniciar sesión en otro
+dispositivo o tras borrar la app. Sin cuenta todo funciona igual, en local.
+
+- Sin contraseñas: se entra con una **llave de acceso** (passkey), que guarda
+  el gestor de contraseñas del teléfono. El servidor solo tiene la parte
+  pública de la llave.
+- Al crear la cuenta se muestra un **código de recuperación** de un solo uso
+  (se guarda solo su hash); al usarlo se cambia por uno nuevo.
+- Sesión en una cookie `HttpOnly`/`Secure`/`SameSite=Lax`; en la base solo
+  está el hash del token. Las peticiones que cambian algo exigen mismo origen
+  y JSON, y las de acceso tienen un límite de intentos por IP.
+- Las partidas que llegan de la nube se validan igual que un archivo importado.
+- Desde la app se puede borrar la cuenta con todos sus datos.
+
+Las llaves quedan ligadas al dominio: si el juego cambia de dirección, cada
+persona entra una vez con su código de recuperación y crea una llave nueva.
+
+Para probarlo en local (las llaves funcionan en `localhost`):
+
+```powershell
+npx wrangler d1 migrations apply ajedrez-cuentas --local
+npm run cf:dev
+```
+
+Antes del primer despliegue hay que crear la base en Cloudflare
+(`npx wrangler d1 create ajedrez-cuentas`), poner su id en `wrangler.jsonc` y
+aplicar las migraciones con `--remote`.
+
 ## Estado (fase 1, MVP)
 
 - Partida contra la IA, 8 niveles, juegas con blancas, negras o al azar.

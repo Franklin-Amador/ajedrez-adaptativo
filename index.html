@@ -43,6 +43,10 @@
           <span class="menu-icon" data-piece="b"></span>
           <span class="menu-text"><strong>Apariencia</strong><small id="m-look-info">…</small></span>
         </button>
+        <button id="m-account" class="menu-item" type="button">
+          <span class="menu-icon" data-piece="k"></span>
+          <span class="menu-text"><strong>Cuenta</strong><small id="m-account-info">Guarda tus partidas en la nube</small></span>
+        </button>
       </nav>
       <p id="m-engine" class="home-foot">Cargando motor…</p>
     </section>
@@ -171,6 +175,65 @@
         </label>
         <div class="actions">
           <button type="button" data-close>Listo</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-account">
+      <div class="sheet">
+        <h2>Cuenta</h2>
+
+        <section id="acc-out">
+          <p>Guarda tus partidas, logros y apariencia en la nube para recuperarlos si borras la app o cambias de teléfono. Sin cuenta, todo sigue funcionando igual en este dispositivo.</p>
+          <h3>Cuenta nueva</h3>
+          <label class="field">
+            <span>Nombre de usuario</span>
+            <input id="acc-username" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="peon_valiente" />
+          </label>
+          <p class="meta">No hay contraseña. Tu teléfono te pedirá la huella, la cara o el PIN para crear una <strong>llave de acceso</strong>, que queda guardada en tu cuenta de Google o Apple.</p>
+          <button id="acc-register" type="button">Crear cuenta</button>
+          <h3>Ya tengo cuenta</h3>
+          <button id="acc-login" class="ghost" type="button">Entrar con mi llave de acceso</button>
+          <details class="acc-details">
+            <summary>Perdí mi llave: usar el código de recuperación</summary>
+            <label class="field"><span>Nombre de usuario</span><input id="acc-rec-user" type="text" maxlength="20" autocapitalize="none" spellcheck="false" /></label>
+            <label class="field"><span>Código de recuperación</span><input id="acc-rec-code" type="text" maxlength="40" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" /></label>
+            <button id="acc-recover" class="ghost" type="button">Entrar con el código</button>
+          </details>
+        </section>
+
+        <section id="acc-code" hidden>
+          <h3>Guarda tu código de recuperación</h3>
+          <p>Es la única forma de entrar si pierdes tu llave de acceso. <strong>No se volverá a mostrar.</strong> Cópialo en tus notas o hazle una captura.</p>
+          <p id="acc-code-value" class="recovery-code"></p>
+          <div class="row-buttons">
+            <button id="acc-code-copy" class="ghost" type="button">Copiar</button>
+            <button id="acc-code-addkey" class="ghost" type="button" hidden>Crear una llave en este dispositivo</button>
+          </div>
+          <button id="acc-code-done" type="button">Ya lo guardé</button>
+        </section>
+
+        <section id="acc-in" hidden>
+          <p>Conectado como <strong id="acc-name"></strong></p>
+          <p id="acc-sync-status" class="meta"></p>
+          <div class="acc-buttons">
+            <button id="acc-sync" type="button">Sincronizar ahora</button>
+            <button id="acc-addkey" class="ghost" type="button">Añadir una llave en este dispositivo</button>
+            <button id="acc-newcode" class="ghost" type="button">Generar un código de recuperación nuevo</button>
+            <button id="acc-logout" class="ghost" type="button">Cerrar sesión</button>
+          </div>
+          <details class="acc-details danger-zone">
+            <summary>Borrar mi cuenta</summary>
+            <p class="meta">Se borran de la nube tu cuenta, tus llaves y la copia de tus partidas. Las partidas de este dispositivo se quedan. Escribe tu nombre de usuario para confirmar.</p>
+            <label class="field"><span>Nombre de usuario</span><input id="acc-del-confirm" type="text" maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off" /></label>
+            <button id="acc-delete" class="ghost danger" type="button">Borrar mi cuenta para siempre</button>
+          </details>
+        </section>
+
+        <p id="acc-msg" class="import-msg" role="status" hidden></p>
+        <p class="meta privacy">Qué se guarda: tu nombre de usuario, la parte pública de tu llave, tus partidas terminadas y tu apariencia. Ni correo, ni contraseña, ni datos de tu teléfono.</p>
+        <div class="actions">
+          <button class="ghost" type="button" data-close>Cerrar</button>
         </div>
       </div>
     </dialog>
