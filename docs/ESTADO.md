@@ -30,11 +30,10 @@ trabajo.
 
 Pruebas: `npm test` (82, incluidas las de cuentas y amigos de punta a punta).
 
-**Perfil y amigos están hechos y probados en local (`cf:dev`), pero no
-publicados.** Para publicarlos, con permiso del usuario y en este orden:
-`npx wrangler d1 migrations apply ajedrez-cuentas --remote` (crea las tablas de
-`0002_perfiles_amigos.sql`) y después `npm run deploy`. No hace falta ningún
-recurso nuevo en Cloudflare: el límite de intentos reutiliza `AUTH_LIMIT`.
+**Perfil y amigos publicados el 2026-12-13** (migración `0002` aplicada en
+remoto y `npm run deploy`, versión `8acaa51d`). Sin recursos nuevos en
+Cloudflare: el límite de intentos reutiliza `AUTH_LIMIT`. Falta probarlos en el
+teléfono con dos cuentas reales.
 
 ## Pendiente, por orden
 
@@ -42,9 +41,8 @@ recurso nuevo en Cloudflare: el límite de intentos reutiliza `AUTH_LIMIT`.
    que crear cuenta y entrar con la llave funcionan en su Pixel 8 Pro.
 2. ~~Confirmar el modo avión~~: confirmado por el usuario el 2026-12-13
    (sin red se juega contra la IA y "Jugar con una persona" se desactiva).
-3. ~~Perfil~~ y 4. ~~Amigos~~: hechos el 2026-12-13 (ver arriba). Falta
-   **publicarlos** (migración remota + deploy, con permiso) y probarlos en el
-   teléfono con dos cuentas reales. Presencia por consulta periódica, sin
+3. ~~Perfil~~ y 4. ~~Amigos~~: hechos y publicados el 2026-12-13. Falta
+   probarlos en el teléfono con dos cuentas reales. Presencia por consulta periódica, sin
    Durable Object nuevo: decisión y costes en `docs/ARQUITECTURA.md`.
    Ideas para después: elegir avatar (enseñar propuestas antes), notificación
    push de invitaciones con la app cerrada (hoy solo avisa con la app abierta).

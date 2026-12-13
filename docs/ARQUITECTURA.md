@@ -130,7 +130,7 @@ más reciente (los logros vistos se suman). Detalles en `worker/accounts.js` y
 `src/account.ts`; pruebas de punta a punta con un autenticador simulado en
 `tests/accounts.test.js`.
 
-## Perfil y amigos (2026-12-13, aún sin publicar)
+## Perfil y amigos (publicados el 2026-12-13)
 
 **Perfil público.** El dispositivo calcula su resumen (partidas terminadas,
 G/T/P, precisión, logros conseguidos y banner) y lo publica en `profiles` al
