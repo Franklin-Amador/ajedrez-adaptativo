@@ -1,9 +1,13 @@
-// Service worker mínimo: permite jugar sin conexión una vez cargada la app.
+// Service worker: permite jugar contra la IA sin conexión.
+// - Al instalarse guarda TODA la app (lista generada en cada compilación por
+//   vite.config.ts), así funciona sin conexión desde la primera visita.
 // - Navegación (index.html): primero la red, para recibir actualizaciones;
-//   si no hay conexión, la copia guardada.
+//   si no hay conexión o tarda más de 4 s, la copia guardada.
 // - Resto (JS/CSS con hash, motor WASM, iconos): primero la caché.
-const CACHE = 'ajedrez-v1';
-const PRECACHE = ['./', './manifest.webmanifest', './engine/stockfish-19-lite-single.js', './engine/stockfish-19-lite-single.wasm', './icons/icon-192.png'];
+// - Cada compilación tiene su propia caché; al activarse borra las viejas.
+const CACHE = 'ajedrez-/*BUILD*/dev';
+const PRECACHE = /*PRECACHE*/['./'];
+const NAV_TIMEOUT_MS = 4000;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -21,15 +25,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
-          return res;
-        })
-        .catch(() => caches.match('./')),
-    );
+    e.respondWith(navigate(req));
     return;
   }
   e.respondWith(
@@ -46,3 +42,18 @@ self.addEventListener('fetch', (e) => {
     ),
   );
 });
+
+/** index.html: de la red si responde a tiempo; si no, la copia guardada. */
+async function navigate(req) {
+  const network = fetch(req).then((res) => {
+    if (res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put('./', copy));
+    }
+    return res;
+  });
+  const cached = await caches.match('./');
+  if (!cached) return network;
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(cached), NAV_TIMEOUT_MS));
+  return Promise.race([network.catch(() => cached), timeout]);
+}

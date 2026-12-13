@@ -17,6 +17,7 @@
         <h1 id="home-title">Ajedrez <span>Adaptativo</span></h1>
         <p class="home-tag">Juega, entiende tus errores y mejora.</p>
       </div>
+      <p id="m-offline" class="offline-note" role="status" hidden>Sin conexión: puedes jugar contra la IA y repasar tu historial. Las partidas con personas necesitan internet.</p>
       <nav class="home-menu" aria-label="Menú principal">
         <button id="m-continue" class="menu-item primary" type="button" hidden>
           <span class="menu-icon" data-piece="k"></span>
@@ -28,7 +29,7 @@
         </button>
         <button id="m-human" class="menu-item" type="button">
           <span class="menu-icon" data-piece="p"></span>
-          <span class="menu-text"><strong>Jugar con una persona</strong><small>Crea una sala o únete con un código</small></span>
+          <span class="menu-text"><strong>Jugar con una persona</strong><small id="m-human-info">Crea una sala o únete con un código</small></span>
         </button>
         <button id="m-history" class="menu-item" type="button">
           <span class="menu-icon" data-piece="r"></span>

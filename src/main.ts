@@ -850,6 +850,17 @@ $('btn-menu').addEventListener('click', () => {
   if (review) exitReview();
   showView('home');
 });
+/** Sin conexión: el menú lo dice y desactiva lo que necesita internet. */
+function renderConnectivity() {
+  const offline = !navigator.onLine;
+  $('m-offline').hidden = !offline;
+  $<HTMLButtonElement>('m-human').disabled = offline;
+  $('m-human-info').textContent = offline ? 'Necesita conexión a internet' : 'Crea una sala o únete con un código';
+}
+window.addEventListener('online', renderConnectivity);
+window.addEventListener('offline', renderConnectivity);
+renderConnectivity();
+
 engine.ready.then(
   () => ($('m-engine').textContent = 'Motor de análisis listo'),
   () => ($('m-engine').textContent = 'No se pudo cargar el motor de análisis'),
