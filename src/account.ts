@@ -7,12 +7,14 @@ import { sanitizeGame } from './importer';
 import { allGames, importGames } from './storage';
 import { seenIds, markSeen } from './achievements';
 import { loadTheme, saveTheme, type ThemeChoice } from './themes';
+import { BANNERS, loadBanner, saveBanner } from './banners';
 import type { GameRecord } from './types';
 
 const ACCOUNT_KEY = 'ajedrez.account';
 const REVS_KEY = 'ajedrez.syncRevs';
 const SETTINGS_TIME_KEY = 'ajedrez.settingsUpdatedAt';
 const LAST_SYNC_KEY = 'ajedrez.lastSync';
+const PROFILE_REV_KEY = 'ajedrez.profileRev';
 const BATCH = 25;
 
 export class AccountError extends Error {}
@@ -33,6 +35,7 @@ function remember(username: string | null) {
     localStorage.removeItem(ACCOUNT_KEY);
     localStorage.removeItem(REVS_KEY);
     localStorage.removeItem(LAST_SYNC_KEY);
+    localStorage.removeItem(PROFILE_REV_KEY);
   }
 }
 
@@ -41,7 +44,7 @@ export function lastSync(): number | null {
   return n > 0 ? n : null;
 }
 
-async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
@@ -145,13 +148,14 @@ function readRevs(): Record<string, string> {
 
 interface SyncState {
   games: { id: string; rev: string }[];
-  settings: { data: { theme?: ThemeChoice; seen?: string[] }; updatedAt: number } | null;
+  settings: { data: { theme?: ThemeChoice; seen?: string[]; banner?: string }; updatedAt: number } | null;
 }
 
 export interface SyncResult {
   uploaded: number;
   downloaded: number;
   themeChanged: boolean;
+  bannerChanged: boolean;
 }
 
 let running: Promise<SyncResult> | null = null;
@@ -195,6 +199,7 @@ async function doSync(): Promise<SyncResult> {
   const localTime = Number(localStorage.getItem(SETTINGS_TIME_KEY)) || 0;
   const remoteSettings = state.settings;
   let themeChanged = false;
+  let bannerChanged = false;
   if (remoteSettings?.data.seen) markSeen(remoteSettings.data.seen.filter((s) => typeof s === 'string').slice(0, 200));
   if (remoteSettings && remoteSettings.updatedAt > localTime && remoteSettings.data.theme) {
     const t = remoteSettings.data.theme;
@@ -203,6 +208,11 @@ async function doSync(): Promise<SyncResult> {
       saveTheme({ board: t.board, pieces: t.pieces });
       themeChanged = true;
     }
+    const banner = remoteSettings.data.banner;
+    if (typeof banner === 'string' && BANNERS.some((b) => b.id === banner) && banner !== loadBanner()) {
+      saveBanner(banner);
+      bannerChanged = true;
+    }
     localStorage.setItem(SETTINGS_TIME_KEY, String(remoteSettings.updatedAt));
   }
   const seen = seenIds();
@@ -210,11 +220,28 @@ async function doSync(): Promise<SyncResult> {
   const newerHere = !remoteSettings || localTime > remoteSettings.updatedAt;
   if (newerHere || seen.some((s) => !remoteSeen.has(s))) {
     await api('POST', '/api/settings', {
-      settings: { theme: loadTheme(), seen },
+      settings: { theme: loadTheme(), seen, banner: loadBanner() },
       updatedAt: Math.max(localTime, remoteSettings?.updatedAt ?? 0) || Date.now(),
     });
   }
 
   localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
-  return { uploaded: toUpload.length, downloaded, themeChanged };
+  return { uploaded: toUpload.length, downloaded, themeChanged, bannerChanged };
+}
+
+// --- Perfil público -------------------------------------------------------------
+
+/** Lo que tus amigos ven de ti: nunca las partidas, solo este resumen. */
+export interface PublicProfileInput {
+  banner: string;
+  stats: { games: number; wins: number; draws: number; losses: number; accuracy: number | null };
+  achievements: string[];
+}
+
+/** Publica el perfil si cambió desde la última vez (huella en localStorage). */
+export async function pushProfile(p: PublicProfileInput): Promise<void> {
+  const rev = await digest(JSON.stringify(p));
+  if (localStorage.getItem(PROFILE_REV_KEY) === rev) return;
+  await api('POST', '/api/profile', p);
+  localStorage.setItem(PROFILE_REV_KEY, rev);
 }

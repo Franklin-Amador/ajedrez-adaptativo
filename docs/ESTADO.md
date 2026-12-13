@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-13. Punto de partida para la próxima sesión de
+Última actualización: 2026-12-13 (perfil y amigos). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -24,9 +24,17 @@ trabajo.
 | Logros | 18, calculados del historial; algunos desbloquean temas |
 | Apariencia | 8 tableros (Arce y Pizarra con textura) y 10 juegos de piezas: Geométricas, Fichas, Pincel, Origami, Ecuestre, Runas y recoloreos |
 | Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
-| Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos y apariencia; borrar cuenta desde la app |
+| Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
+| Perfil | Banner (8: 3 libres, 5 por logro), avatar pieza, estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
+| Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
 
-Pruebas: `npm test` (66, incluidas las de cuentas de punta a punta).
+Pruebas: `npm test` (82, incluidas las de cuentas y amigos de punta a punta).
+
+**Perfil y amigos están hechos y probados en local (`cf:dev`), pero no
+publicados.** Para publicarlos, con permiso del usuario y en este orden:
+`npx wrangler d1 migrations apply ajedrez-cuentas --remote` (crea las tablas de
+`0002_perfiles_amigos.sql`) y después `npm run deploy`. No hace falta ningún
+recurso nuevo en Cloudflare: el límite de intentos reutiliza `AUTH_LIMIT`.
 
 ## Pendiente, por orden
 
@@ -34,17 +42,12 @@ Pruebas: `npm test` (66, incluidas las de cuentas de punta a punta).
    que crear cuenta y entrar con la llave funcionan en su Pixel 8 Pro.
 2. ~~Confirmar el modo avión~~: confirmado por el usuario el 2026-12-13
    (sin red se juega contra la IA y "Jugar con una persona" se desactiva).
-3. **Perfil** (siguiente). Los 8 banners están dibujados y aprobados para
-   integrar en `docs/propuestas/banners.html`: Amanecer, Tablero en fuga y
-   Oleaje de arce libres; Aurora (Constancia), Muro de runas (Partida limpia),
-   Mosaico (En racha), Corona (Jaque mate) y Constelación del caballo
-   (Domador de máquinas) por logro.: página con nombre, estadísticas y un **banner** elegible; los
-   banners se desbloquean con logros (como los temas). Guardar la elección en
-   los ajustes que ya se sincronizan.
-4. **Amigos** (fase 2 de cuentas): solicitudes por nombre de usuario, ver
-   quién está en línea, invitar directamente a una sala, bloquear y eliminar.
-   Requiere tablas nuevas en D1 (migración `0002_...`) y probablemente un
-   Durable Object de presencia.
+3. ~~Perfil~~ y 4. ~~Amigos~~: hechos el 2026-12-13 (ver arriba). Falta
+   **publicarlos** (migración remota + deploy, con permiso) y probarlos en el
+   teléfono con dos cuentas reales. Presencia por consulta periódica, sin
+   Durable Object nuevo: decisión y costes en `docs/ARQUITECTURA.md`.
+   Ideas para después: elegir avatar (enseñar propuestas antes), notificación
+   push de invitaciones con la app cerrada (hoy solo avisa con la app abierta).
 5. **Decidir Workers Builds**: publicar solo al hacer push a `main`
    (compilación `npm test && npx vite build`, despliegue `npx wrangler deploy`).
    Lo configura el usuario en el panel de Cloudflare; aún sin decidir.
@@ -80,6 +83,19 @@ Pruebas: `npm test` (66, incluidas las de cuentas de punta a punta).
 - **Las llaves quedan atadas al dominio.** Si algún día cambia la dirección,
   cada persona entra una vez con su código de recuperación y crea una llave
   nueva; los datos locales (IndexedDB) también son por dirección.
+- **Varias cuentas a la vez en local:** abrir `http://a.localhost:8788` y
+  `http://b.localhost:8788` (cada host tiene sus propias cookies) e inyectar en
+  cada pestaña el autenticador falso antes de crear la cuenta
+  (`navigator.credentials.create` que genera una llave ES256 y devuelve la
+  atestación "none", como `FakeAuthenticator` en `tests/api-helpers.js`).
+- **El navegador integrado no oculta las pestañas de fondo**: no salta
+  `visibilitychange` al cambiar de pestaña, así que un aviso de invitación tarda
+  lo que el intervalo de consulta (hasta 30 s).
+- **Un diálogo modal deja inerte todo lo demás**, también un `popover`: el
+  aviso de invitación se mete dentro del diálogo abierto (`placeToast` en
+  `main.ts`).
+- **SQL con `?1`/`?2`:** D1 los acepta, pero `node:sqlite` (pruebas) no con
+  argumentos posicionales. Usar `?` simples y repetir los valores.
 - **Migraciones D1:** archivo nuevo en `migrations/`, luego
   `npx wrangler d1 migrations apply ajedrez-cuentas --local` y, antes de
   publicar, lo mismo con `--remote`.

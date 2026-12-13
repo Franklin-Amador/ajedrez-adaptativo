@@ -89,6 +89,27 @@ La base `ajedrez-cuentas` ya existe en Cloudflare (su id está en
 npx wrangler d1 migrations apply ajedrez-cuentas --remote
 ```
 
+## Perfil y amigos
+
+En el menú, **Perfil y amigos**:
+
+- **Perfil**: banner, avatar (una pieza), nombre, estadísticas y logros. Hay 8
+  banners dibujados por código (`src/banners.ts`): 3 libres y 5 que se
+  desbloquean con logros. La elección viaja con la apariencia en la cuenta.
+- **Amigos** (con cuenta): añadir por nombre de usuario exacto, aceptar,
+  rechazar, eliminar y bloquear; ver quién está en línea y el perfil público de
+  cada amigo; **invitar a una partida**: se crea una sala y el amigo recibe un
+  aviso con el que entra directamente.
+- Lo que un amigo ve de ti es solo el perfil público: nombre, banner, resumen
+  de resultados (partidas, G/T/P, precisión) y logros. Nunca tus partidas.
+  Quien no es tu amigo no ve nada. Un bloqueado no puede enviarte solicitudes
+  ni invitarte, y no se le dice que está bloqueado.
+- En línea e invitaciones funcionan por consulta periódica mientras la app está
+  abierta (cada 30 s, o 10 s con la lista abierta); por eso un aviso puede
+  tardar unos segundos. El porqué, en `docs/ARQUITECTURA.md`.
+
+Las tablas nuevas están en `migrations/0002_perfiles_amigos.sql`.
+
 ## Estado
 
 - Partida contra la IA, 8 niveles, juegas con blancas, negras o al azar.
@@ -103,6 +124,7 @@ npx wrangler d1 migrations apply ajedrez-cuentas --remote
 - 18 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
 - Animaciones, sonidos sintetizados (se pueden silenciar) y confeti.
 - Cuentas opcionales con llave de acceso y copia en la nube.
+- Perfil con banners desbloqueables y amigos: en línea, invitar a jugar y bloquear.
 
 Qué falta y cómo seguir: [`docs/ESTADO.md`](docs/ESTADO.md).
 
@@ -128,13 +150,17 @@ src/
   sound.ts     sonidos con Web Audio
   celebrate.ts confeti
   account.ts   cuenta (llaves de acceso) y sincronización
+  banners.ts   banners del perfil (SVG por código)
+  friends.ts   amigos: API y consulta periódica (presencia e invitaciones)
 server/
   rooms.js     salas: lógica pura, valida jugadas con chess.js
   server.js    HTTP + WebSocket para la red local
 worker/
   index.js     Worker + Durable Object para jugar por internet
   accounts.js  API de cuentas y sincronización (/api/*)
-migrations/    esquema de la base D1 de cuentas
+  social.js    API de perfil público, amigos, bloqueos e invitaciones
+migrations/    esquema de la base D1 (cuentas; perfiles y amigos)
+tests/api-helpers.js  D1 sobre node:sqlite y autenticador simulado para las pruebas de /api
 wrangler.jsonc configuración de Cloudflare
 public/
   engine/      Stockfish 19 lite single-thread (GPLv3)

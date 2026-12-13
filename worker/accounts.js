@@ -12,12 +12,14 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
+import { SOCIAL_LIMITED, USERNAME_RE, deleteSocialStatements, makeSocialRoutes } from './social.js';
+
+export { USERNAME_RE };
 
 const RP_NAME = 'Ajedrez Adaptativo';
 const SESSION_COOKIE = 'ajedrez_sesion';
 const SESSION_MS = 180 * 24 * 3600 * 1000;
 const CHALLENGE_MS = 5 * 60 * 1000;
-export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const RESERVED = new Set(['admin', 'administrador', 'soporte', 'sistema', 'moderador', 'root', 'ajedrez', 'anonimo']);
 const MAX_BODY = 3 * 1024 * 1024;
 const MAX_GAME_BYTES = 256 * 1024;
@@ -334,9 +336,10 @@ const routes = {
     if (String(body.username ?? '').trim().toLowerCase() !== user.username)
       throw new ApiError(400, 'Escribe tu nombre de usuario exactamente para confirmar.');
     await env.DB.batch(
-      ['games', 'settings', 'credentials', 'sessions', 'challenges'].map((t) =>
-        env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id),
-      ).concat(env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id)),
+      ['games', 'settings', 'credentials', 'sessions', 'challenges']
+        .map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id))
+        .concat(deleteSocialStatements(env, user.id))
+        .concat(env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id)),
     );
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   },
@@ -407,6 +410,9 @@ const routes = {
       .run();
     return json({ ok: true });
   },
+
+  // --- Perfil y amigos (worker/social.js) ---
+  ...makeSocialRoutes({ ApiError, json, requireUser }),
 };
 
 const LIMITED = new Set([
@@ -442,6 +448,12 @@ export async function handleApi(request, env, now = Date.now()) {
     if (LIMITED.has(key) && env.AUTH_LIMIT) {
       const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
       const { success } = await env.AUTH_LIMIT.limit({ key: ip });
+      if (!success) throw new ApiError(429, 'Demasiados intentos. Espera un minuto.');
+    }
+    // Buscar nombres e invitar: mismo límite, con su propio contador.
+    if (SOCIAL_LIMITED.has(key) && env.AUTH_LIMIT) {
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+      const { success } = await env.AUTH_LIMIT.limit({ key: `social:${ip}` });
       if (!success) throw new ApiError(429, 'Demasiados intentos. Espera un minuto.');
     }
     return await route({ request, env, now, body, url, origin: url.origin, rpID: url.hostname });

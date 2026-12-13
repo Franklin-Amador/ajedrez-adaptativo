@@ -130,9 +130,48 @@ más reciente (los logros vistos se suman). Detalles en `worker/accounts.js` y
 `src/account.ts`; pruebas de punta a punta con un autenticador simulado en
 `tests/accounts.test.js`.
 
-Siguiente sobre esto: perfil con banners que se desbloquean con logros y,
-después, amigos (solicitudes, en línea, invitar y bloquear). Ver
-`docs/ESTADO.md`.
+## Perfil y amigos (2026-12-13, aún sin publicar)
+
+**Perfil público.** El dispositivo calcula su resumen (partidas terminadas,
+G/T/P, precisión, logros conseguidos y banner) y lo publica en `profiles` al
+sincronizar, solo si cambió (`ajedrez.profileRev`). El servidor valida tipos,
+rangos, ids de logros conocidos y que un banner bloqueado venga con su logro.
+Es **autodeclarado**: alguien que manipule su cliente puede inflar sus números.
+Para un juego entre amigos es aceptable; si un día hay clasificaciones, habrá
+que calcularlo en el servidor desde las partidas guardadas. Solo lo ven la
+propia cuenta y sus amigos (`GET /api/profile?u=`); para el resto, el mismo 404
+exista o no la cuenta.
+
+**Amigos.** `friendships` guarda una fila por pareja (`user_a < user_b`) con
+estado `pending`/`accepted`; si los dos se envían solicitud, quedan como amigos.
+`blocks` corta la amistad y las invitaciones; el bloqueado recibe un error
+genérico. Límites: 200 amigos y solicitudes por cuenta, 50 enviadas sin
+responder, 100 recibidas, 500 bloqueos. Buscar nombres e invitar comparten el
+límite de intentos `AUTH_LIMIT` con un contador propio (`social:IP`).
+
+**Invitar reutiliza las salas.** Quien invita crea una sala normal por
+WebSocket (`ChessRoom` no cambia) y manda el código a `POST /api/invite`; el
+amigo lo recibe en su siguiente consulta, y al aceptar recibe el código y entra
+como en un enlace de invitación. Caduca a los 10 min; una nueva a la misma
+persona reemplaza a la anterior; rechazar se le cuenta una vez a quien invitó;
+salir de la sala antes la retira.
+
+**Presencia y avisos: consulta periódica, no WebSocket.** `POST
+/api/friends/poll` hace de latido y devuelve amigos (con en línea), solicitudes,
+bloqueados e invitaciones. La app lo llama cada 30 s mientras está a la vista
+(10 s con la lista abierta o esperando a un invitado) y deja de llamar en
+segundo plano; "en línea" = consulta en los últimos 2 min. La presencia se
+escribe como mucho cada 50 s (`ON CONFLICT ... WHERE`), así una app abierta
+cuesta ~120 peticiones y ~70 escrituras D1 por hora. Con el plan gratuito
+(100 000 peticiones y 100 000 escrituras al día) da para cientos de horas de
+app abierta al día, de sobra para este juego.
+
+Alternativa descartada por ahora: un Durable Object de presencia con
+WebSockets hibernados. Avisos instantáneos, pero es otro servicio que mantener
+(reconexión, reparto a los amigos de cada uno, un objeto global o por usuario)
+y cada mensaje cuenta como petición. Si las invitaciones lentas molestan, el
+siguiente paso barato es acortar el intervalo mientras se espera; el DO vale la
+pena si algún día hay chat o emparejamiento en vivo.
 
 ## Riesgos y compensaciones
 

@@ -43,6 +43,10 @@
           <span class="menu-icon" data-piece="b"></span>
           <span class="menu-text"><strong>Apariencia</strong><small id="m-look-info">…</small></span>
         </button>
+        <button id="m-profile" class="menu-item" type="button">
+          <span class="menu-icon" data-piece="n"></span>
+          <span class="menu-text"><strong>Perfil y amigos</strong><small id="m-profile-info">Tu banner, tus logros y tus amigos</small></span>
+        </button>
         <button id="m-account" class="menu-item" type="button">
           <span class="menu-icon" data-piece="k"></span>
           <span class="menu-text"><strong>Cuenta</strong><small id="m-account-info">Guarda tus partidas en la nube</small></span>
@@ -231,12 +235,74 @@
         </section>
 
         <p id="acc-msg" class="import-msg" role="status" hidden></p>
-        <p class="meta privacy">Qué se guarda: tu nombre de usuario, la parte pública de tu llave, tus partidas terminadas y tu apariencia. Ni correo, ni contraseña, ni datos de tu teléfono.</p>
+        <p class="meta privacy">Qué se guarda: tu nombre de usuario, la parte pública de tu llave, tus partidas terminadas, tu apariencia, tus amigos y el perfil que ellos ven (banner, resumen de resultados y logros). Ni correo, ni contraseña, ni datos de tu teléfono.</p>
         <div class="actions">
           <button class="ghost" type="button" data-close>Cerrar</button>
         </div>
       </div>
     </dialog>
+
+    <dialog id="dlg-profile">
+      <div class="sheet wide">
+        <div class="tabs" role="tablist" aria-label="Perfil y amigos">
+          <button id="pf-tab-me" class="tab" role="tab" type="button" aria-selected="true" aria-controls="pf-me">Perfil</button>
+          <button id="pf-tab-friends" class="tab" role="tab" type="button" aria-selected="false" aria-controls="pf-friends">Amigos <span id="pf-badge" class="count-badge" hidden></span></button>
+        </div>
+
+        <section id="pf-me" role="tabpanel" aria-labelledby="pf-tab-me" class="pf-panel">
+          <div id="pf-card"></div>
+          <div id="pf-stats" class="stats-grid"></div>
+          <h3>Logros</h3>
+          <div id="pf-ach" class="ach-strip"></div>
+          <h3>Banner</h3>
+          <div id="pf-banners" class="banner-grid"></div>
+          <p id="pf-privacy" class="meta privacy"></p>
+        </section>
+
+        <section id="pf-friends" role="tabpanel" aria-labelledby="pf-tab-friends" class="pf-panel" hidden>
+          <div id="fr-out">
+            <p>Para tener amigos, ver quién está en línea e invitarles a jugar hace falta una cuenta (gratis, sin contraseña).</p>
+            <button id="fr-goaccount" type="button">Crear cuenta o entrar</button>
+          </div>
+          <div id="fr-in" class="pf-panel" hidden>
+            <form id="fr-form" class="add-friend">
+              <label class="field"><span>Añadir por nombre de usuario exacto</span>
+                <input id="fr-name" type="text" maxlength="20" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="peon_valiente" />
+              </label>
+              <button id="fr-add" type="submit">Enviar solicitud</button>
+            </form>
+            <div id="fr-lists" class="fr-lists"></div>
+          </div>
+          <p id="fr-msg" class="import-msg" role="status" hidden></p>
+        </section>
+
+        <div class="actions">
+          <button type="button" data-close>Cerrar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-friend">
+      <div class="sheet wide">
+        <div id="fp-card"></div>
+        <div id="fp-stats" class="stats-grid"></div>
+        <h3>Logros</h3>
+        <div id="fp-ach" class="ach-strip"></div>
+        <p id="fp-msg" class="import-msg" role="status" hidden></p>
+        <div id="fp-actions" class="actions"></div>
+        <div class="actions">
+          <button type="button" data-close>Cerrar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="invite-toast" class="invite-toast" popover="manual" role="alert">
+      <p id="it-text"></p>
+      <div class="actions">
+        <button id="it-no" class="ghost" type="button">Ahora no</button>
+        <button id="it-yes" type="button">Jugar</button>
+      </div>
+    </div>
 
     <dialog id="dlg-history">
       <div class="sheet wide">

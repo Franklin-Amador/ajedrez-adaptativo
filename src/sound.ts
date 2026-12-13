@@ -1,7 +1,7 @@
 // Sonidos sintetizados con Web Audio: nada que descargar ni licencias de
 // terceros. Suaves y cortos, para no cansar. Se pueden silenciar.
 
-export type SoundKind = 'move' | 'capture' | 'check' | 'castle' | 'win' | 'lose' | 'draw' | 'achievement';
+export type SoundKind = 'move' | 'capture' | 'check' | 'castle' | 'win' | 'lose' | 'draw' | 'achievement' | 'notify';
 
 const KEY = 'ajedrez.sound';
 let ctx: AudioContext | null = null;
@@ -88,5 +88,7 @@ export function play(kind: SoundKind) {
       return notes(t, [440, 440], 0.16, 0.12, 0.3);
     case 'achievement':
       return notes(t, [784, 988, 1175, 1568], 0.07, 0.12, 0.3);
+    case 'notify':
+      return notes(t, [880, 660], 0.12, 0.1, 0.22);
   }
 }

@@ -5,7 +5,22 @@ import { Engine } from './engine';
 import { Game, type PlayableGame } from './game';
 import { OnlineGame, savedSeat, type OnlineStart } from './online';
 import { pieceIcon, pieceSvg, type PieceType } from './pieces';
-import { evaluate, markSeen, takeNew, type AchievementState } from './achievements';
+import { ACHIEVEMENTS, evaluate, markSeen, takeNew, type AchievementState } from './achievements';
+import { BANNERS, bannerSvg, effectiveBanner, loadBanner, saveBanner } from './banners';
+import {
+  answerInvite,
+  blockUser,
+  cancelInvite,
+  FriendPoller,
+  getProfile,
+  removeFriend,
+  respondRequest,
+  sendInvite,
+  sendRequest,
+  unblockUser,
+  type FriendState,
+  type PublicProfile,
+} from './friends';
 import { confetti } from './celebrate';
 import { play, setSoundEnabled, soundEnabled, unlockAudio } from './sound';
 import { textureUrl } from './textures';
@@ -23,7 +38,9 @@ import {
   register,
   rotateRecoveryCode,
   sync,
+  pushProfile,
   touchSettings,
+  type PublicProfileInput,
   type SyncResult,
 } from './account';
 import { applyTheme, BOARD_THEMES, loadTheme, PIECE_THEMES, saveTheme, type ThemeChoice } from './themes';
@@ -80,6 +97,8 @@ const board = new Board($('board'), onBoardMove);
 let game: PlayableGame | null = null;
 /** La partida actual si es en red. */
 const online = () => (game instanceof OnlineGame ? game : null);
+/** Invitación enviada a un amigo para la sala en la que esperas. */
+let sentInvite: { id: string; to: string; code: string } | null = null;
 let orientation: Color = 'w';
 /** Repaso de una partida: posición tras `index` jugadas (0 = inicial). */
 let review: { rec: GameRecord; index: number } | null = null;
@@ -222,7 +241,10 @@ function renderNetBar() {
   el.netActions.replaceChildren();
   let text = '';
   if (og && net && og.waiting) {
-    text = `Pásale a tu rival el código ${net.code} o el enlace.`;
+    text =
+      sentInvite?.code === net.code
+        ? `Invitaste a ${sentInvite.to}. Esperando a que entre (sala ${net.code}).`
+        : `Pásale a tu rival el código ${net.code} o el enlace.`;
     const share = document.createElement('button');
     share.type = 'button';
     share.textContent = 'Compartir enlace';
@@ -569,6 +591,7 @@ function setGame(g: PlayableGame) {
 
 /** Conecta a una sala. Devuelve el error, si lo hubo. */
 async function startOnline(start: OnlineStart): Promise<string | null> {
+  dropSentInvite();
   game?.dispose();
   game = null;
   review = null;
@@ -584,6 +607,7 @@ async function startOnline(start: OnlineStart): Promise<string | null> {
 }
 
 function startGame(opts: ConstructorParameters<typeof Game>[2]) {
+  dropSentInvite();
   game?.dispose();
   review = null;
   game = new Game(
@@ -1157,6 +1181,8 @@ async function runSync(): Promise<SyncResult | null> {
       themeChoice = loadTheme();
       applyCurrentTheme();
     }
+    if (r.bannerChanged && profileDlg.open) renderMyProfile();
+    await pushProfile(await myPublicProfile()).catch(() => undefined);
     if (r.downloaded) {
       await refreshAchievements();
       void renderHome();
@@ -1225,6 +1251,10 @@ async function accAction(fn: () => Promise<string | void>) {
     buttons.forEach((b) => (b.disabled = false));
     renderAccount();
     renderAccountInfo();
+    // Tras entrar empieza a consultar amigos; tras salir, para.
+    if (cachedUser()) poller.kick();
+    else poller.stop();
+    friendsChanged();
   }
 }
 
@@ -1343,6 +1373,532 @@ $('acc-delete').addEventListener('click', () =>
 
 window.addEventListener('online', () => scheduleSync(0));
 
+// --- Perfil -------------------------------------------------------------------
+
+const profileDlg = $<HTMLDialogElement>('dlg-profile');
+const friendDlg = $<HTMLDialogElement>('dlg-friend');
+let bannerChoice = loadBanner();
+
+/** Lo que tus amigos ven de ti, calculado de tu historial (sin partidas). */
+async function myPublicProfile(): Promise<PublicProfileInput> {
+  const s = computeStats(await allGames());
+  return {
+    banner: effectiveBanner(bannerChoice, unlocked()),
+    stats: { games: s.wins + s.draws + s.losses, wins: s.wins, draws: s.draws, losses: s.losses, accuracy: s.accuracy },
+    achievements: [...unlocked()],
+  };
+}
+
+function statsLine(st: PublicProfile['stats']): string {
+  if (!st || !st.games) return 'Aún sin partidas terminadas';
+  const parts = [`${st.games} ${st.games === 1 ? 'partida' : 'partidas'}`, `${st.wins} G · ${st.draws} T · ${st.losses} P`];
+  if (st.accuracy !== null) parts.push(`precisión ${st.accuracy} %`);
+  return parts.join(' · ');
+}
+
+/** Tarjeta con banner, avatar (una pieza), nombre y resumen. Sin HTML del usuario. */
+function profileCard(name: string, banner: string, line: string, online?: boolean): HTMLElement {
+  const card = document.createElement('div');
+  card.className = 'pcard';
+  card.innerHTML = bannerSvg(banner); // SVG generado aquí
+  const body = document.createElement('div');
+  body.className = 'pcard-body';
+  const av = document.createElement('span');
+  av.className = 'avatar';
+  av.innerHTML = pieceIcon('k', 'w'); // SVG propio
+  const n = document.createElement('p');
+  n.className = 'pcard-name';
+  n.textContent = name;
+  if (online !== undefined) {
+    const dot = document.createElement('span');
+    dot.className = `presence ${online ? 'on' : 'off'}`;
+    dot.title = online ? 'En línea' : 'Desconectado';
+    dot.setAttribute('aria-label', dot.title);
+    n.appendChild(dot);
+  }
+  const l = document.createElement('p');
+  l.className = 'pcard-line';
+  l.textContent = line;
+  body.append(av, n, l);
+  card.appendChild(body);
+  return card;
+}
+
+function statTiles(st: PublicProfile['stats'], achDone: number, extra?: [string, string]): HTMLElement[] {
+  const tiles: [string, string][] = [
+    ['Partidas', String(st?.games ?? 0)],
+    ['Victorias', st && st.games ? `${st.wins} (${Math.round((100 * st.wins) / st.games)} %)` : '0'],
+    ['Precisión media', st?.accuracy != null ? `${st.accuracy} %` : '—'],
+    ['Logros', `${achDone} de ${ACHIEVEMENTS.length}`],
+  ];
+  if (extra) tiles.push(extra);
+  return tiles.map(([label, value]) => row(label, value));
+}
+
+/** Iconos de los logros conseguidos (título al pasar por encima o al tocar). */
+function achStrip(ids: string[]): HTMLElement[] {
+  const done = ACHIEVEMENTS.filter((a) => ids.includes(a.id));
+  if (!done.length) {
+    const p = document.createElement('p');
+    p.className = 'meta';
+    p.textContent = 'Todavía ninguno.';
+    return [p];
+  }
+  return done.map((a) => {
+    const i = document.createElement('span');
+    i.className = 'ach-icon';
+    i.title = `${a.title}: ${a.description}`;
+    i.setAttribute('role', 'img');
+    i.setAttribute('aria-label', a.title);
+    i.innerHTML = pieceIcon(a.icon, 'w'); // SVG propio
+    return i;
+  });
+}
+
+async function renderMyProfile() {
+  const user = cachedUser();
+  const banner = effectiveBanner(bannerChoice, unlocked());
+  let st: PublicProfile['stats'] = null;
+  try {
+    st = (await myPublicProfile()).stats;
+  } catch {
+    // Sin IndexedDB: el perfil se ve igual, sin números.
+  }
+  $('pf-card').replaceChildren(profileCard(user ?? 'Tú', banner, statsLine(st)));
+  const done = achievements.filter((a) => a.done).map((a) => a.id);
+  $('pf-stats').replaceChildren(...statTiles(st, done.length));
+  $('pf-ach').replaceChildren(...achStrip(done));
+  $('pf-banners').replaceChildren(
+    ...BANNERS.map((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'banner-opt';
+      btn.setAttribute('aria-pressed', String(b.id === banner));
+      btn.innerHTML = bannerSvg(b.id, 'banner-thumb'); // SVG generado aquí
+      const name = document.createElement('span');
+      name.textContent = b.name;
+      btn.appendChild(name);
+      const lock = lockNote(b.unlock ?? undefined);
+      if (lock) {
+        btn.disabled = true;
+        const note = document.createElement('small');
+        note.textContent = `🔒 ${lock}`;
+        btn.appendChild(note);
+      }
+      btn.onclick = () => {
+        bannerChoice = b.id;
+        saveBanner(b.id);
+        touchSettings();
+        scheduleSync(500);
+        void renderMyProfile();
+      };
+      return btn;
+    }),
+  );
+  $('pf-privacy').textContent = user
+    ? 'Tus amigos ven esta tarjeta, tus números y tus logros. Tus partidas no las ve nadie.'
+    : 'Sin cuenta, este perfil solo existe en este dispositivo.';
+}
+
+// --- Amigos -------------------------------------------------------------------
+
+let friendTab = false;
+/** Invitaciones que el usuario cerró con "Ahora no" (no se vuelven a mostrar). */
+const dismissedInvites = new Set<string>();
+
+const poller = new FriendPoller(
+  () => !!cachedUser() && accountsSupported(),
+  () => friendsChanged(),
+  () => friendsChanged(),
+);
+
+/** Hay una partida que se perdería al entrar en otra sala. */
+const gameAtStake = () => !!game && !game.isOver && game.record.moves.length > 0;
+
+function frMsg(text: string, error = false) {
+  const m = $('fr-msg');
+  m.textContent = text;
+  m.classList.toggle('error', error);
+  m.hidden = !text;
+}
+
+const errText = (e: unknown) => (e instanceof AccountError ? e.message : 'Algo salió mal. Inténtalo de nuevo.');
+
+/** Botón que pide un segundo toque para confirmar (sin confirm(), que en algunos sitios no sale). */
+function twoStep(label: string, confirmLabel: string, action: () => Promise<void> | void, cls = 'ghost', needsConfirm = true) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = label;
+  let armed = 0;
+  b.onclick = async () => {
+    if (needsConfirm && !armed) {
+      b.textContent = confirmLabel;
+      b.classList.add('armed');
+      armed = window.setTimeout(() => {
+        armed = 0;
+        b.textContent = label;
+        b.classList.remove('armed');
+      }, 4000);
+      return;
+    }
+    clearTimeout(armed);
+    b.disabled = true;
+    try {
+      await action();
+    } finally {
+      b.disabled = false;
+    }
+  };
+  return b;
+}
+
+/** Ejecuta una acción de amigos y refresca la lista. */
+async function frAction(fn: () => Promise<string | void>) {
+  frMsg('');
+  try {
+    const text = await fn();
+    if (text) frMsg(text);
+  } catch (e) {
+    frMsg(errText(e), true);
+  }
+  poller.kick();
+}
+
+function smallButton(text: string, onClick: () => void, cls = 'ghost') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = cls;
+  b.textContent = text;
+  b.onclick = onClick;
+  return b;
+}
+
+function friendRow(name: string, extra: Node[], online?: boolean, banner?: string): HTMLLIElement {
+  const li = document.createElement('li');
+  li.className = 'friend-row';
+  if (banner) {
+    const thumb = document.createElement('span');
+    thumb.className = 'friend-banner';
+    thumb.innerHTML = bannerSvg(banner, 'banner-mini'); // SVG generado aquí
+    li.appendChild(thumb);
+  }
+  const who = document.createElement('span');
+  who.className = 'friend-name';
+  if (online !== undefined) {
+    const dot = document.createElement('span');
+    dot.className = `presence ${online ? 'on' : 'off'}`;
+    dot.setAttribute('aria-label', online ? 'En línea' : 'Desconectado');
+    who.appendChild(dot);
+  }
+  who.append(name);
+  if (online !== undefined) {
+    const st = document.createElement('small');
+    st.textContent = online ? 'en línea' : 'desconectado';
+    who.appendChild(st);
+  }
+  const actions = document.createElement('span');
+  actions.className = 'friend-actions';
+  actions.append(...extra);
+  li.append(who, actions);
+  return li;
+}
+
+function listSection(title: string, items: HTMLLIElement[]): HTMLElement[] {
+  if (!items.length) return [];
+  const h = document.createElement('h3');
+  h.textContent = title;
+  const ul = document.createElement('ul');
+  ul.className = 'friend-list';
+  ul.append(...items);
+  return [h, ul];
+}
+
+function renderFriends() {
+  const user = cachedUser();
+  $('fr-out').hidden = !!user;
+  $('fr-in').hidden = !user;
+  const st = poller.state;
+  if (!user) return;
+  if (!st) {
+    $('fr-lists').replaceChildren(Object.assign(document.createElement('p'), { className: 'meta', textContent: navigator.onLine ? 'Cargando…' : 'Sin conexión.' }));
+    return;
+  }
+  const invites = st.invites.map((i) =>
+    friendRow(i.from, [
+      twoStep('Jugar', 'Dejar mi partida y jugar', () => acceptInvite(i.id), '', gameAtStake()),
+      smallButton('No', () => void frAction(async () => void (await answerInvite(i.id, false)))),
+    ]),
+  );
+  const incoming = st.incoming.map((n) =>
+    friendRow(n, [
+      smallButton('Aceptar', () => void frAction(async () => (await respondRequest(n, true), `Ahora ${n} y tú sois amigos.`)), ''),
+      smallButton('Rechazar', () => void frAction(async () => void (await respondRequest(n, false)))),
+      twoStep('Bloquear', '¿Bloquear?', () => frAction(async () => (await blockUser(n), `Bloqueaste a ${n}.`)), 'ghost danger'),
+    ]),
+  );
+  const friends = [...st.friends]
+    .sort((a, b) => Number(b.online) - Number(a.online))
+    .map((f) =>
+      friendRow(
+        f.username,
+        [
+          twoStep('Invitar', 'Dejar mi partida e invitar', () => inviteFriend(f.username), '', gameAtStake()),
+          smallButton('Perfil', () => void openFriend(f.username)),
+        ],
+        f.online,
+        f.banner,
+      ),
+    );
+  const outgoing = st.outgoing.map((n) =>
+    friendRow(n, [smallButton('Retirar', () => void frAction(async () => void (await removeFriend(n))))]),
+  );
+  const blocked = st.blocked.map((n) =>
+    friendRow(n, [smallButton('Desbloquear', () => void frAction(async () => (await unblockUser(n), `Desbloqueaste a ${n}.`)))]),
+  );
+  const nodes = [
+    ...listSection('Te invitan a jugar', invites),
+    ...listSection('Solicitudes recibidas', incoming),
+    ...listSection(`Amigos (${st.friends.length})`, friends),
+    ...listSection('Solicitudes enviadas', outgoing),
+    ...listSection('Bloqueados', blocked),
+  ];
+  if (!st.friends.length && !nodes.length) {
+    const p = document.createElement('p');
+    p.className = 'meta';
+    p.textContent = 'Aún no tienes amigos aquí. Pídele a alguien su nombre de usuario y envíale una solicitud.';
+    nodes.push(p);
+  }
+  $('fr-lists').replaceChildren(...nodes);
+}
+
+/** Menú, insignia, aviso de invitación y avisos de rechazo tras cada consulta. */
+function friendsChanged() {
+  const st = cachedUser() ? poller.state : null;
+  if (!cachedUser()) poller.state = null;
+  const pending = (st?.incoming.length ?? 0) + (st?.invites.length ?? 0);
+  const badge = $('pf-badge');
+  badge.textContent = String(pending);
+  badge.hidden = !pending;
+  const info = $('m-profile-info');
+  if (!st) info.textContent = 'Tu banner, tus logros y tus amigos';
+  else {
+    const on = st.friends.filter((f) => f.online).length;
+    const parts = [st.friends.length ? `${on} de ${st.friends.length} ${st.friends.length === 1 ? 'amigo' : 'amigos'} en línea` : 'Sin amigos aún'];
+    if (st.invites.length) parts.push(st.invites.length === 1 ? '1 invitación' : `${st.invites.length} invitaciones`);
+    if (st.incoming.length) parts.push(st.incoming.length === 1 ? '1 solicitud' : `${st.incoming.length} solicitudes`);
+    info.textContent = parts.join(' · ');
+  }
+  // Quien invitó: rechazo o llegada del amigo.
+  if (sentInvite && st) {
+    const mine = st.sent.find((x) => x.id === sentInvite!.id);
+    if (mine?.status === 'declined') {
+      showToast(`${sentInvite.to} no puede jugar ahora.`, null);
+      sentInvite = null;
+      render();
+    } else if (!online()?.waiting) sentInvite = null;
+  }
+  // Quien recibe: aviso de la invitación más reciente.
+  const inv = st?.invites.find((i) => !dismissedInvites.has(i.id));
+  if (inv) showToast(`${inv.from} te invita a jugar.`, inv.id);
+  else if (toastInvite && !st?.invites.some((i) => i.id === toastInvite)) hideToast();
+  poller.setFast((profileDlg.open && friendTab) || !!sentInvite);
+  if (profileDlg.open && friendTab) renderFriends();
+}
+
+// Aviso flotante (popover: queda por encima de todo, también de los diálogos).
+const toast = $('invite-toast');
+let toastInvite: string | null = null;
+let toastTimer = 0;
+let toastActive = false;
+
+function showToast(text: string, inviteId: string | null) {
+  // La misma invitación ya a la vista y en su sitio: nada que hacer.
+  if (toastActive && inviteId && inviteId === toastInvite && toast.parentElement === toastHost()) return;
+  $('it-text').textContent = text;
+  toastInvite = inviteId;
+  $('it-yes').hidden = !inviteId;
+  $('it-yes').textContent = inviteId && gameAtStake() ? 'Dejar mi partida y jugar' : 'Jugar';
+  $('it-no').textContent = inviteId ? 'Ahora no' : 'Vale';
+  clearTimeout(toastTimer);
+  toastActive = true;
+  placeToast();
+  if (inviteId && inviteId !== soundedInvite) play('notify');
+  soundedInvite = inviteId;
+  if (!inviteId) toastTimer = window.setTimeout(hideToast, 6000);
+}
+
+let soundedInvite: string | null = null;
+
+const toastHost = (): HTMLElement => [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal')).pop() ?? document.body;
+
+/**
+ * Un diálogo modal deja inerte todo lo que está fuera de él, también este
+ * aviso: se mete dentro del diálogo abierto (o vuelve al cuerpo) y se vuelve
+ * a mostrar, así queda encima y se puede tocar.
+ */
+function placeToast() {
+  const host = toastHost();
+  if (toast.parentElement !== host) host.appendChild(toast);
+  if (toast.matches(':popover-open')) toast.hidePopover();
+  toast.showPopover();
+}
+
+document.querySelectorAll('dialog').forEach((d) =>
+  d.addEventListener('close', () => {
+    if (toastActive && toast.parentElement === d) placeToast();
+  }),
+);
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  toastActive = false;
+  toastInvite = null;
+  if (toast.matches(':popover-open')) toast.hidePopover();
+}
+
+// "Ahora no" rechaza de verdad: así quien invitó no se queda esperando.
+$('it-no').addEventListener('click', () => {
+  const id = toastInvite;
+  hideToast();
+  if (!id) return;
+  dismissedInvites.add(id);
+  void answerInvite(id, false)
+    .catch(() => undefined)
+    .finally(() => poller.kick());
+});
+$('it-yes').addEventListener('click', () => {
+  const id = toastInvite;
+  hideToast();
+  if (id) void acceptInvite(id);
+});
+
+/** Entra en la sala del amigo. */
+async function acceptInvite(id: string) {
+  dismissedInvites.add(id);
+  let code: string | undefined;
+  try {
+    code = (await answerInvite(id, true)).code;
+  } catch (e) {
+    showToast(errText(e), null);
+    poller.kick();
+    return;
+  }
+  if (!code) return;
+  const error = await startOnline({ join: { code, name: cachedUser() ?? '' } });
+  poller.kick();
+  if (error) return showToast(error, null);
+  profileDlg.close();
+  friendDlg.close();
+  showView('game');
+}
+
+/** Crea una sala y le manda el código al amigo. */
+async function inviteFriend(username: string) {
+  frMsg('');
+  const error = await startOnline({ create: { name: cachedUser() ?? '', color: 'random' } });
+  const code = online()?.net.code;
+  if (error || !code) {
+    frMsg(error ?? 'No se pudo crear la sala.', true);
+    return;
+  }
+  try {
+    sentInvite = { id: (await sendInvite(username, code)).id, to: username, code };
+  } catch (e) {
+    frMsg(`${errText(e)} La sala ${code} sigue abierta: puedes pasarle el código.`, true);
+  }
+  profileDlg.close();
+  friendDlg.close();
+  showView('game');
+  poller.kick();
+}
+
+/** Si dejas la sala antes de que llegue el amigo, se retira la invitación. */
+function dropSentInvite() {
+  if (!sentInvite) return;
+  void cancelInvite(sentInvite.id).catch(() => undefined);
+  sentInvite = null;
+}
+
+function fpMsg(text: string, error = false) {
+  const m = $('fp-msg');
+  m.textContent = text;
+  m.classList.toggle('error', error);
+  m.hidden = !text;
+}
+
+async function openFriend(username: string) {
+  fpMsg('');
+  $('fp-card').replaceChildren(profileCard(username, 'amanecer', 'Cargando…'));
+  $('fp-stats').replaceChildren();
+  $('fp-ach').replaceChildren();
+  $('fp-actions').replaceChildren();
+  if (!friendDlg.open) friendDlg.showModal();
+  let p: PublicProfile;
+  try {
+    p = await getProfile(username);
+  } catch (e) {
+    fpMsg(errText(e), true);
+    return;
+  }
+  const since = new Date(p.memberSince).toLocaleDateString('es', { month: 'long', year: 'numeric' });
+  $('fp-card').replaceChildren(profileCard(p.username, p.banner, statsLine(p.stats), p.online));
+  $('fp-stats').replaceChildren(...statTiles(p.stats, p.achievements.length, ['Juega desde', since]));
+  $('fp-ach').replaceChildren(...achStrip(p.achievements));
+  const after = async (fn: () => Promise<unknown>, text: string) => {
+    try {
+      await fn();
+      friendDlg.close();
+      frMsg(text);
+    } catch (e) {
+      fpMsg(errText(e), true);
+    }
+    poller.kick();
+  };
+  $('fp-actions').replaceChildren(
+    twoStep('Invitar a jugar', 'Dejar mi partida e invitar', () => inviteFriend(p.username), '', gameAtStake()),
+    twoStep('Eliminar', '¿Eliminar amigo?', () => after(() => removeFriend(p.username), `${p.username} ya no está en tu lista.`), 'ghost danger'),
+    twoStep('Bloquear', '¿Bloquear?', () => after(() => blockUser(p.username), `Bloqueaste a ${p.username}.`), 'ghost danger'),
+  );
+}
+
+function showTab(friends: boolean) {
+  friendTab = friends;
+  $('pf-tab-me').setAttribute('aria-selected', String(!friends));
+  $('pf-tab-friends').setAttribute('aria-selected', String(friends));
+  $('pf-me').hidden = friends;
+  $('pf-friends').hidden = !friends;
+  frMsg('');
+  if (friends) {
+    renderFriends();
+    poller.kick();
+  } else void renderMyProfile();
+  poller.setFast((profileDlg.open && friends) || !!sentInvite);
+}
+
+function openProfile(friends = false) {
+  if (!profileDlg.open) profileDlg.showModal();
+  showTab(friends);
+}
+
+$('m-profile').addEventListener('click', () => openProfile((poller.state?.invites.length ?? 0) + (poller.state?.incoming.length ?? 0) > 0));
+$('pf-tab-me').addEventListener('click', () => showTab(false));
+$('pf-tab-friends').addEventListener('click', () => showTab(true));
+profileDlg.addEventListener('close', () => poller.setFast(!!sentInvite));
+$('fr-goaccount').addEventListener('click', () => {
+  profileDlg.close();
+  openAccount();
+});
+$<HTMLFormElement>('fr-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const input = $<HTMLInputElement>('fr-name');
+  void frAction(async () => {
+    const r = await sendRequest(input.value);
+    input.value = '';
+    return r.status === 'accepted' ? `${r.username} ya te había enviado una solicitud: ahora sois amigos.` : `Solicitud enviada a ${r.username}.`;
+  });
+});
+
 // --- Arranque ----------------------------------------------------------------
 
 async function boot() {
@@ -1379,6 +1935,7 @@ async function boot() {
   renderHome();
   renderAccountInfo();
   scheduleSync(0);
+  poller.kick();
   if (invite && !(online() && !game!.isOver)) openInvite(invite);
 }
 
