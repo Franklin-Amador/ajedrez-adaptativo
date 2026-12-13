@@ -81,11 +81,15 @@ npx wrangler d1 migrations apply ajedrez-cuentas --local
 npm run cf:dev
 ```
 
-Antes del primer despliegue hay que crear la base en Cloudflare
-(`npx wrangler d1 create ajedrez-cuentas`), poner su id en `wrangler.jsonc` y
-aplicar las migraciones con `--remote`.
+La base `ajedrez-cuentas` ya existe en Cloudflare (su id está en
+`wrangler.jsonc`; no es un secreto). Un cambio de esquema es un archivo nuevo en
+`migrations/` que se aplica en local y, antes de publicar, en remoto:
 
-## Estado (fase 1, MVP)
+```powershell
+npx wrangler d1 migrations apply ajedrez-cuentas --remote
+```
+
+## Estado
 
 - Partida contra la IA, 8 niveles, juegas con blancas, negras o al azar.
 - Tablero táctil: tocar-tocar o arrastrar; coronación con elección de pieza.
@@ -95,6 +99,12 @@ aplicar las migraciones con `--remote`.
 - Análisis: marcas de calidad, resumen final con explicación de errores y repaso.
 - Partidas contra personas en red local o por internet, con reconexión, tablas
   y enlaces de invitación.
+- Funciona sin conexión contra la IA (PWA instalable) e importa historiales.
+- 18 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
+- Animaciones, sonidos sintetizados (se pueden silenciar) y confeti.
+- Cuentas opcionales con llave de acceso y copia en la nube.
+
+Qué falta y cómo seguir: [`docs/ESTADO.md`](docs/ESTADO.md).
 
 ## Estructura
 
@@ -111,11 +121,20 @@ src/
   review.ts    resumen de la partida y consejos
   tactics.ts   por qué una jugada fue un error (patrones tácticos)
   online.ts    partida contra una persona (cliente WebSocket)
+  importer.ts  validación de partidas importadas (y de las que bajan de la nube)
+  achievements.ts  logros calculados a partir del historial
+  themes.ts    tableros y juegos de piezas
+  textures.ts  texturas de madera y piedra dibujadas por código
+  sound.ts     sonidos con Web Audio
+  celebrate.ts confeti
+  account.ts   cuenta (llaves de acceso) y sincronización
 server/
   rooms.js     salas: lógica pura, valida jugadas con chess.js
   server.js    HTTP + WebSocket para la red local
 worker/
   index.js     Worker + Durable Object para jugar por internet
+  accounts.js  API de cuentas y sincronización (/api/*)
+migrations/    esquema de la base D1 de cuentas
 wrangler.jsonc configuración de Cloudflare
 public/
   engine/      Stockfish 19 lite single-thread (GPLv3)

@@ -119,6 +119,21 @@ Pendiente: límite de intentos por IP, reloj, revancha y emparejamiento.
 - Asíncrono (por correspondencia) es una alternativa más simple que encaja con
   "jugar en cualquier momento" sin necesitar que ambos estéis conectados.
 
+## Cuentas y nube (publicadas el 2026-12-13)
+
+Opcionales. Llave de acceso (WebAuthn con SimpleWebAuthn) y código de
+recuperación; sesión en cookie `HttpOnly` con el token hasheado en D1. La
+sincronización solo suma (nunca borra): sube las partidas terminadas que faltan
+o que cambiaron desde la última subida (huella local en `ajedrez.syncRevs`),
+baja las que faltan y las valida con `sanitizeGame`, y para los ajustes gana el
+más reciente (los logros vistos se suman). Detalles en `worker/accounts.js` y
+`src/account.ts`; pruebas de punta a punta con un autenticador simulado en
+`tests/accounts.test.js`.
+
+Siguiente sobre esto: perfil con banners que se desbloquean con logros y,
+después, amigos (solicitudes, en línea, invitar y bloquear). Ver
+`docs/ESTADO.md`.
+
 ## Riesgos y compensaciones
 
 - El motor *lite* es más débil que Stockfish completo, pero sigue siendo muy

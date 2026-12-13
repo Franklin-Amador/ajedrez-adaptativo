@@ -1,0 +1,81 @@
+# Estado del proyecto y cómo seguir
+
+Última actualización: 2026-12-13. Punto de partida para la próxima sesión de
+trabajo.
+
+## Dónde está
+
+- **En línea:** https://ajedrez-adaptativo.joelamador55.workers.dev
+  (Cloudflare Workers; la dirección se queda así).
+- **Código:** https://github.com/Franklin-Amador/ajedrez-adaptativo (público,
+  rama `main`).
+- **Cloudflare:** Worker `ajedrez-adaptativo`, Durable Object `ChessRoom`
+  (salas), base D1 `ajedrez-cuentas` (cuentas y copia de partidas) y un límite
+  de intentos `AUTH_LIMIT` (20 por minuto e IP en registro e inicio de sesión).
+
+## Hecho
+
+| Área | Qué hay |
+|---|---|
+| Juego | IA de 8 niveles (Stockfish 19 lite en el dispositivo), análisis por jugada, resumen con consejos, repaso |
+| Multijugador | Red local (`npm run serve`) e internet (Durable Objects): salas de 6 caracteres, reconexión, tablas, enlaces de invitación |
+| Sin conexión | PWA instalable; el service worker precachea todo el build |
+| Historial | Estadísticas, exportar JSON/PGN, importar JSON validado |
+| Logros | 18, calculados del historial; algunos desbloquean temas |
+| Apariencia | 8 tableros (Arce y Pizarra con textura) y 10 juegos de piezas: Geométricas, Fichas, Pincel, Origami, Ecuestre, Runas y recoloreos |
+| Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
+| Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos y apariencia; borrar cuenta desde la app |
+
+Pruebas: `npm test` (66, incluidas las de cuentas de punta a punta).
+
+## Pendiente, por orden
+
+1. **Probar las cuentas en el teléfono** (Pixel 8 Pro): crear cuenta con la
+   huella, cerrar sesión, entrar con la llave. Solo se pudo probar en local
+   con un autenticador simulado; falta la ventana real de Android.
+2. **Confirmar el modo avión** en el teléfono (jugar contra la IA sin red).
+3. **Perfil**: página con nombre, estadísticas y un **banner** elegible; los
+   banners se desbloquean con logros (como los temas). Guardar la elección en
+   los ajustes que ya se sincronizan.
+4. **Amigos** (fase 2 de cuentas): solicitudes por nombre de usuario, ver
+   quién está en línea, invitar directamente a una sala, bloquear y eliminar.
+   Requiere tablas nuevas en D1 (migración `0002_...`) y probablemente un
+   Durable Object de presencia.
+5. **Decidir Workers Builds**: publicar solo al hacer push a `main`
+   (compilación `npm test && npx vite build`, despliegue `npx wrangler deploy`).
+   Lo configura el usuario en el panel de Cloudflare; aún sin decidir.
+6. Más adelante: IA que explota el perfil del jugador (fase 2b), reloj y
+   revancha en partidas en red, límite de intentos en las salas.
+
+## Reglas de trabajo con el usuario
+
+- Respuestas en español, con opinión honesta (no complaciente).
+- **Pedir permiso antes de cada `npm run deploy` y de cada `git push`.**
+  Crear recursos en Cloudflare también se consulta.
+- Los inicios de sesión y autorizaciones (wrangler, GitHub, panel de
+  Cloudflare) los hace el usuario.
+- Commits con el correo noreply de GitHub (ya configurado en el git local).
+  Nunca subir `.env`, `.dev.vars` ni `.wrangler/` (están en `.gitignore`).
+- Diseño 100 % original: nada de recrear juegos existentes. Para diseños
+  nuevos (piezas, banners), enseñar una vista previa y dejar elegir antes de
+  integrarlos; no quiere simples recoloreos.
+
+## Trucos y trampas conocidos
+
+- **Probar con Cloudflare en local:** `npm run cf:dev` (compila y arranca
+  `wrangler dev` en el puerto 8788). Si la página da 404 o se cuelga, suele
+  haber un `wrangler`/`workerd` viejo ocupando el puerto: cerrarlo o usar otro
+  puerto (`npx wrangler dev --port 8790`).
+- **Vite (`npm run dev`, puerto 5173) no tiene `/api`**: las cuentas allí dicen
+  "solo funcionan en la versión publicada". Para cuentas, usar `cf:dev`.
+- **El navegador integrado** no registra service workers en http local, no
+  muestra `confirm()` (responde Cancelar) ni la ventana de llaves de acceso.
+  Para probar cuentas ahí se inyectó un autenticador falso en la página
+  (crea y firma llaves ES256 como un teléfono); el mismo enfoque está en
+  `tests/accounts.test.js`.
+- **Las llaves quedan atadas al dominio.** Si algún día cambia la dirección,
+  cada persona entra una vez con su código de recuperación y crea una llave
+  nueva; los datos locales (IndexedDB) también son por dirección.
+- **Migraciones D1:** archivo nuevo en `migrations/`, luego
+  `npx wrangler d1 migrations apply ajedrez-cuentas --local` y, antes de
+  publicar, lo mismo con `--remote`.

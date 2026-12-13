@@ -13,10 +13,10 @@
     "bindings": [{ "name": "ROOMS", "class_name": "ChessRoom" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChessRoom"] }],
-  // Cuentas y copia de partidas. El id real se pone al crear la base en
-  // Cloudflare (wrangler d1 create); en local cualquier valor sirve.
+  // Cuentas y copia de partidas (creada con `wrangler d1 create`). El id no
+  // es un secreto: sin la sesión de la cuenta de Cloudflare no da acceso.
   "d1_databases": [
-    { "binding": "DB", "database_name": "ajedrez-cuentas", "database_id": "local-pendiente-de-crear", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "ajedrez-cuentas", "database_id": "c808f939-bc37-44e1-8085-802146cd7be0", "migrations_dir": "migrations" }
   ],
   // Freno contra abusos en registro e inicio de sesión (por IP).
   "ratelimits": [{ "name": "AUTH_LIMIT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } }],
