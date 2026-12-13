@@ -31,12 +31,32 @@ const SHAPES: Record<PieceType, string> = {
       <path d="M46 6h8v8h7v7h-7v6h-8v-6h-7v-7h7z"/>`,
 };
 
-export function pieceSvg(type: PieceType, color: Color): string {
+// Segundo juego: fichas planas con un símbolo, legibles incluso en pequeño.
+const TOKEN_BASE = '<circle cx="50" cy="52" r="38"/><circle class="detail" cx="50" cy="52" r="31"/>';
+const TOKENS: Record<PieceType, string> = {
+  p: '<circle class="glyph" cx="50" cy="52" r="9"/>',
+  r: '<path class="glyph" d="M37 67V43h6v6h4v-6h6v6h4v-6h6v24z"/>',
+  b: '<path class="glyph" d="M50 33c8 8 12 15 12 22a12 12 0 0 1-24 0c0-7 4-14 12-22z"/>',
+  n: '<path class="glyph" d="M39 68 41 56 36 52 38 44 48 35 51 29 56 35c7 3 10 12 8 22l1 11z"/>',
+  q: '<path class="glyph" d="M35 65 32 41 42 50 50 35 58 50 68 41 65 65z"/>',
+  k: '<path class="glyph" d="M46 33h8v9h9v8h-9v17h-8V50h-9v-8h9z"/>',
+};
+
+export type PieceSet = 'geo' | 'tokens';
+let currentSet: PieceSet = 'geo';
+
+/** Cambia el juego de piezas que dibuja pieceSvg (lo usa el tema elegido). */
+export function setPieceSet(set: PieceSet) {
+  currentSet = set;
+}
+
+export function pieceSvg(type: PieceType, color: Color, set: PieceSet = currentSet): string {
   const cls = color === 'w' ? 'piece light' : 'piece dark';
-  return `<g class="${cls}">${BASE}${SHAPES[type]}</g>`;
+  const body = set === 'tokens' ? TOKEN_BASE + TOKENS[type] : BASE + SHAPES[type];
+  return `<g class="${cls}">${body}</g>`;
 }
 
 /** SVG completo e independiente (para botones de promoción, etc.). */
-export function pieceIcon(type: PieceType, color: Color): string {
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">${pieceSvg(type, color)}</svg>`;
+export function pieceIcon(type: PieceType, color: Color, set?: PieceSet): string {
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${pieceSvg(type, color, set)}</svg>`;
 }

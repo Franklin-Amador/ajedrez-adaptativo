@@ -1,0 +1,120 @@
+// Logros. Se calculan siempre a partir del historial (no se guardan aparte):
+// así cuentan también las partidas importadas y no se pueden "perder".
+
+import { reviewGame } from './review';
+import type { PieceType } from './pieces';
+import type { GameRecord } from './types';
+
+export interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  icon: PieceType;
+}
+
+export interface AchievementState extends Achievement {
+  done: boolean;
+  /** Avance hacia los logros con meta numérica. */
+  progress?: { current: number; target: number };
+}
+
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'primera', title: 'Primera partida', description: 'Termina una partida.', icon: 'p' },
+  { id: 'victoria', title: 'Primera victoria', description: 'Gana una partida.', icon: 'k' },
+  { id: 'aprendiz', title: 'Aprendiz', description: 'Gana a la IA en nivel 3 o más.', icon: 'n' },
+  { id: 'veterano', title: 'Veterano', description: 'Gana a la IA en nivel 5 o más.', icon: 'r' },
+  { id: 'maestro', title: 'Domador de máquinas', description: 'Gana a la IA en nivel 8.', icon: 'q' },
+  { id: 'mate', title: 'Jaque mate', description: 'Gana una partida por jaque mate.', icon: 'k' },
+  { id: 'brillante', title: '¡Brillante!', description: 'Haz una jugada brillante.', icon: 'q' },
+  { id: 'precision', title: 'Mano firme', description: 'Termina una partida con un 80 % de precisión o más (al menos 10 jugadas contadas).', icon: 'b' },
+  { id: 'limpia', title: 'Partida limpia', description: 'Termina una partida de 20 jugadas o más sin ningún error.', icon: 'b' },
+  { id: 'remontada', title: 'Remontada', description: 'Gana una partida en la que ibas claramente perdiendo.', icon: 'n' },
+  { id: 'bicolor', title: 'Ambos bandos', description: 'Gana con blancas y con negras.', icon: 'p' },
+  { id: 'racha', title: 'En racha', description: 'Gana 3 partidas seguidas.', icon: 'r' },
+  { id: 'maraton', title: 'Maratón', description: 'Termina una partida de 60 jugadas o más.', icon: 'r' },
+  { id: 'tablas', title: 'Paz honrosa', description: 'Consigue unas tablas.', icon: 'p' },
+  { id: 'social', title: 'Sociable', description: 'Termina una partida contra una persona.', icon: 'n' },
+  { id: 'duelo', title: 'Duelo ganado', description: 'Gana a una persona.', icon: 'k' },
+  { id: 'constancia', title: 'Constancia', description: 'Termina 10 partidas.', icon: 'b' },
+  { id: 'dedicacion', title: 'Dedicación', description: 'Termina 50 partidas.', icon: 'q' },
+];
+
+const won = (g: GameRecord) => (g.result === '1-0' && g.playerColor === 'w') || (g.result === '0-1' && g.playerColor === 'b');
+const myMoves = (g: GameRecord) => g.moves.filter((m) => m.by === 'player').length;
+const LOSING_CP = -300;
+
+/** Estado de todos los logros a partir del historial. */
+export function evaluate(games: GameRecord[]): AchievementState[] {
+  const finished = games.filter((g) => g.result !== '*').sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const wins = finished.filter(won);
+  const aiWins = wins.filter((g) => g.mode === 'vs-ai');
+  const reviews = finished.map((g) => ({ g, rv: reviewGame(g) }));
+
+  let streak = 0;
+  let best = 0;
+  for (const g of finished) {
+    streak = won(g) ? streak + 1 : 0;
+    best = Math.max(best, streak);
+  }
+
+  const count = (n: number, target: number) => ({ done: n >= target, progress: { current: Math.min(n, target), target } });
+  const flag = (done: boolean) => ({ done });
+
+  const result: Record<string, { done: boolean; progress?: { current: number; target: number } }> = {
+    primera: flag(finished.length > 0),
+    victoria: flag(wins.length > 0),
+    aprendiz: flag(aiWins.some((g) => g.aiLevel >= 3)),
+    veterano: flag(aiWins.some((g) => g.aiLevel >= 5)),
+    maestro: flag(aiWins.some((g) => g.aiLevel >= 8)),
+    mate: flag(wins.some((g) => g.termination === 'checkmate')),
+    brillante: flag(reviews.some(({ rv }) => rv.counts.brilliant > 0)),
+    precision: flag(reviews.some(({ rv }) => rv.accuracy !== null && rv.accuracy >= 80 && rv.contested >= 10)),
+    limpia: flag(reviews.some(({ g, rv }) => myMoves(g) >= 20 && rv.analysed >= myMoves(g) && rv.counts.mistake === 0 && rv.counts.blunder === 0)),
+    remontada: flag(reviews.some(({ g, rv }) => won(g) && rv.curve.some((v) => v !== null && v <= LOSING_CP))),
+    bicolor: flag(wins.some((g) => g.playerColor === 'w') && wins.some((g) => g.playerColor === 'b')),
+    racha: count(best, 3),
+    maraton: flag(finished.some((g) => myMoves(g) >= 60)),
+    tablas: flag(finished.some((g) => g.result === '1/2-1/2')),
+    social: flag(finished.some((g) => g.mode === 'vs-human')),
+    duelo: flag(wins.some((g) => g.mode === 'vs-human')),
+    constancia: count(finished.length, 10),
+    dedicacion: count(finished.length, 50),
+  };
+  return ACHIEVEMENTS.map((a) => ({ ...a, ...result[a.id] }));
+}
+
+// --- Cuáles ya se mostraron como nuevos --------------------------------------
+
+const SEEN_KEY = 'ajedrez.achievementsSeen';
+
+function readSeen(): Set<string> | null {
+  try {
+    const raw = localStorage.getItem(SEEN_KEY);
+    return raw ? new Set(JSON.parse(raw) as string[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function markSeen(ids: Iterable<string>) {
+  const seen = readSeen() ?? new Set<string>();
+  for (const id of ids) seen.add(id);
+  localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
+}
+
+/**
+ * Logros conseguidos que aún no se habían anunciado. La primera vez (sin
+ * registro previo) no anuncia nada: lo ya conseguido antes de que existieran
+ * los logros se ve en la pantalla de logros, sin avalancha de avisos.
+ */
+export function takeNew(states: AchievementState[]): AchievementState[] {
+  const done = states.filter((s) => s.done);
+  const seen = readSeen();
+  if (!seen) {
+    markSeen(done.map((s) => s.id));
+    return [];
+  }
+  const fresh = done.filter((s) => !seen.has(s.id));
+  markSeen(fresh.map((s) => s.id));
+  return fresh;
+}

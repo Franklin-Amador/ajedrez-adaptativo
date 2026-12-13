@@ -4,7 +4,9 @@ import { Board, type BoardState } from './board';
 import { Engine } from './engine';
 import { Game, type PlayableGame } from './game';
 import { OnlineGame, savedSeat, type OnlineStart } from './online';
-import { pieceIcon, type PieceType } from './pieces';
+import { pieceIcon, pieceSvg, type PieceType } from './pieces';
+import { evaluate, markSeen, takeNew, type AchievementState } from './achievements';
+import { applyTheme, BOARD_THEMES, loadTheme, PIECE_THEMES, saveTheme, type ThemeChoice } from './themes';
 import { fmtMove, reviewGame, rivalName, uciToSan, type GameReview, type Moment } from './review';
 import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score';
 import { computeStats } from './stats';
@@ -461,6 +463,8 @@ async function maybeShowSummary() {
   if (game !== g) return;
   renderStatus();
   openSummary(g.record);
+  const fresh = await refreshAchievements();
+  if (fresh.length && summaryRec === g.record) el.summaryBody.prepend(newAchievementsBlock(fresh));
 }
 
 // --- Partida -----------------------------------------------------------------
@@ -744,6 +748,8 @@ importFile.addEventListener('change', async () => {
     const parts = [`${added} ${added === 1 ? 'partida importada' : 'partidas importadas'}`];
     if (duplicates) parts.push(`${duplicates} ya estaban`);
     if (invalid) parts.push(`${invalid} no válidas, ignoradas`);
+    const fresh = await refreshAchievements();
+    if (fresh.length) parts.push(`${fresh.length} ${fresh.length === 1 ? 'logro nuevo' : 'logros nuevos'}: ${fresh.map((a) => a.title).join(', ')}`);
     msg.textContent = parts.join(' · ') + '.';
     await renderHistory();
     void renderHome();
@@ -834,14 +840,14 @@ async function renderHome() {
     const parts = [`${s.games} ${s.games === 1 ? 'partida' : 'partidas'}`, `${s.wins} G · ${s.draws} T · ${s.losses} P`];
     if (s.accuracy !== null) parts.push(`precisión ${s.accuracy} %`);
     $('m-stats').textContent = s.games ? parts.join(' · ') : 'Aún no hay partidas';
+    if (achievements.length) {
+      $('m-ach-info').textContent = `${achievements.filter((a) => a.done).length} de ${achievements.length} conseguidos`;
+    }
   } catch {
     // Sin IndexedDB: el menú funciona igual.
   }
 }
 
-document.querySelectorAll<HTMLElement>('.menu-icon').forEach((icon) => {
-  icon.innerHTML = pieceIcon(icon.dataset.piece as PieceType, 'w');
-});
 $('m-continue').addEventListener('click', () => showView('game'));
 $('m-ai').addEventListener('click', () => openNewGame(undefined, 'ai'));
 $('m-human').addEventListener('click', () => openNewGame(undefined, 'human'));
@@ -866,9 +872,203 @@ engine.ready.then(
   () => ($('m-engine').textContent = 'No se pudo cargar el motor de análisis'),
 );
 
+// --- Logros -------------------------------------------------------------------
+
+let achievements: AchievementState[] = [];
+
+const unlocked = () => new Set(achievements.filter((a) => a.done).map((a) => a.id));
+
+/** Recalcula los logros desde el historial. Devuelve los recién conseguidos. */
+async function refreshAchievements(): Promise<AchievementState[]> {
+  try {
+    achievements = evaluate(await allGames());
+  } catch {
+    return [];
+  }
+  const fresh = takeNew(achievements);
+  applyCurrentTheme();
+  return fresh;
+}
+
+/** Qué desbloquea cada logro (temas de apariencia). */
+function rewardOf(id: string): string | null {
+  const b = BOARD_THEMES.find((t) => t.unlock === id);
+  if (b) return `tablero ${b.name}`;
+  const p = PIECE_THEMES.find((t) => t.unlock === id);
+  return p ? `piezas ${p.name}` : null;
+}
+
+function achievementTitle(id: string): string {
+  return achievements.find((a) => a.id === id)?.title ?? id;
+}
+
+function openAchievements() {
+  const done = achievements.filter((a) => a.done).length;
+  $('ach-summary').textContent = `${done} de ${achievements.length} conseguidos`;
+  const sorted = [...achievements].sort((a, b) => Number(b.done) - Number(a.done));
+  $('ach-list').replaceChildren(
+    ...sorted.map((a) => {
+      const li = document.createElement('li');
+      li.className = `ach ${a.done ? 'done' : 'locked'}`;
+      const icon = document.createElement('span');
+      icon.className = 'ach-icon';
+      icon.innerHTML = pieceIcon(a.icon, 'w'); // SVG propio, sin texto del usuario
+      const text = document.createElement('span');
+      text.className = 'ach-text';
+      const title = document.createElement('strong');
+      title.textContent = a.title;
+      const desc = document.createElement('small');
+      desc.textContent = a.description;
+      text.append(title, desc);
+      const reward = rewardOf(a.id);
+      if (reward) {
+        const r = document.createElement('small');
+        r.className = 'ach-reward';
+        r.textContent = a.done ? `Desbloqueaste: ${reward}` : `Desbloquea: ${reward}`;
+        text.appendChild(r);
+      }
+      if (a.progress && !a.done) {
+        const bar = document.createElement('span');
+        bar.className = 'ach-bar';
+        bar.title = `${a.progress.current} de ${a.progress.target}`;
+        const fill = document.createElement('span');
+        fill.style.width = `${(100 * a.progress.current) / a.progress.target}%`;
+        bar.appendChild(fill);
+        const n = document.createElement('small');
+        n.textContent = `${a.progress.current} de ${a.progress.target}`;
+        text.append(bar, n);
+      }
+      li.append(icon, text);
+      if (a.done) {
+        const check = document.createElement('span');
+        check.className = 'ach-check';
+        check.textContent = '✓';
+        check.setAttribute('aria-label', 'Conseguido');
+        li.appendChild(check);
+      }
+      return li;
+    }),
+  );
+  markSeen(achievements.filter((a) => a.done).map((a) => a.id));
+  $<HTMLDialogElement>('dlg-achievements').showModal();
+}
+
+/** Bloque "logros nuevos" para el resumen de la partida o la importación. */
+function newAchievementsBlock(fresh: AchievementState[]): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'new-achievements';
+  const h = document.createElement('h3');
+  h.textContent = fresh.length === 1 ? '¡Logro conseguido!' : `¡${fresh.length} logros conseguidos!`;
+  const ul = document.createElement('ul');
+  for (const a of fresh) {
+    const li = document.createElement('li');
+    const reward = rewardOf(a.id);
+    li.textContent = `${a.title}: ${a.description}${reward ? ` Desbloquea ${reward}.` : ''}`;
+    ul.appendChild(li);
+  }
+  box.append(h, ul);
+  return box;
+}
+
+// --- Apariencia ----------------------------------------------------------------
+
+let themeChoice: ThemeChoice = loadTheme();
+
+function applyCurrentTheme() {
+  const effective = applyTheme(themeChoice, unlocked());
+  paintMenuIcons();
+  render();
+  const b = BOARD_THEMES.find((t) => t.id === effective.board)!;
+  const p = PIECE_THEMES.find((t) => t.id === effective.pieces)!;
+  $('m-look-info').textContent = `Tablero ${b.name} · piezas ${p.name}`;
+}
+
+function paintMenuIcons() {
+  document.querySelectorAll<HTMLElement>('.menu-icon').forEach((icon) => {
+    icon.innerHTML = pieceIcon(icon.dataset.piece as PieceType, 'w');
+  });
+}
+
+/** Mini tablero 4x4 con unas piezas, con el tema actual. */
+function previewSvg(): string {
+  const layout: [number, number, PieceType, 'w' | 'b'][] = [
+    [0, 0, 'r', 'b'], [1, 0, 'k', 'b'], [3, 1, 'p', 'b'], [2, 1, 'n', 'b'],
+    [1, 2, 'b', 'w'], [0, 3, 'q', 'w'], [2, 3, 'k', 'w'], [3, 2, 'p', 'w'],
+  ];
+  let svg = '<svg viewBox="0 0 400 400">';
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++) svg += `<rect class="sq ${(r + c) % 2 ? 'dark' : 'light'}" x="${c * 100}" y="${r * 100}" width="100" height="100"/>`;
+  for (const [c, r, t, col] of layout) svg += `<svg x="${c * 100}" y="${r * 100}" width="100" height="100" viewBox="0 0 100 100">${pieceSvg(t, col)}</svg>`;
+  return svg + '</svg>';
+}
+
+function lockNote(unlock: string | undefined): string | null {
+  return unlock && !unlocked().has(unlock) ? `Logro: ${achievementTitle(unlock)}` : null;
+}
+
+function openAppearance() {
+  const effective = applyTheme(themeChoice, unlocked());
+  $('look-preview').innerHTML = previewSvg();
+
+  const option = (label: string, svg: string, selected: boolean, lock: string | null, onPick: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'look-opt';
+    b.setAttribute('aria-pressed', String(selected));
+    b.innerHTML = svg; // SVG generado aquí, sin texto del usuario
+    const name = document.createElement('span');
+    name.textContent = label;
+    b.appendChild(name);
+    if (lock) {
+      b.disabled = true;
+      const note = document.createElement('small');
+      note.textContent = `🔒 ${lock}`;
+      b.appendChild(note);
+    }
+    b.onclick = onPick;
+    return b;
+  };
+
+  $('look-boards').replaceChildren(
+    ...BOARD_THEMES.map((t) => {
+      let sq = '<svg viewBox="0 0 200 100">';
+      for (let i = 0; i < 8; i++) sq += `<rect x="${(i % 4) * 50}" y="${Math.floor(i / 4) * 50}" width="50" height="50" fill="${(i + Math.floor(i / 4)) % 2 ? t.dark : t.light}"/>`;
+      return option(t.name, sq + '</svg>', t.id === effective.board, lockNote(t.unlock), () => pickTheme({ ...themeChoice, board: t.id }));
+    }),
+  );
+  $('look-pieces').replaceChildren(
+    ...PIECE_THEMES.map((t) => {
+      const vars = `--piece-light:${t.lightFill};--piece-light-line:${t.lightLine};--piece-dark:${t.darkFill};--piece-dark-line:${t.darkLine}`;
+      const svg =
+        `<svg viewBox="0 0 200 100" class="${t.glow ? 'glow' : ''}" style="${vars}">` +
+        '<rect class="sq light" width="100" height="100"/><rect class="sq dark" x="100" width="100" height="100"/>' +
+        `<svg width="100" height="100" viewBox="0 0 100 100">${pieceSvg('n', 'w', t.set)}</svg>` +
+        `<svg x="100" width="100" height="100" viewBox="0 0 100 100">${pieceSvg('k', 'b', t.set)}</svg></svg>`;
+      return option(t.name, svg, t.id === effective.pieces, lockNote(t.unlock), () => pickTheme({ ...themeChoice, pieces: t.id }));
+    }),
+  );
+  const dlg = $<HTMLDialogElement>('dlg-appearance');
+  if (!dlg.open) dlg.showModal();
+}
+
+function pickTheme(t: ThemeChoice) {
+  themeChoice = t;
+  saveTheme(t);
+  applyCurrentTheme();
+  openAppearance();
+}
+
+$('m-achievements').addEventListener('click', openAchievements);
+$('m-appearance').addEventListener('click', openAppearance);
+document.querySelectorAll<HTMLButtonElement>('dialog [data-close]').forEach((b) =>
+  b.addEventListener('click', () => b.closest('dialog')!.close()),
+);
+
 // --- Arranque ----------------------------------------------------------------
 
 async function boot() {
+  applyCurrentTheme();
+  await refreshAchievements();
   showView('home');
   render();
   const invite = takeInvite();

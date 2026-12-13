@@ -35,6 +35,14 @@
           <span class="menu-icon" data-piece="r"></span>
           <span class="menu-text"><strong>Historial y estadísticas</strong><small id="m-stats">Aún no hay partidas</small></span>
         </button>
+        <button id="m-achievements" class="menu-item" type="button">
+          <span class="menu-icon" data-piece="q"></span>
+          <span class="menu-text"><strong>Logros</strong><small id="m-ach-info">…</small></span>
+        </button>
+        <button id="m-appearance" class="menu-item" type="button">
+          <span class="menu-icon" data-piece="b"></span>
+          <span class="menu-text"><strong>Apariencia</strong><small id="m-look-info">…</small></span>
+        </button>
       </nav>
       <p id="m-engine" class="home-foot">Cargando motor…</p>
     </section>
@@ -134,6 +142,31 @@
           <button id="sm-review" class="ghost" type="button">Repasar partida</button>
           <button id="sm-new" class="ghost" type="button">Nueva partida</button>
           <button id="sm-close" type="button">Cerrar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-achievements">
+      <div class="sheet wide">
+        <h2>Logros</h2>
+        <p id="ach-summary" class="meta"></p>
+        <ul id="ach-list" class="ach-list"></ul>
+        <div class="actions">
+          <button type="button" data-close>Cerrar</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-appearance">
+      <div class="sheet wide">
+        <h2>Apariencia</h2>
+        <div id="look-preview" class="look-preview" aria-hidden="true"></div>
+        <h3>Tablero</h3>
+        <div id="look-boards" class="look-grid"></div>
+        <h3>Piezas</h3>
+        <div id="look-pieces" class="look-grid"></div>
+        <div class="actions">
+          <button type="button" data-close>Listo</button>
         </div>
       </div>
     </dialog>
