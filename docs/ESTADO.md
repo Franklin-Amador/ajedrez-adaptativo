@@ -30,11 +30,15 @@ Pruebas: `npm test` (66, incluidas las de cuentas de punta a punta).
 
 ## Pendiente, por orden
 
-1. **Probar las cuentas en el teléfono** (Pixel 8 Pro): crear cuenta con la
-   huella, cerrar sesión, entrar con la llave. Solo se pudo probar en local
-   con un autenticador simulado; falta la ventana real de Android.
-2. **Confirmar el modo avión** en el teléfono (jugar contra la IA sin red).
-3. **Perfil**: página con nombre, estadísticas y un **banner** elegible; los
+1. ~~Probar las cuentas en el teléfono~~: el usuario confirmó el 2026-12-13
+   que crear cuenta y entrar con la llave funcionan en su Pixel 8 Pro.
+2. ~~Confirmar el modo avión~~: confirmado por el usuario el 2026-12-13
+   (sin red se juega contra la IA y "Jugar con una persona" se desactiva).
+3. **Perfil** (siguiente). Los 8 banners están dibujados y aprobados para
+   integrar en `docs/propuestas/banners.html`: Amanecer, Tablero en fuga y
+   Oleaje de arce libres; Aurora (Constancia), Muro de runas (Partida limpia),
+   Mosaico (En racha), Corona (Jaque mate) y Constelación del caballo
+   (Domador de máquinas) por logro.: página con nombre, estadísticas y un **banner** elegible; los
    banners se desbloquean con logros (como los temas). Guardar la elección en
    los ajustes que ya se sincronizan.
 4. **Amigos** (fase 2 de cuentas): solicitudes por nombre de usuario, ver
