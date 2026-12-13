@@ -4,3 +4,9 @@ dist/
 ml/data/
 ml/__pycache__/
 .wrangler
+
+# Secretos locales: nunca al repo
+.env
+.env.*
+.dev.vars
+.dev.vars.*

@@ -94,4 +94,10 @@ scripts/make_icons.py   genera los iconos PNG
 
 ## Licencia
 
-GPL-3.0-or-later, por incluir Stockfish (GPLv3).
+GPL-3.0-or-later (texto completo en [LICENSE](LICENSE)), por incluir Stockfish.
+
+`public/engine/` contiene una compilación sin modificar de
+[Stockfish.js 19](https://github.com/nmrugg/stockfish.js) (GPLv3), basada en
+[Stockfish](https://github.com/official-stockfish/Stockfish) de T. Romstad,
+M. Costalba, J. Kiiski, G. Linscott y colaboradores. Su código fuente está en
+esos repositorios. El diseño, las piezas y el resto del código son propios.
