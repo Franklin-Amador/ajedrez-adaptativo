@@ -104,7 +104,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .piece path, .piece rect, .piece circle, .piece ellipse { stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
 .piece.light > * { fill: var(--piece-light); stroke: var(--piece-light-line); }
 .piece.dark > * { fill: var(--piece-dark); stroke: var(--piece-dark-line); }
-.piece .detail { fill: none !important; }
+.piece .detail { fill: none !important; stroke-width: 2.6; }
 .piece.light .eye { fill: var(--piece-light-line); stroke: none; }
 .piece.dark .eye { fill: var(--piece-dark-line); stroke: none; }
 
