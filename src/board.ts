@@ -34,6 +34,12 @@ export class Board {
   private state: BoardState | null = null;
   private selected: string | null = null;
   private drag: { from: string; el: SVGElement; moved: boolean; pointerId: number } | null = null;
+  /** Casilla donde se soltó una pieza arrastrada: esa jugada no se anima. */
+  private dropped: string | null = null;
+  private checkKey = '';
+  /** Posición dibujada; si no cambia, las piezas no se redibujan (ni se corta una animación). */
+  private piecesKey = '';
+  private layerTexture: SVGGElement;
 
   constructor(
     container: HTMLElement,
@@ -45,6 +51,8 @@ export class Board {
     this.svg.setAttribute('role', 'img');
     this.svg.setAttribute('aria-label', 'Tablero de ajedrez');
     this.layerSquares = this.layer();
+    this.layerTexture = this.layer();
+    this.layerTexture.style.pointerEvents = 'none';
     this.layerMarks = this.layer();
     this.layerPieces = this.layer();
     this.layerHints = this.layer();
@@ -99,16 +107,83 @@ export class Board {
     this.layerSquares.innerHTML = html;
   }
 
+  /** Textura sobre las casillas (imagen ya generada) o ninguna. */
+  setTexture(href: string | null) {
+    this.layerTexture.innerHTML = href
+      ? `<image href="${href}" width="800" height="800" preserveAspectRatio="none" opacity="0.55" style="mix-blend-mode: multiply"/>`
+      : '';
+  }
+
   render(state: BoardState) {
-    const flipped = this.state?.orientation !== state.orientation;
+    const prev = this.state;
+    const flipped = prev?.orientation !== state.orientation;
     this.state = state;
     if (flipped) this.drawSquares(state.orientation);
     if (this.selected && !state.movable?.has(this.selected)) this.selected = null;
-    this.cancelDrag();
+    // Un arrastre a medias deja la pieza fuera de su sitio: hay que redibujar.
+    if (this.cancelDrag()) this.piecesKey = '';
     this.drawMarks();
-    this.drawPieces();
+    const key = state.orientation + JSON.stringify(state.squares);
+    const moved = key !== this.piecesKey;
+    if (moved) this.drawPieces();
     this.drawHints();
     this.drawBadge();
+    if (prev && !flipped && moved) this.animate(prev, state);
+    this.dropped = null;
+  }
+
+  /**
+   * Si el estado nuevo es el anterior más la última jugada, la pieza se desliza
+   * desde su origen (y la torre, si es un enroque) y la capturada se desvanece.
+   */
+  private animate(prev: BoardState, next: BoardState) {
+    const mv = next.lastMove;
+    if (!mv || (prev.lastMove && prev.lastMove[0] === mv[0] && prev.lastMove[1] === mv[1])) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const [from, to] = mv;
+    const at = (st: BoardState, sq: string) => st.squares[8 - Number(sq[1])][FILES.indexOf(sq[0])];
+    const moving = at(prev, from);
+    // Solo jugadas hacia delante: el origen tenía la pieza y ahora está vacío.
+    if (!moving || at(next, from) || !at(next, to)) return;
+    const captured = at(prev, to) ?? (moving.type === 'p' && from[0] !== to[0] ? at(prev, to[0] + from[1]) : null);
+    if (captured) {
+      const sq = at(prev, to) ? to : to[0] + from[1];
+      const [x, y] = this.xy(sq, next.orientation);
+      const ghost = document.createElementNS(NS, 'svg');
+      ghost.setAttribute('class', 'pc captured');
+      for (const [k, v] of [['x', x], ['y', y], ['width', 100], ['height', 100]]) ghost.setAttribute(String(k), String(v));
+      ghost.setAttribute('viewBox', '0 0 100 100');
+      ghost.innerHTML = pieceSvg(captured.type, captured.color);
+      this.layerPieces.prepend(ghost);
+      ghost.addEventListener('animationend', () => ghost.remove());
+    }
+    if (this.dropped !== to) this.slide(to, from, next.orientation);
+    // Enroque: la torre también se mueve.
+    if (moving.type === 'k' && Math.abs(FILES.indexOf(from[0]) - FILES.indexOf(to[0])) === 2) {
+      const kingSide = to[0] === 'g';
+      const rank = from[1];
+      this.slide((kingSide ? 'f' : 'd') + rank, (kingSide ? 'h' : 'a') + rank, next.orientation);
+    }
+  }
+
+  private slide(sq: string, fromSq: string, orientation: Color) {
+    const el = this.layerPieces.querySelector<SVGElement>(`[data-sq="${sq}"]`);
+    if (!el) return;
+    const [x0, y0] = this.xy(fromSq, orientation);
+    const [x1, y1] = this.xy(sq, orientation);
+    const start = performance.now();
+    const ms = 180;
+    const step = (t: number) => {
+      if (!el.isConnected || el.classList.contains('dragging')) return;
+      const k = Math.min(1, Math.max(0, (t - start) / ms));
+      const e = 1 - (1 - k) ** 3; // sale rápido y frena al llegar
+      el.setAttribute('x', String(x0 + (x1 - x0) * e));
+      el.setAttribute('y', String(y0 + (y1 - y0) * e));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    el.setAttribute('x', String(x0));
+    el.setAttribute('y', String(y0));
+    requestAnimationFrame(step);
   }
 
   private badgeKey = '';
@@ -139,15 +214,20 @@ export class Board {
     };
     if (s.lastMove) s.lastMove.forEach((sq) => mark(sq, 'mark last'));
     if (this.selected) mark(this.selected, 'mark selected');
+    // El destello del jaque solo cuando aparece, no en cada redibujado.
+    const checkKey = s.check ? `${s.check}|${s.lastMove?.join('')}` : '';
     if (s.check) {
       const [x, y] = this.xy(s.check, s.orientation);
-      html += `<circle class="mark check" cx="${x + 50}" cy="${y + 50}" r="48"/>`;
+      const flash = checkKey !== this.checkKey ? ' flash' : '';
+      html += `<circle class="mark check${flash}" cx="${x + 50}" cy="${y + 50}" r="48"/>`;
     }
+    this.checkKey = checkKey;
     this.layerMarks.innerHTML = html;
   }
 
   private drawPieces() {
     const s = this.state!;
+    this.piecesKey = s.orientation + JSON.stringify(s.squares);
     let html = '';
     s.squares.forEach((row, ri) =>
       row.forEach((p, fi) => {
@@ -232,15 +312,26 @@ export class Board {
     const { from, moved } = this.drag;
     const to = this.squareAt(...this.toBoard(e));
     this.cancelDrag();
-    if (moved && to && to !== from && this.tryMove(from, to)) return;
+    if (moved && to && to !== from) {
+      this.dropped = to;
+      if (this.tryMove(from, to)) return;
+      this.dropped = null;
+    }
     // Soltó en el sitio o en una casilla ilegal: la pieza vuelve, queda seleccionada.
     this.drawPieces();
   }
 
-  private cancelDrag() {
-    if (!this.drag) return;
+  /** Fuerza a redibujar las piezas (por ejemplo, al cambiar de juego de piezas). */
+  invalidate() {
+    this.piecesKey = '';
+  }
+
+  /** Termina un arrastre; devuelve si había uno en curso. */
+  private cancelDrag(): boolean {
+    if (!this.drag) return false;
     this.drag.el.classList.remove('dragging');
     if (this.svg.hasPointerCapture(this.drag.pointerId)) this.svg.releasePointerCapture(this.drag.pointerId);
     this.drag = null;
+    return true;
   }
 }

@@ -6,6 +6,9 @@ import { Game, type PlayableGame } from './game';
 import { OnlineGame, savedSeat, type OnlineStart } from './online';
 import { pieceIcon, pieceSvg, type PieceType } from './pieces';
 import { evaluate, markSeen, takeNew, type AchievementState } from './achievements';
+import { confetti } from './celebrate';
+import { play, setSoundEnabled, soundEnabled, unlockAudio } from './sound';
+import { textureUrl } from './textures';
 import { applyTheme, BOARD_THEMES, loadTheme, PIECE_THEMES, saveTheme, type ThemeChoice } from './themes';
 import { fmtMove, reviewGame, rivalName, uciToSan, type GameReview, type Moment } from './review';
 import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score';
@@ -121,8 +124,25 @@ function badgeFor(m: MoveRecord | undefined): BoardState['badge'] {
   return { square: m.uci.slice(2, 4), symbol: QUALITY_INFO[q].symbol, kind: q };
 }
 
+/** Última jugada que ya sonó (por partida), para sonar cada jugada una sola vez. */
+let sounded = { id: '', n: 0 };
+
+function soundForNewMove() {
+  if (!game) return;
+  const { id, moves } = game.record;
+  if (sounded.id !== id) {
+    sounded = { id, n: moves.length }; // partida nueva o reanudada: sin sonido
+    return;
+  }
+  if (moves.length <= sounded.n) return;
+  sounded.n = moves.length;
+  const san = moves.at(-1)!.san;
+  play(/[+#]/.test(san) ? 'check' : san.includes('x') ? 'capture' : san.startsWith('O-O') ? 'castle' : 'move');
+}
+
 function render() {
   if (review) return renderReview();
+  soundForNewMove();
   el.reviewBar.hidden = true;
   el.gameActions.hidden = false;
   if (!game) {
@@ -458,13 +478,21 @@ async function maybeShowSummary() {
   if (!game || !game.isOver || summaryShownFor === game.record.id) return;
   const g = game;
   summaryShownFor = g.record.id;
+  const r = g.record;
+  const won = (r.result === '1-0' && r.playerColor === 'w') || (r.result === '0-1' && r.playerColor === 'b');
+  if (r.result !== '*') play(r.result === '1/2-1/2' ? 'draw' : won ? 'win' : 'lose');
+  if (won) confetti();
   el.status.textContent = `${resultText(g.record)} · analizando…`;
   await g.whenAnalysed();
   if (game !== g) return;
   renderStatus();
   openSummary(g.record);
   const fresh = await refreshAchievements();
-  if (fresh.length && summaryRec === g.record) el.summaryBody.prepend(newAchievementsBlock(fresh));
+  if (fresh.length && summaryRec === g.record) {
+    el.summaryBody.prepend(newAchievementsBlock(fresh));
+    play('achievement');
+    if (!won) confetti(70);
+  }
 }
 
 // --- Partida -----------------------------------------------------------------
@@ -976,6 +1004,8 @@ let themeChoice: ThemeChoice = loadTheme();
 
 function applyCurrentTheme() {
   const effective = applyTheme(themeChoice, unlocked());
+  board.setTexture(textureUrl(effective.texture));
+  board.invalidate();
   paintMenuIcons();
   render();
   const b = BOARD_THEMES.find((t) => t.id === effective.board)!;
@@ -998,6 +1028,8 @@ function previewSvg(): string {
   let svg = '<svg viewBox="0 0 400 400">';
   for (let r = 0; r < 4; r++)
     for (let c = 0; c < 4; c++) svg += `<rect class="sq ${(r + c) % 2 ? 'dark' : 'light'}" x="${c * 100}" y="${r * 100}" width="100" height="100"/>`;
+  const tex = textureUrl(BOARD_THEMES.find((b) => b.id === applyTheme(themeChoice, unlocked()).board)?.texture);
+  if (tex) svg += `<image href="${tex}" width="400" height="400" preserveAspectRatio="none" opacity="0.55" style="mix-blend-mode: multiply"/>`;
   for (const [c, r, t, col] of layout) svg += `<svg x="${c * 100}" y="${r * 100}" width="100" height="100" viewBox="0 0 100 100">${pieceSvg(t, col)}</svg>`;
   return svg + '</svg>';
 }
@@ -1033,6 +1065,8 @@ function openAppearance() {
     ...BOARD_THEMES.map((t) => {
       let sq = '<svg viewBox="0 0 200 100">';
       for (let i = 0; i < 8; i++) sq += `<rect x="${(i % 4) * 50}" y="${Math.floor(i / 4) * 50}" width="50" height="50" fill="${(i + Math.floor(i / 4)) % 2 ? t.dark : t.light}"/>`;
+      const tex = textureUrl(t.texture);
+      if (tex) sq += `<image href="${tex}" width="200" height="200" opacity="0.55" style="mix-blend-mode: multiply"/>`;
       return option(t.name, sq + '</svg>', t.id === effective.board, lockNote(t.unlock), () => pickTheme({ ...themeChoice, board: t.id }));
     }),
   );
@@ -1048,7 +1082,10 @@ function openAppearance() {
     }),
   );
   const dlg = $<HTMLDialogElement>('dlg-appearance');
-  if (!dlg.open) dlg.showModal();
+  const wasOpen = dlg.open;
+  if (!wasOpen) dlg.showModal();
+  // El foco va a la opción elegida (no a la primera de la lista, que parecería marcada).
+  if (!wasOpen) $('look-boards').querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 
 function pickTheme(t: ThemeChoice) {
@@ -1057,6 +1094,19 @@ function pickTheme(t: ThemeChoice) {
   applyCurrentTheme();
   openAppearance();
 }
+
+const soundBox = $<HTMLInputElement>('opt-sound');
+soundBox.checked = soundEnabled();
+soundBox.addEventListener('change', () => {
+  setSoundEnabled(soundBox.checked);
+  if (soundBox.checked) {
+    unlockAudio();
+    play('move');
+  }
+});
+// El audio solo se puede activar tras un gesto del usuario.
+document.addEventListener('pointerdown', unlockAudio, { capture: true });
+document.addEventListener('keydown', unlockAudio, { capture: true });
 
 $('m-achievements').addEventListener('click', openAchievements);
 $('m-appearance').addEventListener('click', openAppearance);

@@ -360,3 +360,11 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .look-opt small { color: var(--muted); font-size: 0.72rem; text-align: center; line-height: 1.25; }
 .look-opt svg.glow .piece.light { filter: drop-shadow(0 0 3px var(--piece-light-line)); }
 .look-opt svg.glow .piece.dark { filter: drop-shadow(0 0 3px var(--piece-dark-line)); }
+
+/* --- Animaciones del tablero */
+.pc.captured { pointer-events: none; animation: fade-out 0.22s ease-in forwards; }
+@keyframes fade-out { to { opacity: 0; } }
+.mark.check.flash { transform-box: fill-box; transform-origin: center; animation: check-flash 0.5s ease-out; }
+@keyframes check-flash { 0% { transform: scale(0.4); opacity: 0.2; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pc.captured, .mark.check.flash { animation: none; } .pc.captured { opacity: 0; } }
+.confetti { position: fixed; inset: 0; width: 100vw; height: 100dvh; pointer-events: none; z-index: 1000; }
