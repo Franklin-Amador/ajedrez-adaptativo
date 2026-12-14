@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (reto diario, aún sin publicar). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (reto diario publicado). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -33,12 +33,11 @@ trabajo.
 
 Pruebas: `npm test` (121, incluidas las del reto diario y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
-**Reto diario hecho el 2026-12-14, sin publicar** (propuesta B de
-`docs/propuestas/reto.html`). Probado en local con dos cuentas: resolver con
-fallo y pista, rendirse, la marca de los amigos y los mates perdidos. Para
-publicarlo hace falta, por este orden y con permiso: aplicar la migración
-`0004_reto` en remoto (`npx wrangler d1 migrations apply ajedrez-cuentas
---remote`), `npm run deploy` y push. El primer reto es el del 2026-12-15 (el
+**Reto diario publicado el 2026-12-14** (migración `0004_reto` aplicada en
+remoto y versión `8d83a817`; propuesta B de `docs/propuestas/reto.html`).
+Probado en local con dos cuentas: resolver con fallo y pista, rendirse, la
+marca de los amigos y los mates perdidos. Falta probarlo en el teléfono con
+dos cuentas reales. El primer reto es el del 2026-12-15 (el
 índice 0); el 14 ya sale uno, el último de la lista.
 
 **Aviso de versión nueva publicado el 2026-12-14** (versión `0646cd9f`): `src/update.ts` pide
