@@ -20,6 +20,18 @@ function game(over: object = {}) {
 }
 
 describe('importar partidas', () => {
+  it('partidas 960 con enroque y reloj contra la IA', () => {
+    const startFen = 'rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1';
+    const g = sanitizeGame(
+      game({ variant: '960', startFen, timeControl: '3+2', result: '*', termination: 'abandoned', moves: ['b1a1', 'b8h8', 'a2a4'].map((u) => mv(u)) }),
+    )!;
+    expect(g.moves.map((m) => m.san)).toEqual(['O-O-O', 'O-O', 'a4']);
+    expect([g.variant, g.startFen, g.timeControl]).toEqual(['960', startFen, '3+2']);
+    expect(g.pgn).toContain('[Variant "Chess960"]');
+    // Sin posición de salida válida no se acepta.
+    expect(sanitizeGame(game({ variant: '960', startFen: 'basura' }))).toBeNull();
+  });
+
   it('acepta una exportación normal y rehace las jugadas', () => {
     const { games, invalid } = parseImport(JSON.stringify({ exportedAt: 'x', games: [game()] }));
     expect(invalid).toBe(0);

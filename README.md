@@ -68,11 +68,31 @@ alguien, crea una sala y pulsa **Compartir enlace**: al abrirlo, entra directo
 al diálogo con el código puesto.
 
 **Reloj y revancha** (en red local y por internet): quien crea la sala elige
-el reloj (sin reloj, o de 3+2 a 30+0). Manda el servidor: el reloj arranca con
+el reloj (sin reloj, bullet 1+0 y 2+1, blitz 3+2 a 5+3, o rápida 10+0 a 30+0). Manda el servidor: el reloj arranca con
 la primera jugada de las blancas, suma el incremento al jugar y, si se te acaba
 el tiempo, pierdes aunque no muevas (tablas si a tu rival solo le queda el rey,
 o rey y una pieza menor). Al terminar, **Pedir revancha**: si los dos la
 piden, la misma sala vuelve a empezar con los colores cambiados.
+
+## Reloj contra la IA
+
+En «Contra la IA» se elige un ritmo: bullet (1+0, 2+1), blitz (3+2, 5+3) o
+rápida (10+5, 15+10), o sin reloj. Como en las salas, el reloj arranca tras la
+primera jugada de las blancas, y se para con la app cerrada. La IA reparte su
+tiempo como una persona: rápido en la apertura, en las jugadas forzadas y con
+la partida decidida, más cuanto más opciones hay, y se apura cuando le queda
+poco (`src/clock.ts`). La jugada la sigue marcando el nivel; solo cambia cuándo
+la hace. A cualquiera de los dos se le puede acabar el tiempo.
+
+## Ajedrez 960
+
+Contra la IA y en salas con amigos: las piezas de atrás empiezan en una de
+960 posiciones al azar (en salas la elige el servidor; la revancha empieza en
+otra). Para enrocar se lleva el rey sobre su torre. Como chess.js no sabe
+enrocar en 960, `shared/chess960.js` lleva los derechos de enroque aparte y
+hace el enroque él mismo; lo usan la app y el servidor, y se comprueba con
+recuentos de jugadas (perft) publicados. Stockfish juega 960 con
+`UCI_Chess960`.
 
 Abrir conexiones con las salas tiene un límite de 20 por minuto e IP en
 Cloudflare, para que nadie pueda probar códigos de sala a lo bruto.
@@ -218,6 +238,7 @@ en `0003_avatar.sql`).
 - Cuentas opcionales con llave de acceso y copia en la nube.
 - Perfil con avatares y banners desbloqueables, y amigos: en línea, invitar a jugar y bloquear.
 - Reto diario: un mate al día igual para todos, racha, amigos y tus mates perdidos.
+- Reloj también contra la IA (bullet, blitz y rápida) y ajedrez 960 contra la IA y en salas.
 
 Qué falta y cómo seguir: [`docs/ESTADO.md`](docs/ESTADO.md).
 
@@ -226,7 +247,8 @@ Qué falta y cómo seguir: [`docs/ESTADO.md`](docs/ESTADO.md).
 ```
 src/
   main.ts      interfaz y flujo de pantallas
-  game.ts      partida: turnos, cronómetro, análisis y guardado
+  game.ts      partida: turnos, reloj, análisis y guardado
+  clock.ts     ritmos, tiempo restante y cuánto tarda la IA
   engine.ts    Stockfish WASM en un Web Worker (UCI)
   board.ts     tablero SVG con entrada táctil
   pieces.ts    piezas originales en SVG
@@ -252,7 +274,9 @@ src/
   practice.ts  práctica libre: orden, progreso y aciertos seguidos
   update.ts    aviso de versión nueva
 server/
-  rooms.js     salas: lógica pura, valida jugadas con chess.js
+  rooms.js     salas: lógica pura, valida jugadas con chess.js (y 960)
+shared/
+  chess960.js  ajedrez 960: posiciones de salida y enroque (app y servidor)
   server.js    HTTP + WebSocket para la red local
 worker/
   index.js     Worker + Durable Object para jugar por internet

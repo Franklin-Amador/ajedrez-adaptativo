@@ -247,6 +247,34 @@ muestra del CSV saltándose los ids del reto, y ordenado por longitud y
 dificultad. Si usara los del reto, quien practica vería por adelantado los
 retos de sus amigos. Progreso solo en el teléfono (`ajedrez.practice`).
 
+## Reloj contra la IA y ajedrez 960 (2026-12-14)
+
+**Reloj.** El tiempo que queda no se guarda: sale de las jugadas
+(`remainingMs`: inicial + incremento − `timeMs` de cada jugada, sin contar la
+primera de las blancas, como en las salas). Así reanudar una partida no
+necesita nada nuevo y el reloj se para con la app cerrada, porque `timeMs` ya
+excluía el tiempo en segundo plano. El análisis para el registro (unos 0,7 s
+antes de cada jugada de la IA) no gasta reloj de la IA: su reloj arranca
+después. La IA decide su tiempo con `aiThinkMs` (lo que le queda / 40 + ¾ del
+incremento, ajustado por apertura, jugadas legales, jaque, partida decidida y
+un poco de azar; nunca más del 12 % de lo que le queda, 5 % por debajo de 15 s)
+y espera hasta ese momento; la jugada es la misma que sin reloj.
+
+**960.** chess.js 1.4 acepta una FEN 960 pero enroca como si las torres
+estuvieran en a/h. `shared/chess960.js` envuelve chess.js con el enroque
+desactivado y guarda aparte la columna de cada torre: genera los enroques
+(casillas libres y rey sin pasar por casillas atacadas) y los ejecuta
+recargando la posición. Al cambiar los derechos de enroque recarga también
+para que las repeticiones no cuenten posiciones anteriores, que ya no pueden
+repetirse. La UCI de un enroque es «rey a su torre», como la de Stockfish con
+`UCI_Chess960` (el motor lo activa solo cuando la FEN trae letras de columna).
+El ajedrez normal no pasa por el módulo (`createChess()` devuelve chess.js).
+`fenBefore` del registro sigue siendo una FEN de chess.js (sin enroques) para
+que el análisis por posición funcione igual; la variante y la posición de
+salida van en `GameRecord.variant` y `startFen`, y en el PGN (`Variant`,
+`SetUp`, `FEN`). En salas, la posición la elige el servidor con
+`crypto.getRandomValues` y la manda en el estado; nunca la 518 (la normal).
+
 ## Riesgos y compensaciones
 
 - El motor *lite* es más débil que Stockfish completo, pero sigue siendo muy

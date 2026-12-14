@@ -4,6 +4,7 @@
 // puede meter datos raros en el historial.
 
 import { Chess } from 'chess.js';
+import { createChess } from '../shared/chess960.js';
 import { SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Result, type Score, type Termination } from './types';
 
 const RESULTS: Result[] = ['1-0', '0-1', '1/2-1/2', '*'];
@@ -53,7 +54,18 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
   const level = typeof raw.aiLevel === 'number' && Number.isInteger(raw.aiLevel) ? raw.aiLevel : -1;
   if (mode === 'vs-ai' ? level < 1 || level > 8 : level !== 0) return null;
 
-  const chess = new Chess();
+  // Ajedrez 960: la partida se rehace desde su posición de salida (una FEN válida).
+  let chess: Chess;
+  let startFen: string | undefined;
+  if (raw.variant === '960') {
+    if (typeof raw.startFen !== 'string' || raw.startFen.length > 100) return null;
+    try {
+      chess = createChess('960', raw.startFen);
+    } catch {
+      return null;
+    }
+    startFen = raw.startFen;
+  } else chess = new Chess();
   const moves: MoveRecord[] = [];
   for (const [i, m] of raw.moves.entries()) {
     if (!isObj(m) || typeof m.uci !== 'string' || !UCI_RE.test(m.uci)) return null;
@@ -111,6 +123,11 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     moves,
   };
   if (mode === 'vs-ai' && raw.aiExploit === true) game.aiExploit = true;
+  if (startFen) {
+    game.variant = '960';
+    game.startFen = startFen;
+  }
+  if (typeof raw.timeControl === 'string' && /^\d{1,2}\+\d{1,2}$/.test(raw.timeControl)) game.timeControl = raw.timeControl;
   const endedAt = isoDate(raw.endedAt);
   if (endedAt) game.endedAt = endedAt;
   if (mode === 'vs-human') {
@@ -118,7 +135,6 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     const code = cleanText(raw.roomCode, 8);
     if (name) game.opponentName = name;
     if (code) game.roomCode = code;
-    if (typeof raw.timeControl === 'string' && /^\d{1,2}\+\d{1,2}$/.test(raw.timeControl)) game.timeControl = raw.timeControl;
   }
   return game;
 }

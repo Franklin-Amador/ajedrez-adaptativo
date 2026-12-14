@@ -3,6 +3,8 @@ import { Chess } from 'chess.js';
 import { Board, type BoardState } from './board';
 import { Engine } from './engine';
 import { Game, type PlayableGame } from './game';
+import { createChess, random960, STANDARD_ID, startFen960 } from '../shared/chess960.js';
+import { TIME_GROUPS } from './clock';
 import { OnlineGame, savedSeat, type ClockSetting, type OnlineStart } from './online';
 import { pieceIcon, pieceSvg, type PieceType } from './pieces';
 import { ACHIEVEMENTS, evaluate, markSeen, takeNew, type AchievementState } from './achievements';
@@ -142,6 +144,11 @@ interface Prefs {
   showQuality?: boolean;
   /** Reloj para crear salas: "5+3", o "" sin reloj. */
   clock?: string;
+  /** Reloj contra la IA. */
+  aiClock?: string;
+  /** Variante contra la IA y al crear salas: '960' o '' (normal). */
+  variant?: string;
+  netVariant?: string;
 }
 
 function readPrefs(): Prefs {
@@ -157,6 +164,18 @@ function writePrefs(patch: Prefs) {
 }
 
 /** "5+3" -> { minutes: 5, inc: 3 }; cualquier otra cosa, sin reloj. */
+/** Posición de salida 960 al azar (la 518 es la normal: se evita). */
+function startFen960Random(): string {
+  let n = random960();
+  while (n === STANDARD_ID) n = random960();
+  return startFen960(n);
+}
+
+/** " · 5+3 · 960": ritmo y variante de una partida, para las etiquetas. */
+function gameTags(r: GameRecord): string {
+  return (r.timeControl ? ` · ${r.timeControl}` : '') + (r.variant === '960' ? ' · 960' : '');
+}
+
 function parseClock(v: string | undefined): ClockSetting | null {
   const m = /^(\d{1,2})\+(\d{1,2})$/.exec(v ?? '');
   return m ? { minutes: Number(m[1]), inc: Number(m[2]) } : null;
@@ -249,12 +268,13 @@ let clockTimer = 0;
 
 /** Pinta los dos relojes; mientras uno corre, se repinta cada décima. */
 function renderClocks() {
-  const og = review ? null : online();
-  const view = og?.clock() ?? null;
+  const g = review ? null : game;
+  const view = g?.clock() ?? null;
   $('clocks').hidden = !view;
   clearTimeout(clockTimer);
-  if (!og || !view) return;
-  const me = og.playerColor;
+  if (!g || !view) return;
+  const og = online();
+  const me = g.playerColor;
   const them = me === 'w' ? 'b' : 'w';
   const paint = (id: string, color: Color, name: string) => {
     const box = $(id);
@@ -263,7 +283,7 @@ function renderClocks() {
     box.classList.toggle('running', view.running === color);
     box.classList.toggle('low', view[color] < 20_000);
   };
-  paint('clock-them', them, og.net.opponentName ?? 'Rival');
+  paint('clock-them', them, og ? og.net.opponentName ?? 'Rival' : `IA nivel ${g.record.aiLevel}`);
   paint('clock-me', me, 'Tú');
   if (view.running) clockTimer = window.setTimeout(renderClocks, 100);
 }
@@ -276,8 +296,8 @@ function renderStatus() {
   const og = online();
   const net = og?.net;
   el.meta.textContent = net
-    ? `Juegas con ${color} contra ${net.opponentName ?? '…'} · sala ${net.code}`
-    : `Juegas con ${color} · IA nivel ${r.aiLevel}${r.aiExploit ? ' que te conoce' : ''}`;
+    ? `Juegas con ${color} contra ${net.opponentName ?? '…'} · sala ${net.code}${gameTags(r)}`
+    : `Juegas con ${color} · IA nivel ${r.aiLevel}${r.aiExploit ? ' que te conoce' : ''}${gameTags(r)}`;
   el.resign.disabled = game.isOver || !!og?.waiting;
   el.summaryBtn.hidden = !game.isOver;
   el.draw.hidden = !og || game.isOver || og.waiting;
@@ -422,8 +442,9 @@ function exitReview() {
 }
 
 function renderReview() {
+  renderClocks(); // en el repaso no hay relojes
   const { rec, index } = review!;
-  const c = new Chess();
+  const c = createChess(rec.variant, rec.startFen);
   for (const m of rec.moves.slice(0, index)) c.move(m.san);
   const m = rec.moves[index - 1];
   board.render({
@@ -749,8 +770,45 @@ function selectedMode(): 'ai' | 'human' {
   return el.dlgNew.querySelector<HTMLInputElement>('input[name=mode]:checked')?.value === 'human' ? 'human' : 'ai';
 }
 
+/** Ritmos del selector, agrupados (en salas hay alguno más). */
+function fillClockOptions(human: boolean, value: string) {
+  const sel = $<HTMLSelectElement>('game-clock');
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = 'Sin reloj';
+  const groups = TIME_GROUPS.map((g) => {
+    const og = document.createElement('optgroup');
+    og.label = g.name;
+    for (const o of g.options) {
+      if (o.online && !human) continue;
+      const opt = document.createElement('option');
+      opt.value = o.value;
+      opt.textContent = o.label;
+      og.append(opt);
+    }
+    return og;
+  });
+  sel.replaceChildren(none, ...groups);
+  sel.value = value;
+  if (sel.value !== value) sel.value = '';
+}
+
+function selectedVariant(): '' | '960' {
+  return el.dlgNew.querySelector<HTMLInputElement>('input[name=variant]:checked')?.value === '960' ? '960' : '';
+}
+
+function syncVariantUi() {
+  $('variant-hint').hidden = selectedVariant() !== '960';
+}
+
 function syncModeUi() {
   const human = selectedMode() === 'human';
+  const p = readPrefs();
+  fillClockOptions(human, (human ? p.clock : p.aiClock) ?? '');
+  $('clock-label').textContent = human ? 'Reloj (cuenta el de quien crea la sala)' : 'Reloj';
+  const variant = (human ? p.netVariant : p.variant) === '960' ? '960' : '';
+  el.dlgNew.querySelector<HTMLInputElement>(`input[name=variant][value="${variant}"]`)!.checked = true;
+  syncVariantUi();
   $('ai-options').hidden = human;
   $('human-options').hidden = !human;
   $('btn-start-ai').hidden = human;
@@ -759,6 +817,7 @@ function syncModeUi() {
 }
 
 el.dlgNew.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', syncModeUi));
+el.dlgNew.querySelectorAll('input[name=variant]').forEach((r) => r.addEventListener('change', syncVariantUi));
 
 function loadPrefs() {
   const p = readPrefs();
@@ -772,7 +831,6 @@ function loadPrefs() {
         : `Aún no te conoce: necesita ${MIN_PROFILE_MOVES} jugadas tuyas analizadas y tiene ${n}. Hasta entonces juega como la IA normal.`;
   });
   if (p.name) el.netName.value = p.name;
-  $<HTMLSelectElement>('net-clock').value = p.clock ?? '';
   const mode = el.dlgNew.querySelector<HTMLInputElement>(`input[name=mode][value="${p.mode ?? 'ai'}"]`);
   if (mode) mode.checked = true;
   syncModeUi();
@@ -816,19 +874,25 @@ el.dlgNew.addEventListener('close', async () => {
   const choice = el.dlgNew.querySelector<HTMLInputElement>('input[name=color]:checked')!.value;
   const level = Number(el.level.value);
   const name = el.netName.value.trim();
-  const clockPref = $<HTMLSelectElement>('net-clock').value;
+  const clockPref = $<HTMLSelectElement>('game-clock').value;
+  const variant = selectedVariant();
   const exploit = $<HTMLInputElement>('opt-exploit').checked;
-  writePrefs({ level, color: choice, mode: selectedMode(), name, clock: clockPref, exploit });
+  writePrefs({ level, color: choice, mode: selectedMode(), name, exploit });
   if (action === 'start') {
+    writePrefs({ aiClock: clockPref, variant });
     const playerColor: Color = choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (choice as Color);
-    await startGame({ playerColor, aiLevel: level, exploit });
+    const startFen960 = variant === '960' ? startFen960Random() : undefined;
+    await startGame({ playerColor, aiLevel: level, exploit, timeControl: clockPref || undefined, startFen960 });
     showView('game');
     return;
   }
+  if (action === 'create') writePrefs({ clock: clockPref, netVariant: variant });
   const code = el.netCode.value.trim().toUpperCase();
   if (action === 'join' && !/^[A-Z0-9]{6}$/.test(code)) return openNewGame('Escribe el código de 6 caracteres que te pasaron.');
   const error = await startOnline(
-    action === 'create' ? { create: { name, color: choice as Color | 'random', clock: parseClock(clockPref) } } : { join: { code, name } },
+    action === 'create'
+      ? { create: { name, color: choice as Color | 'random', clock: parseClock(clockPref), ...(variant ? { variant } : {}) } }
+      : { join: { code, name } },
   );
   if (error) openNewGame(error);
   else {
@@ -914,7 +978,7 @@ async function renderHistory() {
         : g.termination === 'abandoned' ? 'abandonada'
         : 'sin terminar';
       const rival = g.mode === 'vs-human' ? `vs ${g.opponentName ?? 'persona'}` : `nivel ${g.aiLevel}`;
-      btn.textContent = `${date} · ${g.playerColor === 'w' ? 'Blancas' : 'Negras'} · ${rival} · ${Math.ceil(g.moves.length / 2)} jug. · ${result}`;
+      btn.textContent = `${date} · ${g.playerColor === 'w' ? 'Blancas' : 'Negras'} · ${rival}${gameTags(g)} · ${Math.ceil(g.moves.length / 2)} jug. · ${result}`;
       const inProgress = g.id === game?.record.id && !game.isOver;
       btn.disabled = inProgress || g.moves.length === 0;
       btn.title = inProgress ? 'Termina la partida para ver su resumen' : 'Ver resumen';
@@ -1073,7 +1137,7 @@ for (const t of HOME_TABS) $(`tb-${t}`).addEventListener('click', () => showHome
 async function renderHome() {
   void renderDailyCard();
   const prefs = readPrefs();
-  $('m-ai-info').textContent = `Nivel ${prefs.level ?? 3}${prefs.exploit ? ' · la que te conoce' : ''} · análisis de cada jugada`;
+  $('m-ai-info').textContent = `Nivel ${prefs.level ?? 3}${prefs.exploit ? ' · la que te conoce' : ''}${prefs.aiClock ? ` · ${prefs.aiClock}` : ''}${prefs.variant === '960' ? ' · 960' : ''} · análisis de cada jugada`;
   const g = game;
   const ongoing = g && !g.isOver;
   const cont = $<HTMLButtonElement>('m-continue');
@@ -1083,7 +1147,7 @@ async function renderHome() {
     const net = online()?.net;
     const rival = net ? `contra ${net.opponentName ?? 'tu rival'} · sala ${net.code}` : `contra la IA, nivel ${r.aiLevel}`;
     const n = Math.ceil(r.moves.length / 2);
-    $('m-continue-info').textContent = `${rival} · ${n === 0 ? 'sin empezar' : `${n} ${n === 1 ? 'jugada' : 'jugadas'}`}`;
+    $('m-continue-info').textContent = `${rival}${gameTags(r)} · ${n === 0 ? 'sin empezar' : `${n} ${n === 1 ? 'jugada' : 'jugadas'}`}`;
   }
   try {
     const s = computeStats(await allGames());
@@ -2080,7 +2144,9 @@ async function acceptInvite(id: string) {
 /** Crea una sala y le manda el código al amigo. */
 async function inviteFriend(username: string) {
   frMsg('');
-  const error = await startOnline({ create: { name: cachedUser() ?? '', color: 'random', clock: parseClock(readPrefs().clock) } });
+  const prefs = readPrefs();
+  const variant = prefs.netVariant === '960' ? ({ variant: '960' } as const) : {};
+  const error = await startOnline({ create: { name: cachedUser() ?? '', color: 'random', clock: parseClock(prefs.clock), ...variant } });
   const code = online()?.net.code;
   if (error || !code) {
     frMsg(error ?? 'No se pudo crear la sala.', true);

@@ -3,9 +3,10 @@
 // se registra la partida y se analiza en silencio con el motor local para el
 // resumen final y el perfil del jugador.
 
-import { Chess } from 'chess.js';
+import type { Chess } from 'chess.js';
+import { createChess } from '../shared/chess960.js';
 import type { Engine } from './engine';
-import { analysePosition, MoveTimer, newId, type PlayableGame } from './game';
+import { analysePosition, movableMap, MoveTimer, newId, type ClockView, type PlayableGame } from './game';
 import { saveGame } from './storage';
 import { SCHEMA_VERSION, type Color, type GameRecord, type Result, type Score, type Termination } from './types';
 
@@ -35,19 +36,15 @@ export interface RoomState {
   clock: { initialMs: number; incMs: number; w: number; b: number; running: Color | null } | null;
   rematch: Color | null;
   gameNo: number;
+  /** Ajedrez 960: la posición de salida la elige el servidor. */
+  variant?: '960';
+  startFen?: string;
 }
 
 /** Control de tiempo al crear una sala. */
 export interface ClockSetting {
   minutes: number;
   inc: number;
-}
-
-/** Reloj tal como se muestra: lo que queda ahora, descontado en este dispositivo. */
-export interface ClockView {
-  w: number;
-  b: number;
-  running: Color | null;
 }
 
 export interface OnlineEvents {
@@ -68,7 +65,7 @@ export interface NetInfo {
 }
 
 export type OnlineStart =
-  | { create: { name: string; color: Color | 'random'; clock?: ClockSetting | null } }
+  | { create: { name: string; color: Color | 'random'; clock?: ClockSetting | null; variant?: '960' } }
   | { join: { code: string; name: string } }
   | { resume: GameRecord };
 
@@ -120,7 +117,8 @@ export function savedSeat(): NetSeat | null {
 const TERMINATIONS: Termination[] = ['checkmate', 'stalemate', 'repetition', 'insufficient', 'fifty-moves', 'resign', 'agreement', 'timeout'];
 
 export class OnlineGame implements PlayableGame {
-  readonly chess = new Chess();
+  /** Se rehace al saber la variante (la manda el servidor con el primer estado). */
+  chess: Chess = createChess();
   record!: GameRecord;
   private ws: WebSocket | null = null;
   private seat: NetSeat | null = null;
@@ -207,6 +205,7 @@ export class OnlineGame implements PlayableGame {
   private onJoined(msg: { code: string; color: Color; token: string }, start: OnlineStart) {
     if ('resume' in start) {
       this.record = start.resume;
+      this.chess = createChess(this.record.variant, this.record.startFen);
       for (const m of this.record.moves) this.chess.move(m.san);
     } else {
       this.record = this.newRecord(msg.color, msg.code);
@@ -266,7 +265,7 @@ export class OnlineGame implements PlayableGame {
   private restart(color: Color) {
     const code = this.seat?.code ?? this.record.roomCode ?? '';
     const opponent = this.record.opponentName;
-    this.chess.reset();
+    this.chess = createChess();
     this.analyses = [];
     this.state = null;
     this.pending = false;
@@ -287,6 +286,12 @@ export class OnlineGame implements PlayableGame {
       this.record.timeControl = `${Math.round(st.clock.initialMs / 60_000)}+${Math.round(st.clock.incMs / 1000)}`;
     const opp = st.players[this.playerColor === 'w' ? 'b' : 'w'];
     if (opp) this.record.opponentName = opp.name;
+    // Partida 960 aún sin jugadas: la posición de salida es la del servidor.
+    if (st.variant === '960' && st.startFen && this.record.moves.length === 0 && this.record.startFen !== st.startFen) {
+      this.record.variant = '960';
+      this.record.startFen = st.startFen;
+      this.chess = createChess('960', st.startFen);
+    }
     // Añade las jugadas nuevas que trae el servidor.
     const before = this.record.moves.length;
     for (let i = before; i < st.moves.length; i++) {
@@ -389,13 +394,7 @@ export class OnlineGame implements PlayableGame {
 
   movable(): Map<string, string[]> | null {
     if (!this.myTurn) return null;
-    const map = new Map<string, string[]>();
-    for (const m of this.chess.moves({ verbose: true })) {
-      const list = map.get(m.from) ?? [];
-      if (!list.includes(m.to)) list.push(m.to);
-      map.set(m.from, list);
-    }
-    return map;
+    return movableMap(this.chess);
   }
 
   needsPromotion(from: string, to: string): boolean {

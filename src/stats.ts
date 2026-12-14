@@ -143,7 +143,8 @@ export function computeStats(games: GameRecord[]): PlayerStats {
         if (t) s.tactics[t.kind]++;
       }
     });
-    const [m1, m2] = g.moves;
+    // En 960 cada partida empieza en otra posición: sus aperturas no se comparan.
+    const [m1, m2] = g.variant ? [] : g.moves;
     if (g.playerColor === 'w' && m1) firstW.set(m1.san, (firstW.get(m1.san) ?? 0) + 1);
     if (g.playerColor === 'b' && m1 && m2) {
       const key = `1.${m1.san} ${m2.san}`;

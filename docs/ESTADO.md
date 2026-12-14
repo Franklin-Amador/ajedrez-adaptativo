@@ -30,9 +30,20 @@ trabajo.
 | Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
 | Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
 | Reto diario | Un mate al día igual para todos (1500 de Lichess, CC0, en `public/puzzles.json`), semana y racha, 3 logros, resultado en D1 que ven los amigos, y tus mates perdidos comprobados con Stockfish |
+| Reloj y 960 | Ritmos bullet/blitz/rápida también contra la IA, que reparte su tiempo como una persona (R2 de `docs/propuestas/modos.html`); ajedrez 960 contra la IA y en salas, con el enroque en `shared/chess960.js` |
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 
-Pruebas: `npm test` (128, incluidas las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (155, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+
+**Reloj contra la IA y ajedrez 960, hechos el 2026-12-14, sin publicar.** El
+usuario eligió R2 (la IA gasta su tiempo como una persona), 960 completo (IA y
+salas) y los ritmos bullet 1+0/2+1, blitz 3+2/5+3 y rápida 10+5/15+10 (en salas
+siguen además 5+0, 10+0 y 30+0). Sin migración ni recursos nuevos. Probado en
+local: 960 a 1+0 contra la IA (enroque largo tocando rey y torre, derrota por
+tiempo, repaso desde la posición de salida); 5+3 normal (la IA tardó 3-4,5 s
+en la apertura y 15,6 s en una jugada del medio juego); sala 960 a 2+1 entre
+dos cuentas (enroque corto validado por el servidor, revancha en otra
+posición). Falta probarlo en el teléfono.
 
 **Llama de racha y práctica libre publicadas el 2026-12-14** (migración
 `0005_racha` aplicada en remoto y versión `3d109462`). Probadas en local con
@@ -152,6 +163,9 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     por si un día se quieren.
 15. ~~Práctica libre~~: hecha el 2026-12-14, dentro de la tarjeta del reto
     (P1), con su propio lote de problemas.
+16. ~~Reloj contra la IA y ajedrez 960~~: hechos el 2026-12-14. Los otros
+    modos de `docs/propuestas/modos.html` (con ventaja, desde una apertura,
+    finales, a ciegas) quedan dibujados por si un día se quieren.
 
 **Descartado por ahora** (y por qué):
 - *Emparejar con desconocidos por nivel*: con pocos jugadores no habría
@@ -192,6 +206,12 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
   WebSocket a `/ws` con `{t:'create', clock:{minutes:1,inc:0}}` y `join`; los
   sockets de prueba necesitan mandar `ping` cada pocos segundos o `wrangler dev`
   los corta. La bandera cae a los 60 s por la alarma del Durable Object.
+- **Recompilar con `wrangler dev` en marcha lo reinicia** y corta las salas
+  abiertas: las partidas en red ya terminadas no se reconectan (no pueden
+  pedir revancha). Compilar antes de abrir la sala.
+- **El enroque 960 en el tablero es rey sobre su torre.** Llevar el rey a g/c
+  también vale, salvo cuando eso ya es una jugada normal del rey (entonces se
+  juega esa).
 - **Probar la IA que te conoce:** necesita 60 jugadas analizadas. Se pueden
   meter partidas falsas en IndexedDB (`ajedrez-adaptativo`/`games`) desde la
   consola y borrarlas después (ids `fake-*`).

@@ -63,8 +63,12 @@ export interface GameRecord {
   opponentName?: string;
   /** Código de la sala en partidas contra personas. */
   roomCode?: string;
-  /** Control de tiempo de una partida en red, p. ej. "5+3" (minutos + segundos). */
+  /** Control de tiempo, p. ej. "5+3" (minutos + segundos). Sin él, no hay reloj. */
   timeControl?: string;
+  /** Ajedrez 960: piezas de atrás al azar. Sin él, ajedrez normal. */
+  variant?: '960';
+  /** Posición de salida en 960 (FEN con el enroque en letras de columna). */
+  startFen?: string;
   result: Result;
   termination: Termination;
   pgn: string;

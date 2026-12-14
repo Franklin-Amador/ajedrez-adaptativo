@@ -1,0 +1,284 @@
+<!doctype html>
+<!-- Propuestas de reloj contra la IA y modos de juego nuevos (2026-12-14),
+     pendientes de que el usuario elija. Maquetas con los colores reales de la
+     app (src/style.css), no la app. -->
+<html lang="es"><meta charset="utf-8"><title>Reloj y modos de juego: propuestas</title>
+<style>
+:root{--bg:#13191c;--surface:#1d2a2f;--surface-2:#26363c;--text:#ecebe4;--muted:#9fb0b3;--accent:#e0a458;--sq-dark:#6f8f88;--sq-light:#e6dcc6;--ok:#5dcaa5;--bad:#e07a6a}
+*{box-sizing:border-box}
+body{background:#0c1012;color:var(--text);font-family:system-ui,sans-serif;margin:24px}
+h1{font-size:22px;margin:0 0 4px}
+h1.part{margin-top:46px;padding-top:24px;border-top:1px solid #26363c}
+.intro{color:var(--muted);font-size:13px;margin:0 0 26px;max-width:980px;line-height:1.5}
+.intro b{color:var(--text)}
+.opt{display:flex;gap:26px;align-items:flex-start;margin-bottom:40px;flex-wrap:wrap}
+.desc{width:270px}
+.desc h2{font-size:17px;margin:0 0 6px}.desc h2 span{color:var(--accent)}
+.desc p{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 8px}
+.desc p b{color:var(--text)}
+.desc ul{color:var(--muted);font-size:12.5px;line-height:1.5;margin:0;padding-left:18px}
+.cap{font-size:11.5px;color:var(--muted);margin:0 0 6px;text-align:center}
+.phone{width:310px;height:660px;background:var(--bg);border-radius:32px;border:8px solid #000;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:22px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;padding:4px 18px 0;flex:none}
+.scroll{flex:1;overflow:hidden;padding:10px 14px;display:flex;flex-direction:column;gap:10px}
+.scroll>*{flex:none}
+.board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden}
+.board i{display:block;position:relative;aspect-ratio:1}
+.board i.last::after{content:"";position:absolute;inset:0;background:#e0a45855}
+.board svg{width:100%;height:100%;display:block;position:relative;z-index:2}
+.thumb{width:64px;flex:none}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.row{display:flex;align-items:center;gap:10px}
+.muted{color:var(--muted)}
+.chip{font-size:11px;background:var(--surface-2);color:var(--muted);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.chip.hot{background:#3a2a17;color:var(--accent)}
+/* hoja de nueva partida */
+.dim{position:absolute;inset:0;background:#000a}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;padding:16px 16px 18px;display:flex;flex-direction:column;gap:11px;box-shadow:0 -10px 30px #000a}
+.sheet h3{margin:0;font-size:18px}
+.lbl{font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:-5px}
+.seg{display:flex;background:var(--surface-2);border-radius:11px;padding:3px;gap:3px}
+.seg span{flex:1;text-align:center;font-size:12px;padding:7px 0;border-radius:8px;color:var(--muted)}
+.seg span.on{background:var(--accent);color:#1b1408;font-weight:700}
+.range{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) 45%,var(--surface-2) 45%)}
+.btns{display:flex;gap:8px}
+.btns div{flex:1;text-align:center;border-radius:11px;padding:11px 0;font-size:14px;font-weight:600;background:var(--surface-2)}
+.btns .go{background:var(--accent);color:#1b1408}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.modes div{background:var(--surface-2);border-radius:11px;padding:8px 9px;font-size:12.5px;font-weight:600;display:flex;flex-direction:column;gap:2px}
+.modes div small{font-weight:400;color:var(--muted);font-size:10.5px;line-height:1.3}
+.modes div.on{outline:2px solid var(--accent);background:#2c2a20}
+/* relojes */
+.clock{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:12px;padding:8px 12px;font-size:13px}
+.clock strong{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.clock.run{background:var(--accent);color:#1b1408}
+.clock.low strong{color:var(--bad)}
+.clock small{color:var(--muted);font-size:11px;display:block}
+.clock.run small{color:#4a3415}
+.moves{font-size:12.5px;color:var(--muted);background:var(--surface);border-radius:10px;padding:8px 10px;line-height:1.6;font-variant-numeric:tabular-nums}
+.moves b{color:var(--text);font-weight:600}
+.list{display:flex;flex-direction:column;gap:7px}
+.item{display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:12px;padding:8px}
+.item b{display:block;font-size:13.5px}.item small{color:var(--muted);font-size:11px}
+.item .st{margin-left:auto;font-size:12px;white-space:nowrap}
+.ok{color:var(--ok)}
+.note{max-width:980px;background:#1a2326;border-left:3px solid var(--accent);padding:10px 14px;border-radius:6px;font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 28px}
+.note b{color:var(--text)}
+</style>
+
+<h1>1 · Reloj contra la IA</h1>
+<p class="intro">Hoy el reloj solo existe contra personas. Contra la IA se añadiría el mismo selector (sin reloj, 3+2,
+5+3, 10+5, 15+10…) y los dos relojes en pantalla. Si cierras la app a media partida, el reloj se para y
+sigue al volver. Perder por tiempo cuenta como derrota en el historial. <b>Lo que hay que decidir es cómo
+gasta la IA su tiempo</b>: hoy piensa de 0,1 a 1,2 s por jugada según el nivel, así que nunca perdería por
+tiempo.</p>
+
+<div class="opt">
+<div class="desc">
+<h2><span>R1</span> · La IA juega a su ritmo</h2>
+<p>La IA tiene reloj, pero solo gasta lo que tarda de verdad (un segundo o menos). El reloj es
+<b>tuyo</b>: sirve para entrenarte a jugar más rápido.</p>
+<ul><li>Lo más sencillo y predecible.</li>
+<li>Su reloj casi no baja: en la práctica, solo te puedes quedar sin tiempo tú.</li></ul>
+<p style="margin-top:12px"><span style="color:var(--accent);font-weight:700">R2</span> · <b>La IA reparte su tiempo como una persona</b>: espera más en las jugadas difíciles y menos en las obvias,
+y se apura cuando le queda poco. La jugada es la misma (la fuerza la marca el nivel); cambia cuándo la
+hace. Una partida de 5 min dura de verdad unos 10, y se le puede ganar por tiempo.</p>
+<ul><li>Se siente como jugar contra alguien.</li>
+<li>Esperas a la IA: a 15+10 puede tardar 20-30 s en alguna jugada.</li></ul>
+</div>
+<div><p class="cap">Nueva partida contra la IA</p>
+<div class="phone"><div class="status"><span>9:41</span><span>●●● 87 %</span></div>
+<div class="scroll"><div class="board" data-board="start"></div></div>
+<div class="dim"></div>
+<div class="sheet">
+  <h3>Contra la IA</h3>
+  <div class="lbl">Juegas con</div>
+  <div class="seg"><span class="on">Blancas</span><span>Al azar</span><span>Negras</span></div>
+  <div class="lbl">Nivel de la IA: 4 / 8</div>
+  <div class="range"></div>
+  <div class="lbl">Reloj</div>
+  <div class="seg"><span>Sin reloj</span><span>3+2</span><span class="on">5+3</span><span>10+5</span><span>15+10</span></div>
+  <div class="btns"><div>Cancelar</div><div class="go">Empezar</div></div>
+</div>
+</div></div>
+<div><p class="cap">Jugando (5+3)</p>
+<div class="phone"><div class="status"><span>9:47</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="spread"><span style="font-weight:600">‹ Inicio</span><span class="chip">IA nivel 4 · 5+3</span></div>
+  <div class="clock"><span>IA nivel 4<small>R1: casi no gasta · R2: piensa como tú</small></span><strong>4:21</strong></div>
+  <div class="board" data-board="mid"></div>
+  <div class="clock run low"><span>Tú<small>te toca</small></span><strong>0:48</strong></div>
+  <div class="btns"><div>Tablas</div><div style="color:var(--bad)">Rendirse</div></div>
+</div></div></div>
+</div>
+
+<h1 class="part">2 · Modos de juego nuevos</h1>
+<p class="intro">Ideas para jugar contra la IA de otra forma. <b>Se pueden elegir varias.</b> Todas se eligen en la misma hoja
+de «Contra la IA», con una fila «Modo», y quedan en el historial con su etiqueta y con el análisis de
+siempre. Al final, la hoja con todos los modos juntos.</p>
+<p class="note"><b>Ajedrez 960: elegido y hecho</b> (2026-12-14), contra la IA y en salas. La librería de reglas no
+sabe enrocar en esa variante, así que se hizo un módulo propio comprobado con recuentos de jugadas
+publicados. Siguen descartadas variantes como «rey de la colina» o «tres jaques»: el motor de la IA
+no las conoce y jugaría mal.</p>
+
+<!-- A -->
+<div class="opt">
+<div class="desc">
+<h2><span>A</span> · Con ventaja</h2>
+<p>Uno de los dos empieza sin una pieza: la IA sin dama, sin torre o sin caballo (para ganarle a un nivel
+que aún se te escapa), o <b>tú</b> sin una pieza (para que el nivel 2 te dé guerra).</p>
+<ul><li>Muy barato de hacer: solo cambia la posición inicial.</li>
+<li>Útil para practicar cómo convertir una ventaja en victoria.</li></ul>
+</div>
+<div><p class="cap">Elegir la ventaja</p>
+<div class="phone"><div class="status"><span>9:41</span><span>●●● 87 %</span></div>
+<div class="scroll"><div class="board" data-board="odds"></div>
+<div class="muted" style="font-size:12px;text-align:center">La IA empieza sin dama</div></div>
+<div class="sheet">
+  <h3>Con ventaja</h3>
+  <div class="lbl">Quién empieza sin pieza</div>
+  <div class="seg"><span class="on">La IA</span><span>Yo</span></div>
+  <div class="lbl">Qué pieza</div>
+  <div class="seg"><span class="on">Dama</span><span>Torre</span><span>Caballo</span><span>Peón f</span></div>
+  <div class="lbl">Nivel de la IA: 6 / 8</div>
+  <div class="range" style="background:linear-gradient(90deg,var(--accent) 72%,var(--surface-2) 72%)"></div>
+  <div class="btns"><div>Cancelar</div><div class="go">Empezar</div></div>
+</div>
+</div></div>
+</div>
+
+<!-- B -->
+<div class="opt">
+<div class="desc">
+<h2><span>B</span> · Desde una apertura</h2>
+<p>Eliges una apertura y la partida empieza ya con sus primeras jugadas hechas. Para practicar las que
+juegas (o probar otras) sin depender de que la IA entre en ellas.</p>
+<ul><li>Unas 12 aperturas conocidas, con nombre y una frase de qué buscan.</li>
+<li>Las marca «la usas» si ya sale en tus partidas.</li></ul>
+</div>
+<div><p class="cap">Elegir la apertura</p>
+<div class="phone"><div class="status"><span>9:41</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="spread"><span style="font-weight:600">‹ Contra la IA</span></div>
+  <h3 style="margin:0;font-size:18px">Desde una apertura</h3>
+  <div class="list">
+    <div class="item" style="outline:2px solid var(--accent)"><div class="board thumb" data-board="ital" data-small></div><div><b>Italiana</b><small>1.e4 e5 2.Cf3 Cc6 3.Ac4 · ataque rápido a f7</small></div><span class="st chip hot">la usas</span></div>
+    <div class="item"><div class="board thumb" data-board="sici" data-small></div><div><b>Siciliana</b><small>1.e4 c5 · las negras pelean por d4</small></div></div>
+    <div class="item"><div class="board thumb" data-board="dama" data-small></div><div><b>Gambito de dama</b><small>1.d4 d5 2.c4 · un peón por el centro</small></div></div>
+    <div class="item"><div class="board thumb" data-board="fran" data-small></div><div><b>Francesa</b><small>1.e4 e6 · sólida, contraataque en d5</small></div></div>
+  </div>
+  <div class="muted" style="font-size:12px;text-align:center">… y Española, Caro-Kann, Inglesa, India de rey…</div>
+</div></div></div>
+</div>
+
+<!-- C -->
+<div class="opt">
+<div class="desc">
+<h2><span>C</span> · Finales que hay que saber</h2>
+<p>Posiciones de final que todo jugador acaba necesitando, contra la IA a su máxima fuerza. Cada una con
+un objetivo: <b>dar mate</b> (rey y dama contra rey, rey y torre contra rey), <b>coronar</b> o <b>salvar
+las tablas</b>. Se marcan como superadas.</p>
+<ul><li>Unos 8 finales, de más fácil a más difícil.</li>
+<li>Si fallas, puedes repetirlo desde el principio.</li></ul>
+</div>
+<div><p class="cap">La lista y uno en marcha</p>
+<div class="phone"><div class="status"><span>9:41</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <h3 style="margin:0;font-size:18px">Finales</h3>
+  <div class="list">
+    <div class="item"><div class="board thumb" data-board="kq" data-small style="width:48px"></div><div><b>Dama contra rey</b><small>Da mate</small></div><span class="st ok">✓ superado</span></div>
+    <div class="item" style="outline:2px solid var(--accent)"><div class="board thumb" data-board="kr" data-small style="width:48px"></div><div><b>Torre contra rey</b><small>Da mate en menos de 30 jugadas</small></div><span class="st muted">2 intentos</span></div>
+    <div class="item"><div class="board thumb" data-board="kp" data-small style="width:48px"></div><div><b>Rey y peón</b><small>Corona el peón</small></div></div>
+    <div class="item"><div class="board thumb" data-board="kpk" data-small style="width:48px"></div><div><b>La oposición</b><small>Defiende: consigue tablas</small></div></div>
+  </div>
+  <div class="board" data-board="kr" style="width:70%;align-self:center"></div>
+  <div class="spread" style="font-size:12.5px"><span class="muted">Torre contra rey · jugada 7</span><span style="color:var(--accent)">quedan 23 para el mate</span></div>
+</div></div></div>
+</div>
+
+<!-- D -->
+<div class="opt">
+<div class="desc">
+<h2><span>D</span> · A ciegas</h2>
+<p>El tablero se ve vacío (o con solo tus piezas): tienes que recordar dónde está todo. Juegas tocando
+casillas igual que siempre; la lista de jugadas está a la vista y puedes mirar las piezas un momento,
+pero se apunta cuántas veces lo hiciste.</p>
+<ul><li>Entrena la visualización, que es lo que más ayuda a calcular.</li>
+<li>Duro de verdad: mejor con niveles bajos.</li></ul>
+</div>
+<div><p class="cap">Jugando a ciegas</p>
+<div class="phone"><div class="status"><span>9:44</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="spread"><span style="font-weight:600">‹ Inicio</span><span class="chip">A ciegas · IA nivel 2</span></div>
+  <div class="board" data-board="blind"></div>
+  <div class="moves">1. <b>e4</b> e5 2. <b>Cf3</b> Cc6 3. <b>Ac4</b> Cf6 4. <b>Cg5</b> d5 5. <b>exd5</b> <b style="color:var(--accent)">Ca5</b></div>
+  <div class="btns"><div>Mirar piezas (2)</div><div style="color:var(--bad)">Rendirse</div></div>
+</div></div></div>
+</div>
+
+<!-- Todos juntos -->
+<div class="opt">
+<div class="desc">
+<h2>Todos juntos</h2>
+<p>Así quedaría la hoja de «Contra la IA» con los cuatro modos (solo salen los que elijas). «Normal» es
+lo de ahora. El reloj sirve en Normal, Con ventaja y Desde una apertura; en Finales y A ciegas no
+sale.</p>
+</div>
+<div><p class="cap">Hoja de «Contra la IA»</p>
+<div class="phone"><div class="status"><span>9:41</span><span>●●● 87 %</span></div>
+<div class="scroll"><div class="board" data-board="start"></div></div>
+<div class="dim"></div>
+<div class="sheet">
+  <h3>Contra la IA</h3>
+  <div class="lbl">Modo</div>
+  <div class="modes">
+    <div class="on">Normal<small>Desde el principio</small></div>
+    <div>Con ventaja<small>Alguien sin una pieza</small></div>
+    <div>Desde una apertura<small>Con las primeras jugadas hechas</small></div>
+    <div>Finales<small>8 posiciones que hay que saber</small></div>
+    <div>A ciegas<small>Sin ver las piezas</small></div>
+  </div>
+  <div class="lbl">Juegas con</div>
+  <div class="seg"><span class="on">Blancas</span><span>Al azar</span><span>Negras</span></div>
+  <div class="lbl">Reloj</div>
+  <div class="seg"><span class="on">Sin reloj</span><span>3+2</span><span>5+3</span><span>10+5</span><span>15+10</span></div>
+  <div class="btns"><div>Cancelar</div><div class="go">Empezar</div></div>
+</div>
+</div></div>
+</div>
+
+<script>
+const P={
+  k:'<path d="M36 82q2-19 8-30h12q6 11 8 30z"/><path d="M37 49q0-18 13-21q13 3 13 21z"/><path d="M47 28v-7h-6v-6h6V8h6v7h6v6h-6v7z"/>',
+  q:'<path d="M32 82q3-20 10-30h16q7 10 10 30z"/><path d="M30 52l6-26 8 16 6-22 6 22 8-16 6 26z"/>',
+  r:'<path d="M34 82l3-30h26l3 30z"/><path d="M32 52V30h8v7h6v-7h8v7h6v-7h8v22z"/>',
+  b:'<path d="M36 82q3-20 9-28h10q6 8 9 28z"/><path d="M50 18q14 12 12 28q-2 9-12 9q-10 0-12-9q-2-16 12-28z"/>',
+  n:'<path d="M34 82q0-16 8-26l-8-4q-2-12 10-22l4-10 5 8q17 2 19 24q2 18-2 30z"/>',
+  p:'<path d="M36 82q3-18 9-24h10q6 6 9 24z"/><circle cx="50" cy="40" r="12"/>'
+};
+const START=['rnbqkbnr','pppppppp','........','........','........','........','PPPPPPPP','RNBQKBNR'];
+const SQ=s=>[8-+s[1],s.charCodeAt(0)-97];
+const boards={
+  start:{pos:START},
+  mid:{pos:['r.bq.rk.','pp...ppp','..np.n..','..b.p...','..B.P...','..NP.N..','PPP..PPP','R.BQ.RK.'],last:['f8','g8']},
+  odds:{pos:['rnb.kbnr','pppppppp','........','........','........','........','PPPPPPPP','RNBQKBNR']},
+  ital:{pos:['r.bqkbnr','pppp.ppp','..n.....','....p...','..B.P...','.....N..','PPPP.PPP','RNBQK..R'],last:['f1','c4']},
+  sici:{pos:['rnbqkbnr','pp.ppppp','........','..p.....','....P...','........','PPPP.PPP','RNBQKBNR'],last:['c7','c5']},
+  dama:{pos:['rnbqkbnr','ppp.pppp','........','...p....','..PP....','........','PP..PPPP','RNBQKBNR'],last:['c2','c4']},
+  fran:{pos:['rnbqkbnr','pppp.ppp','....p...','........','....P...','........','PPPP.PPP','RNBQKBNR'],last:['e7','e6']},
+  kq:{pos:['........','........','...k....','........','........','........','....K...','...Q....']},
+  kr:{pos:['........','........','....k...','........','........','..K.....','........','R.......'],last:['a2','a1']},
+  kp:{pos:['........','........','........','...k....','........','....K...','....P...','........']},
+  kpk:{pos:['........','....k...','........','........','....K...','....P...','........','........']},
+  blind:{pos:['........','........','........','........','........','........','........','........'],last:['c6','a5']}
+};
+function drawBoard(el,{pos,last=[]}){
+  const lastSq=last.map(SQ).map(([r,c])=>r*8+c);
+  let h='';pos.forEach((row,r)=>[...row].forEach((ch,c)=>{const i=r*8+c;const bg=(r+c)%2?'var(--sq-dark)':'var(--sq-light)';let inner='';
+    if(ch!=='.'){const w=ch===ch.toUpperCase();inner=`<svg viewBox="0 0 100 100"><g fill="${w?'#fbf6ea':'#2b2b33'}" stroke="${w?'#2a2622':'#f0e9da'}" stroke-width="5" stroke-linejoin="round">${P[ch.toLowerCase()]}</g></svg>`}
+    h+=`<i class="${lastSq.includes(i)?'last':''}" style="background:${bg}">${inner}</i>`}));
+  el.innerHTML=h;
+}
+document.querySelectorAll('[data-board]').forEach(el=>drawBoard(el,boards[el.dataset.board]));
+</script>
+</html>

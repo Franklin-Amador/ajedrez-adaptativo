@@ -226,6 +226,13 @@
           <label><input type="radio" name="color" value="random" /><span>Al azar</span></label>
           <label><input type="radio" name="color" value="b" /><span>Negras</span></label>
         </fieldset>
+        <fieldset class="segmented">
+          <legend>Ajedrez</legend>
+          <label><input type="radio" name="variant" value="" checked /><span>Normal</span></label>
+          <label><input type="radio" name="variant" value="960" /><span>960</span></label>
+        </fieldset>
+        <p id="variant-hint" class="hint" hidden>960: las piezas de atrás empiezan en una de 960 posiciones al azar (la misma para los dos). Para enrocar, lleva el rey sobre su torre; rey y torre acaban donde en el ajedrez normal.</p>
+        <label class="field"><span id="clock-label">Reloj</span><select id="game-clock"></select></label>
         <div id="ai-options" class="ai-options">
           <label class="level">
             <span>Nivel de la IA: <output id="level-out">3</output> / 8</span>
@@ -239,20 +246,8 @@
         </div>
         <div id="human-options" class="human-options" hidden>
           <label class="field"><span>Tu nombre</span><input id="net-name" maxlength="24" autocomplete="nickname" placeholder="Jugador" /></label>
-          <label class="field"><span>Reloj (cuenta el de quien crea la sala)</span>
-            <select id="net-clock">
-              <option value="">Sin reloj</option>
-              <option value="3+2">3 min + 2 s</option>
-              <option value="5+0">5 min</option>
-              <option value="5+3">5 min + 3 s</option>
-              <option value="10+0">10 min</option>
-              <option value="10+5">10 min + 5 s</option>
-              <option value="15+10">15 min + 10 s</option>
-              <option value="30+0">30 min</option>
-            </select>
-          </label>
           <label class="field"><span>Código de sala, si vas a unirte</span><input id="net-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC234" /></label>
-          <p class="hint">Crea una sala y pasa el código a tu rival, o escribe el que te pasaron. El color solo cuenta al crear.</p>
+          <p class="hint">Crea una sala y pasa el código a tu rival, o escribe el que te pasaron. El color, la variante y el reloj solo cuentan al crear.</p>
         </div>
         <p id="net-error" class="net-error" role="alert" hidden></p>
         <div class="actions">

@@ -255,3 +255,47 @@ describe('revancha', () => {
     expect(applyMessage(rm, j.seat, { t: 'rematch' }).restarted).toBe(true);
   });
 });
+
+describe('ajedrez 960 en salas', () => {
+  it('el servidor elige la posición y la manda a los dos', () => {
+    const rm = new RoomManager({ random: seq([0.1, 0.7, 0.3, 0.9, 0.5, 0.2, 0.35]) });
+    const c = applyMessage(rm, null, { t: 'create', name: 'Ana', color: 'w', variant: '960' });
+    applyMessage(rm, null, { t: 'join', code: c.joined.code, name: 'Beto' });
+    const st = rm.publicState(c.seat.room);
+    expect(st.variant).toBe('960');
+    expect(st.startFen).toMatch(/^[bnrqk]{8}\/p{8}\/8\/8\/8\/8\/P{8}\/[BNRQK]{8} w [A-H]{2}[a-h]{2} - 0 1$/);
+    expect(st.fen.split(' ')[0]).toBe(st.startFen.split(' ')[0]);
+    // Una sala normal no lleva variante.
+    const n = applyMessage(rm, null, { t: 'create', name: 'Ana', color: 'w', variant: 'otra' });
+    expect(rm.publicState(n.seat.room).variant).toBeUndefined();
+  });
+
+  it('valida el enroque 960 y lo recupera tras guardar', () => {
+    const { rm, room } = setup();
+    const data = rm.serialize(room);
+    data.variant = '960';
+    data.startFen = 'rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1';
+    const rm2 = new RoomManager();
+    const r = rm2.restore(data);
+    expect(rm2.move(r, 'w', 'b1a1', 0)).toEqual({}); // largo: rey sobre su torre
+    expect(rm2.move(r, 'b', 'b8g8', 0)).toEqual({}); // corto: rey a g8
+    expect(r.moves.map((m) => [m.san, m.uci])).toEqual([['O-O-O', 'b1a1'], ['O-O', 'b8h8']]);
+    expect(rm2.move(r, 'w', 'c1b1', 0)).toEqual({});
+    const back = new RoomManager().restore(rm2.serialize(r));
+    expect(back.chess.fen()).toBe(r.chess.fen());
+    expect(back.chess.get('f8')).toEqual({ type: 'r', color: 'b' });
+  });
+
+  it('la revancha empieza en otra posición', () => {
+    let k = 0;
+    const rm = new RoomManager({ random: () => [0.1, 0.9][k++ % 2] });
+    const { room } = rm.create('Ana', 'w', undefined, null, '960');
+    rm.join(room.code, 'Beto');
+    const first = room.startFen;
+    rm.resign(room, 'b');
+    rm.offerRematch(room, 'b');
+    rm.offerRematch(room, 'w');
+    expect(room.startFen).not.toBe(first);
+    expect(rm.publicState(room).fen.split(' ')[0]).toBe(room.startFen.split(' ')[0]);
+  });
+});

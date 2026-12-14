@@ -92,6 +92,8 @@ export class Engine {
       const lines = new Map<number, { uci: string; score: Score }>();
       this.send(`setoption name Skill Level value ${skill}`);
       this.send(`setoption name MultiPV value ${multiPv}`);
+      // Ajedrez 960: enroque con letras de columna ("HAha") y en UCI "rey a su torre".
+      this.send(`setoption name UCI_Chess960 value ${/[A-Ha-h]/.test(fen.split(' ')[2] ?? '')}`);
       this.send(`position fen ${fen}`);
       await this.sync();
       let score: Score | undefined;

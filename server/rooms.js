@@ -1,10 +1,11 @@
 // Lógica de salas de juego entre personas, sin red: recibe acciones y
 // devuelve el estado. El transporte (WebSocket en red local con Node, o un
 // Durable Object en Cloudflare) solo pasa mensajes. El servidor es la
-// autoridad: valida cada jugada con chess.js, así nadie puede hacer trampa.
+// autoridad: valida cada jugada con chess.js (o con el módulo 960, que
+// enroca en esa variante), así nadie puede hacer trampa.
 // Solo usa APIs comunes a Node y a Workers (crypto.getRandomValues).
 
-import { Chess } from 'chess.js';
+import { createChess, random960, STANDARD_ID, startFen960 } from '../shared/chess960.js';
 
 export const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sin 0/O ni 1/I
 // 32^6 ≈ mil millones de códigos: en internet no se adivinan probando.
@@ -20,13 +21,14 @@ const MAX_INC_SEC = 60;
  * @typedef {{ token: string, name: string, connected: boolean }} Player
  * @typedef {{ san: string, uci: string, timeMs: number }} NetMove
  * @typedef {{
- *   code: string, chess: Chess, moves: NetMove[],
+ *   code: string, chess: import('chess.js').Chess, moves: NetMove[],
  *   players: { w: Player|null, b: Player|null },
  *   result: string, termination: string, drawOffer: Color|null,
  *   createdAt: number, touchedAt: number,
  *   clock: { initialMs: number, incMs: number } | null,
  *   remaining: { w: number, b: number } | null,
- *   turnStartedAt: number|null, rematch: Color|null, gameNo: number
+ *   turnStartedAt: number|null, rematch: Color|null, gameNo: number,
+ *   variant?: '960', startFen?: string
  * }} Room
  */
 
@@ -87,11 +89,22 @@ export class RoomManager {
     }
   }
 
+  /** Partida nueva de la sala: en 960, con otra posición de salida al azar. */
+  newBoard(room) {
+    if (room.variant === '960') {
+      let n = random960(this.random);
+      if (n === STANDARD_ID) n = (n + 1) % 960; // la normal no cuenta como 960
+      room.startFen = startFen960(n);
+    }
+    room.chess = createChess(room.variant, room.startFen);
+  }
+
   /**
    * Crea una sala. `pref`: color deseado ('w', 'b' o 'random'). `code`: si
-   * se da (en la nube lo elige quien enruta), se usa ese.
+   * se da (en la nube lo elige quien enruta), se usa ese. `variant`: '960'
+   * para ajedrez 960; cualquier otra cosa, ajedrez normal.
    */
-  create(name, pref, code, clock) {
+  create(name, pref, code, clock, variant) {
     if (code !== undefined && this.rooms.has(code)) return { error: 'Ese código ya está en uso; vuelve a intentarlo.' };
     const color = pref === 'w' || pref === 'b' ? pref : this.random() < 0.5 ? 'w' : 'b';
     code ??= this.newCode();
@@ -99,13 +112,15 @@ export class RoomManager {
     const t = this.now();
     /** @type {Room} */
     const room = {
-      code, chess: new Chess(), moves: [],
+      code, chess: null, moves: [],
       players: { w: null, b: null },
       result: '*', termination: 'waiting', drawOffer: null,
       createdAt: t, touchedAt: t,
       clock: cleanClock(clock), remaining: null, turnStartedAt: null, rematch: null, gameNo: 1,
     };
     if (room.clock) room.remaining = { w: room.clock.initialMs, b: room.clock.initialMs };
+    if (variant === '960') room.variant = '960';
+    this.newBoard(room);
     room.players[color] = { token, name: cleanName(name), connected: true };
     this.rooms.set(code, room);
     return { room, color, token };
@@ -219,7 +234,7 @@ export class RoomManager {
     }
     const { w, b } = room.players;
     room.players = { w: b, b: w };
-    room.chess = new Chess();
+    this.newBoard(room);
     room.moves = [];
     room.result = '*';
     room.termination = 'ongoing';
@@ -307,6 +322,7 @@ export class RoomManager {
       clock,
       rematch: room.rematch ?? null,
       gameNo: room.gameNo ?? 1,
+      ...(room.variant === '960' ? { variant: '960', startFen: room.startFen } : {}),
     };
   }
 
@@ -318,7 +334,7 @@ export class RoomManager {
 
   /** Recupera una sala guardada: rehace la partida jugada a jugada. */
   restore(data) {
-    const chess = new Chess();
+    const chess = createChess(data.variant, data.startFen);
     for (const m of data.moves) chess.move({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), promotion: m.uci[4] || undefined });
     const room = { ...structuredClone(data), chess };
     this.rooms.set(room.code, room);
@@ -360,7 +376,7 @@ export function applyMessage(rooms, seat, msg, newCode) {
     case 'create':
     case 'join':
     case 'rejoin': {
-      const r = msg.t === 'create' ? rooms.create(msg.name, msg.color, newCode, msg.clock)
+      const r = msg.t === 'create' ? rooms.create(msg.name, msg.color, newCode, msg.clock, msg.variant)
         : msg.t === 'join' ? rooms.join(msg.code, msg.name)
         : rooms.rejoin(msg.code, msg.token);
       if (r.error) return { error: r.error, fatal: msg.t === 'rejoin' };
