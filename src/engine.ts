@@ -8,6 +8,8 @@ import { fromUci } from './score';
 export interface SearchResult {
   bestUci: string;
   score?: Score; // desde el punto de vista de las blancas
+  /** Mejores líneas (solo si se pidieron): primera jugada y evaluación. */
+  lines?: { uci: string; score: Score }[];
 }
 
 interface LevelSpec {
@@ -84,30 +86,38 @@ export class Engine {
     });
   }
 
-  private search(fen: string, skill: number, go: string): Promise<SearchResult> {
+  private search(fen: string, skill: number, go: string, multiPv = 1): Promise<SearchResult> {
     return this.enqueue(async () => {
       const side = fen.split(' ')[1] as Color;
+      const lines = new Map<number, { uci: string; score: Score }>();
       this.send(`setoption name Skill Level value ${skill}`);
+      this.send(`setoption name MultiPV value ${multiPv}`);
       this.send(`position fen ${fen}`);
       await this.sync();
       let score: Score | undefined;
       const last = await this.waitFor(go, (l) => l.startsWith('bestmove'), (l) => {
-        // Nos quedamos con la última puntuación de la línea principal.
-        if (!l.startsWith('info') || / multipv [2-9]/.test(l)) return;
+        if (!l.startsWith('info')) return;
         const m = / score (cp|mate) (-?\d+)/.exec(l);
-        if (m && !/ (lowerbound|upperbound)/.test(l)) {
-          score = fromUci(m[1] as 'cp' | 'mate', Number(m[2]), side);
-        }
+        if (!m || / (lowerbound|upperbound)/.test(l)) return;
+        const s = fromUci(m[1] as 'cp' | 'mate', Number(m[2]), side);
+        const k = Number(/ multipv (\d+)/.exec(l)?.[1] ?? 1);
+        // Nos quedamos con la última puntuación de cada línea.
+        if (k === 1) score = s;
+        const pv = / pv (\S+)/.exec(l)?.[1];
+        if (multiPv > 1 && pv) lines.set(k, { uci: pv, score: s });
       });
       const bestUci = last.split(' ')[1];
-      return { bestUci, score };
+      return multiPv > 1 ? { bestUci, score, lines: [...lines.values()] } : { bestUci, score };
     });
   }
 
-  /** Jugada de la IA con la fuerza del nivel (1-8). */
-  play(fen: string, level: number): Promise<SearchResult> {
+  /**
+   * Jugada de la IA con la fuerza del nivel (1-8). Con `lines`, devuelve
+   * también las mejores líneas de la misma búsqueda (para la IA que te conoce).
+   */
+  play(fen: string, level: number, lines = 1): Promise<SearchResult> {
     const spec = LEVELS[Math.min(Math.max(level, 1), LEVELS.length) - 1];
-    return this.search(fen, spec.skill, `go depth ${spec.depth} movetime ${spec.movetime}`);
+    return this.search(fen, spec.skill, `go depth ${spec.depth} movetime ${spec.movetime}`, lines);
   }
 
   /** Evaluación objetiva de una posición (para el registro y el ML). */

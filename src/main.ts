@@ -49,6 +49,7 @@ import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score
 import { computeStats } from './stats';
 import { explainMove, TACTIC_LABEL } from './tactics';
 import { allGames, exportJson, exportPgn, getGame, importGames, saveGame } from './storage';
+import { buildProfile, MIN_PROFILE_MOVES, type PlayerProfile } from './exploit';
 import { MAX_IMPORT_BYTES, parseImport } from './importer';
 import type { Color, GameRecord, MoveRecord } from './types';
 
@@ -120,6 +121,8 @@ const TERMINATION_TEXT: Record<string, string> = {
 
 interface Prefs {
   level?: number;
+  /** IA que te conoce (fase 2b). */
+  exploit?: boolean;
   color?: string;
   mode?: 'ai' | 'human';
   name?: string;
@@ -260,7 +263,7 @@ function renderStatus() {
   const net = og?.net;
   el.meta.textContent = net
     ? `Juegas con ${color} contra ${net.opponentName ?? '…'} · sala ${net.code}`
-    : `Juegas con ${color} · IA nivel ${r.aiLevel}`;
+    : `Juegas con ${color} · IA nivel ${r.aiLevel}${r.aiExploit ? ' que te conoce' : ''}`;
   el.resign.disabled = game.isOver || !!og?.waiting;
   el.summaryBtn.hidden = !game.isOver;
   el.draw.hidden = !og || game.isOver || og.waiting;
@@ -545,6 +548,15 @@ function openSummary(rec: GameRecord) {
       ? 'Precisión: — (la partida se decidió antes de que pudieras jugar)'
       : `Precisión ${rv.accuracy} % en las ${rv.contested} jugadas en que la partida seguía abierta`;
   parts.push(acc);
+  const picked = rec.aiExploit ? rec.moves.filter((m) => m.exploit).length : 0;
+  if (rec.aiExploit) {
+    const note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = picked
+      ? `La IA que te conoce cambió ${picked} ${picked === 1 ? 'jugada' : 'jugadas'} por otra igual de buena que te llevaba a donde sueles fallar.`
+      : 'La IA que te conoce no encontró jugadas igual de buenas que te incomodaran más: jugó como la normal.';
+    parts.push(note);
+  }
   if (rv.analysed < rv.playerMoves) {
     const note = document.createElement('span');
     note.className = 'chip';
@@ -686,10 +698,17 @@ async function startOnline(start: OnlineStart): Promise<string | null> {
   }
 }
 
-function startGame(opts: ConstructorParameters<typeof Game>[2]) {
+/** Tu perfil para la IA que te conoce; solo si la partida lo usa. */
+async function profileFor(opts: ConstructorParameters<typeof Game>[2]): Promise<PlayerProfile | null> {
+  const wants = 'resume' in opts ? opts.resume.aiExploit : opts.exploit;
+  return wants ? buildProfile(await allGames()) : null;
+}
+
+async function startGame(opts: ConstructorParameters<typeof Game>[2]) {
   dropSentInvite();
   game?.dispose();
   review = null;
+  const profile = await profileFor(opts);
   game = new Game(
     engine,
     {
@@ -704,6 +723,7 @@ function startGame(opts: ConstructorParameters<typeof Game>[2]) {
       },
     },
     opts,
+    profile,
   );
   setGame(game);
 }
@@ -728,6 +748,14 @@ el.dlgNew.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener
 function loadPrefs() {
   const p = readPrefs();
   if (p.level) el.level.value = String(p.level);
+  $<HTMLInputElement>('opt-exploit').checked = p.exploit ?? false;
+  void allGames().then((games) => {
+    const n = buildProfile(games).moves;
+    $('exploit-hint').textContent =
+      n >= MIN_PROFILE_MOVES
+        ? `Aprende de ${n} jugadas tuyas ya analizadas. No juega más fuerte que el nivel: juega más incómodo.`
+        : `Aún no te conoce: necesita ${MIN_PROFILE_MOVES} jugadas tuyas analizadas y tiene ${n}. Hasta entonces juega como la IA normal.`;
+  });
   if (p.name) el.netName.value = p.name;
   $<HTMLSelectElement>('net-clock').value = p.clock ?? '';
   const mode = el.dlgNew.querySelector<HTMLInputElement>(`input[name=mode][value="${p.mode ?? 'ai'}"]`);
@@ -774,10 +802,11 @@ el.dlgNew.addEventListener('close', async () => {
   const level = Number(el.level.value);
   const name = el.netName.value.trim();
   const clockPref = $<HTMLSelectElement>('net-clock').value;
-  writePrefs({ level, color: choice, mode: selectedMode(), name, clock: clockPref });
+  const exploit = $<HTMLInputElement>('opt-exploit').checked;
+  writePrefs({ level, color: choice, mode: selectedMode(), name, clock: clockPref, exploit });
   if (action === 'start') {
     const playerColor: Color = choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (choice as Color);
-    startGame({ playerColor, aiLevel: level });
+    await startGame({ playerColor, aiLevel: level, exploit });
     showView('game');
     return;
   }
@@ -845,6 +874,8 @@ async function renderHistory() {
     row('Jugadas rápidas (<5 s)', bucket(s.bySpeed.rapida)),
     row('Jugadas normales (5-20 s)', bucket(s.bySpeed.normal)),
     row('Jugadas pensadas (>20 s)', bucket(s.bySpeed.lenta)),
+    row('Contra la IA normal', bucket(s.byAi.normal)),
+    row('Contra la IA que te conoce', bucket(s.byAi.exploit)),
   );
   for (const [kind, label] of Object.entries(TACTIC_LABEL)) {
     const n = s.tactics[kind as keyof typeof s.tactics];
@@ -2005,7 +2036,7 @@ async function boot() {
     }
   } else if (resume && resume.result === '*' && resume.termination === 'ongoing') {
     try {
-      startGame({ resume });
+      await startGame({ resume });
       resumed = true;
     } catch (err) {
       // Registro ilegible: no bloquear la app; se queda en el historial.

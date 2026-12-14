@@ -54,6 +54,8 @@ export interface PlayerStats {
   /** Dónde fallas más: por fase y por tiempo que tardaste en jugar. */
   byPhase: Record<Phase, Bucket>;
   bySpeed: Record<Speed, Bucket>;
+  /** Tu precisión contra la IA normal y contra la que te conoce (para medir la 2b). */
+  byAi: Record<'normal' | 'exploit', Bucket>;
   /** Veces que cada patrón táctico explicó uno de tus errores. */
   tactics: Record<TacticKind, number>;
 }
@@ -87,10 +89,12 @@ export function computeStats(games: GameRecord[]): PlayerStats {
     repliesBlack: [],
     byPhase: { apertura: { n: 0, accuracy: null }, medio: { n: 0, accuracy: null }, final: { n: 0, accuracy: null } },
     bySpeed: { rapida: { n: 0, accuracy: null }, normal: { n: 0, accuracy: null }, lenta: { n: 0, accuracy: null } },
+    byAi: { normal: { n: 0, accuracy: null }, exploit: { n: 0, accuracy: null } },
     tactics: { 'bad-exchange': 0, uncovered: 0, hanging: 0 },
   };
   const phaseAcc = { apertura: { n: 0, sum: 0 }, medio: { n: 0, sum: 0 }, final: { n: 0, sum: 0 } };
   const speedAcc = { rapida: { n: 0, sum: 0 }, normal: { n: 0, sum: 0 }, lenta: { n: 0, sum: 0 } };
+  const aiAcc = { normal: { n: 0, sum: 0 }, exploit: { n: 0, sum: 0 } };
   let timeSum = 0;
   let lossSum = 0;
   let lossN = 0;
@@ -126,6 +130,11 @@ export function computeStats(games: GameRecord[]): PlayerStats {
         const sp = speedAcc[speedOf(m.timeMs)];
         sp.n++;
         sp.sum += acc;
+        if (g.mode === 'vs-ai') {
+          const ai = aiAcc[g.aiExploit ? 'exploit' : 'normal'];
+          ai.n++;
+          ai.sum += acc;
+        }
       }
       const q = classify(m);
       if (q) s.quality[q]++;
@@ -148,5 +157,6 @@ export function computeStats(games: GameRecord[]): PlayerStats {
   s.repliesBlack = top(replyB);
   s.byPhase = finish(phaseAcc);
   s.bySpeed = finish(speedAcc);
+  s.byAi = finish(aiAcc);
   return s;
 }

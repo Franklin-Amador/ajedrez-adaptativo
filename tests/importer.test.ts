@@ -30,6 +30,16 @@ describe('importar partidas', () => {
     expect(g.pgn).toMatch(/Qxf7# 1-0$/);
   });
 
+  it('conserva la IA que te conoce, el reloj y la derrota por tiempo', () => {
+    const moves = ['e2e4', 'e7e5'].map((u) => mv(u, { exploit: true }));
+    const ai = sanitizeGame(game({ aiExploit: true, moves, result: '*', termination: 'ongoing' }))!;
+    expect(ai.aiExploit).toBe(true);
+    expect(ai.moves.map((m) => m.exploit)).toEqual([undefined, true]); // solo las de la IA
+    const net = sanitizeGame(game({ mode: 'vs-human', aiLevel: 0, aiExploit: true, timeControl: '5+3', result: '0-1', termination: 'timeout', moves: [mv('e2e4')] }))!;
+    expect([net.aiExploit, net.timeControl, net.termination]).toEqual([undefined, '5+3', 'timeout']);
+    expect(sanitizeGame(game({ mode: 'vs-human', aiLevel: 0, timeControl: '5 min' }))!.timeControl).toBeUndefined();
+  });
+
   it('rechaza jugadas ilegales y datos sin sentido', () => {
     expect(sanitizeGame(game({ moves: [mv('e2e5')] }))).toBeNull();
     expect(sanitizeGame(game({ playerColor: 'x' }))).toBeNull();

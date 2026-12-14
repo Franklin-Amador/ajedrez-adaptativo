@@ -162,6 +162,8 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .segmented input:checked + span { border-color: var(--accent); }
 .segmented input:focus-visible + span { outline: 2px solid var(--accent); }
 .level { display: flex; flex-direction: column; gap: 0.5rem; }
+.ai-options { display: flex; flex-direction: column; gap: 0.6rem; }
+.ai-options[hidden] { display: none; }
 .level input { accent-color: var(--accent); width: 100%; }
 .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
 .promo-btn { background: var(--sq-light); padding: 0.25rem; aspect-ratio: 1; }

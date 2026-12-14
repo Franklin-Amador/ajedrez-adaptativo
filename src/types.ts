@@ -30,6 +30,8 @@ export interface MoveRecord {
   bestUci?: string;
   /** Evaluación de la posición después de la jugada. */
   evalAfter?: Score;
+  /** Jugada de la IA que te conoce elegida por tu perfil (no la normal del nivel). */
+  exploit?: boolean;
 }
 
 export type Result = '1-0' | '0-1' | '1/2-1/2' | '*';
@@ -55,6 +57,8 @@ export interface GameRecord {
   playerColor: Color;
   /** Nivel de la IA (0 en partidas contra personas). */
   aiLevel: number;
+  /** IA que te conoce: busca las posiciones donde sueles fallar (fase 2b). */
+  aiExploit?: boolean;
   /** Nombre del rival en partidas contra personas. */
   opponentName?: string;
   /** Código de la sala en partidas contra personas. */

@@ -120,10 +120,17 @@
           <label><input type="radio" name="color" value="random" /><span>Al azar</span></label>
           <label><input type="radio" name="color" value="b" /><span>Negras</span></label>
         </fieldset>
-        <label class="level" id="ai-options">
-          <span>Nivel de la IA: <output id="level-out">3</output> / 8</span>
-          <input id="level" name="level" type="range" min="1" max="8" value="3" />
-        </label>
+        <div id="ai-options" class="ai-options">
+          <label class="level">
+            <span>Nivel de la IA: <output id="level-out">3</output> / 8</span>
+            <input id="level" name="level" type="range" min="1" max="8" value="3" />
+          </label>
+          <label class="toggle">
+            <input id="opt-exploit" type="checkbox" />
+            <span>IA que te conoce: entre jugadas igual de buenas, elige las que te llevan a donde sueles fallar</span>
+          </label>
+          <p id="exploit-hint" class="hint"></p>
+        </div>
         <div id="human-options" class="human-options" hidden>
           <label class="field"><span>Tu nombre</span><input id="net-name" maxlength="24" autocomplete="nickname" placeholder="Jugador" /></label>
           <label class="field"><span>Reloj (cuenta el de quien crea la sala)</span>

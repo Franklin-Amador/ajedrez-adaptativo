@@ -3,6 +3,7 @@
 
 import { Chess, type Move } from 'chess.js';
 import { Engine } from './engine';
+import { chooseMove, type PlayerProfile } from './exploit';
 import { saveGame } from './storage';
 import { SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Result, type Score, type Termination } from './types';
 
@@ -80,7 +81,9 @@ export class Game implements PlayableGame {
   constructor(
     private engine: Engine,
     private events: GameEvents,
-    opts: { playerColor: Color; aiLevel: number } | { resume: GameRecord },
+    opts: { playerColor: Color; aiLevel: number; exploit?: boolean } | { resume: GameRecord },
+    /** Tu perfil, para la IA que te conoce (null: aún no hay datos). */
+    private profile: PlayerProfile | null = null,
   ) {
     if ('resume' in opts) {
       this.record = opts.resume;
@@ -93,6 +96,7 @@ export class Game implements PlayableGame {
         mode: 'vs-ai',
         playerColor: opts.playerColor,
         aiLevel: opts.aiLevel,
+        ...(opts.exploit ? { aiExploit: true } : {}),
         result: '*',
         termination: 'ongoing',
         pgn: '',
@@ -172,9 +176,15 @@ export class Game implements PlayableGame {
       // Primero el análisis objetivo (para el registro), luego la jugada con
       // la fuerza del nivel. Comparten el motor, así que van en serie.
       await this.currentAnalysis;
-      const { bestUci } = await this.engine.play(this.chess.fen(), this.record.aiLevel);
+      const fen = this.chess.fen();
+      const exploit = this.record.aiExploit && this.profile;
+      const found = await this.engine.play(fen, this.record.aiLevel, exploit ? 4 : 1);
       if (this.disposed) return;
-      const move = { from: bestUci.slice(0, 2), to: bestUci.slice(2, 4), promotion: bestUci[4] };
+      const pick = exploit
+        ? chooseMove(this.profile, fen, this.record.moves.length + 1, found.bestUci, found.lines ?? [])
+        : { uci: found.bestUci, exploited: false };
+      const bestUci = pick.uci;
+      const move = { from: bestUci.slice(0, 2), to: bestUci.slice(2, 4), promotion: bestUci[4], exploit: pick.exploited };
       // Pausa mínima para que la jugada de la IA no sea instantánea a ojos humanos.
       const wait = 350 - (performance.now() - t0);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -192,12 +202,16 @@ export class Game implements PlayableGame {
     }
   }
 
-  private async applyMove(input: { from: string; to: string; promotion?: string }, by: 'player' | 'engine', timeMs: number) {
+  private async applyMove(
+    input: { from: string; to: string; promotion?: string; exploit?: boolean },
+    by: 'player' | 'engine',
+    timeMs: number,
+  ) {
     const fenBefore = this.chess.fen();
     const analysisBefore = this.currentAnalysis;
     let move: Move;
     try {
-      move = this.chess.move(input);
+      move = this.chess.move({ from: input.from, to: input.to, promotion: input.promotion });
     } catch {
       return; // ilegal: el tablero ya lo impide, esto es solo defensa
     }
@@ -210,6 +224,7 @@ export class Game implements PlayableGame {
       fenBefore,
       timeMs,
     };
+    if (input.exploit) rec.exploit = true;
     this.record.moves.push(rec);
     this.checkEnd();
     this.updatePgn();

@@ -81,6 +81,7 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     if (before) rec.evalBefore = before;
     if (after) rec.evalAfter = after;
     if (typeof m.bestUci === 'string' && UCI_RE.test(m.bestUci)) rec.bestUci = m.bestUci;
+    if (m.exploit === true && rec.by === 'engine') rec.exploit = true;
     moves.push(rec);
   }
 
@@ -109,6 +110,7 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     pgn: pgn.endsWith(result) ? pgn : `${pgn} ${result}`.trim(),
     moves,
   };
+  if (mode === 'vs-ai' && raw.aiExploit === true) game.aiExploit = true;
   const endedAt = isoDate(raw.endedAt);
   if (endedAt) game.endedAt = endedAt;
   if (mode === 'vs-human') {
