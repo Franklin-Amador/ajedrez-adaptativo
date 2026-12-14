@@ -39,26 +39,103 @@ teléfono con dos cuentas reales.
 
 ## Pendiente, por orden
 
+Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
+
 1. ~~Probar las cuentas en el teléfono~~: el usuario confirmó el 2026-12-13
    que crear cuenta y entrar con la llave funcionan en su Pixel 8 Pro.
 2. ~~Confirmar el modo avión~~: confirmado por el usuario el 2026-12-13
    (sin red se juega contra la IA y "Jugar con una persona" se desactiva).
-3. ~~Perfil~~ y 4. ~~Amigos~~: hechos y publicados el 2026-12-13. Falta
-   probarlos en el teléfono con dos cuentas reales. Presencia por consulta periódica, sin
-   Durable Object nuevo: decisión y costes en `docs/ARQUITECTURA.md`.
-   Ideas para después: elegir avatar (enseñar propuestas antes), notificación
-   push de invitaciones con la app cerrada (hoy solo avisa con la app abierta).
+3. ~~Perfil~~: hecho y publicado el 2026-12-13. Banner y estadísticas; el
+   perfil público mínimo vive en D1 y solo lo ven los amigos. Los avatares
+   llegaron después (punto 9).
+4. ~~Amigos~~: hecho y publicado el 2026-12-13. Solicitud por nombre exacto,
+   bloqueo, en línea e invitar a una sala. Presencia por consulta periódica,
+   sin Durable Object nuevo: decisión y costes en `docs/ARQUITECTURA.md`.
+   Hoy la invitación solo avisa con la app abierta (ver punto 11).
 5. **Decidir Workers Builds**: publicar solo al hacer push a `main`
    (compilación `npm test && npx vite build`, despliegue `npx wrangler deploy`).
-   Lo configura el usuario en el panel de Cloudflare; aún sin decidir.
-6. ~~IA que explota el perfil (2b), reloj y revancha, límite en las salas~~ y
-   7. ~~avatares~~ (el usuario eligió los emblemas, opción C de
-   `docs/propuestas/avatares.html`): **publicados el 2026-12-14** (migración
-   `0003_avatar` en remoto, `npm run deploy` versión `f61a0431`, push hasta
-   `27cc7ec`). Falta probar el reloj y la revancha en el teléfono con dos
-   personas, y medir la IA que te conoce con partidas reales. La 2b hay que medirla con partidas reales: si tras unas cuantas
-   la precisión contra ella no baja frente a la normal, subir el margen o
-   el peso del perfil en `src/exploit.ts`.
+   Lo configura el usuario en el panel de Cloudflare; aún sin decidir. Ojo: con
+   esto cada push publica sin preguntar, y las migraciones de D1 siguen siendo
+   a mano y **antes** del push que las necesita.
+6. ~~IA que te conoce (fase 2b)~~: publicada el 2026-12-14. Perfil de tus
+   errores en `src/exploit.ts` y, entre las 4 mejores líneas del motor, la
+   jugada igual de sana (≤ 30 cp peor) que te deja donde fallas. Se ajusta
+   con datos reales en el punto 13.
+7. ~~Reloj y revancha~~: publicados el 2026-12-14. El servidor manda en el
+   reloj (alarma del Durable Object); la revancha reutiliza la sala con los
+   colores cambiados. Falta probarlos en el teléfono (punto 10).
+8. ~~Límite de intentos en las salas~~: publicado el 2026-12-14. `/ws` admite
+   20 conexiones por minuto e IP, con el mismo `AUTH_LIMIT` y clave `rooms:`.
+9. ~~Avatares~~: publicados el 2026-12-14. El usuario eligió los emblemas
+   (opción C de `docs/propuestas/avatares.html`): 4 libres y 4 por logro.
+   Migración `0003_avatar` aplicada en remoto, versión `f61a0431`.
+10. **Probar en el teléfono con otra persona** (lo hace el usuario; no hay
+    que programar). Lista de comprobación, con dos teléfonos y dos cuentas:
+    - Sala con reloj 3+2: el reloj baja igual en los dos y suma el incremento.
+    - Bloquear la pantalla 30 s en tu turno y volver: el tiempo siguió
+      corriendo (lo lleva el servidor) y la partida sigue.
+    - Pasar de wifi a datos a mitad de partida: se reconecta sola.
+    - Dejar caer la bandera: el otro gana "por tiempo" sin tener que mover.
+    - Pedir y aceptar la revancha: empieza otra con los colores cambiados y
+      las dos partidas salen por separado en el historial.
+    - Invitar desde Amigos y entrar desde el aviso.
+    - Cambiar el avatar en un teléfono y ver que llega al otro dispositivo de
+      la misma cuenta tras sincronizar.
+    Si algo falla, anotar qué teléfono, navegador y en qué paso.
+11. **Aviso de invitación con la app cerrada (notificaciones push).** Hoy un
+    amigo solo se entera si tiene la app abierta. Plan:
+    - Web Push estándar con claves VAPID: la pública va en la app y la privada
+      como secreto de Wrangler (`npx wrangler secret put`; es un recurso nuevo:
+      pedir permiso antes).
+    - Migración `0004`: tabla de suscripciones (cuenta, endpoint, claves,
+      fecha), varias por cuenta (un teléfono y un PC), borradas al cerrar
+      sesión, al borrar la cuenta o cuando el servicio de push diga que ya no
+      vale.
+    - Avisos **sin contenido**: el Worker solo "toca el timbre" y el service
+      worker consulta `/api/friends/poll` para saber qué pasa. Así no hay que
+      cifrar el mensaje (solo firmar el JWT de VAPID con WebCrypto) y el
+      servicio de push no ve nombres.
+    - El permiso de notificaciones se pide solo cuando el usuario lo activa
+      en Amigos, nunca al abrir la app.
+    - Al tocar la notificación se abre la app con la invitación puesta.
+    - Límites: en iPhone solo funciona con la app instalada en la pantalla de
+      inicio (iOS 16.4+). Coste: cabe en el plan gratuito.
+    - Pruebas: firma VAPID y limpieza de suscripciones en `tests/`, y prueba
+      real en el Pixel 8 Pro con la app cerrada.
+12. **Partidas por correspondencia (asíncronas).** Cada uno juega cuando
+    puede; encaja con "jugar en cualquier momento" mejor que el reloj. Plan:
+    - Al crear la partida (solo con amigos y con cuenta), un plazo por jugada
+      en lugar de reloj: 1, 3 o 7 días. Si se acaba, pierde quien no movió
+      (la misma alarma del Durable Object que ya usa el reloj).
+    - Migración: tabla que une cuentas y salas (código, blancas, negras, a
+      quién le toca, plazo, última jugada) para ver tus partidas desde
+      cualquier dispositivo; hoy la sala solo se recuerda en el
+      `localStorage` del dispositivo que la creó.
+    - La sala no caduca a las 24 h mientras la partida siga viva (hoy la
+      alarma la borra por inactividad).
+    - Interfaz: "Mis partidas en curso" con varias a la vez (hoy la app solo
+      tiene una partida actual), marcando en cuáles te toca.
+    - Con el punto 11, notificación "te toca"; sin él, solo se ve al abrir
+      la app. Por eso conviene hacer el 11 primero.
+    - Sin marcas de calidad mientras dura (sería ayuda), igual que en red.
+13. **Ajustar la IA que te conoce con datos reales** (cuando haya unas 15-20
+    partidas contra ella). Plan:
+    - Comparar en Historial "Contra la IA normal" y "Contra la IA que te
+      conoce", al mismo nivel. Si tu precisión no baja al menos 2-3 puntos,
+      no se está notando.
+    - Mirar en los resúmenes cuántas jugadas cambió por partida: si casi
+      nunca cambia, subir `SOUND_MARGIN` (30 → 50 cp) en `src/exploit.ts`; si
+      cambia mucho pero no te cuesta más, el perfil no acierta y hay que
+      revisar los rasgos de `featuresOf`.
+    - Para analizarlo a fondo, exportar el JSON del historial y revisarlo en
+      el PC.
+
+**Descartado por ahora** (y por qué):
+- *Emparejar con desconocidos por nivel*: con pocos jugadores no habría
+  rival, y exigiría calcular las estadísticas en el servidor para que nadie
+  haga trampa (hoy el perfil público es autodeclarado).
+- *Modelo de IA entrenado con tus partidas (fase 2c)*: no hay datos
+  suficientes para que mejore a la 2b; se reconsidera con miles de jugadas.
 
 ## Reglas de trabajo con el usuario
 
