@@ -86,6 +86,25 @@ const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
  * local del teléfono: se admite hasta un día por delante o por detrás de la
  * fecha UTC del servidor (husos horarios), y nada más viejo que lo que se guarda.
  */
+const nextDay = (day) => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * Racha de cada fila (ordenadas por día): si está resuelto, los días seguidos
+ * resueltos que acaban ese día; si se rindió, los que acababan el anterior.
+ */
+export function dailyStreaks(rows) {
+  const out = [];
+  let prevDay = null;
+  let run = 0; // racha que acaba en prevDay (0 si ese día no se resolvió)
+  for (const r of rows) {
+    const before = prevDay && nextDay(prevDay) === r.day ? run : 0;
+    run = r.solved ? before + 1 : 0;
+    out.push(r.solved ? run : before);
+    prevDay = r.day;
+  }
+  return out;
+}
+
 export function cleanDaily(body, now) {
   const list = body?.results;
   if (!Array.isArray(list) || list.length > MAX_DAILY_BATCH) return null;
@@ -232,10 +251,18 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
           ),
         );
       const { results: rows } = await env.DB.prepare(
-        'SELECT day, attempts, solved FROM daily WHERE user_id = ? AND day >= ? ORDER BY day',
+        'SELECT day, attempts, solved, streak FROM daily WHERE user_id = ? AND day >= ? ORDER BY day',
       )
         .bind(user.id, utcDay(now - DAILY_KEEP_DAYS * DAY_MS))
         .all();
+      // Recalcula la racha guardada; solo se escriben las filas que cambian.
+      const streaks = dailyStreaks(rows.map((r) => ({ day: r.day, solved: r.solved === 1 })));
+      const changed = rows.flatMap((r, i) =>
+        r.streak === streaks[i]
+          ? []
+          : [env.DB.prepare('UPDATE daily SET streak = ? WHERE user_id = ? AND day = ?').bind(streaks[i], user.id, r.day)],
+      );
+      if (changed.length) await env.DB.batch(changed);
       return json({ results: rows.map((r) => ({ day: r.day, attempts: r.attempts, solved: r.solved === 1 })) });
     },
 
@@ -256,7 +283,8 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
         .run();
       const { results: rel } = await env.DB.prepare(
         `SELECT u.username, f.status, f.requested_by, p.last_seen, pr.banner, pr.avatar,
-           d.day AS daily_day, d.attempts AS daily_attempts, d.solved AS daily_solved
+           d.day AS daily_day, d.attempts AS daily_attempts, d.solved AS daily_solved,
+           d.streak AS daily_streak
          FROM friendships f
          JOIN users u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END
          LEFT JOIN presence p ON p.user_id = u.id
@@ -293,8 +321,10 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
             banner: r.banner ?? 'amanecer',
             avatar: r.avatar ?? 'brote',
             online: r.last_seen != null && now - r.last_seen < ONLINE_MS,
-            // Su último reto: la app lo compara con su propia fecha.
-            daily: r.daily_day ? { day: r.daily_day, attempts: r.daily_attempts, solved: r.daily_solved === 1 } : null,
+            // Su último reto y su racha: la app los compara con su propia fecha.
+            daily: r.daily_day
+              ? { day: r.daily_day, attempts: r.daily_attempts, solved: r.daily_solved === 1, streak: r.daily_streak }
+              : null,
           })),
         incoming: rel.filter((r) => r.status === 'pending' && r.requested_by !== me.id).map((r) => r.username),
         outgoing: rel.filter((r) => r.status === 'pending' && r.requested_by === me.id).map((r) => r.username),

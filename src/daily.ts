@@ -21,6 +21,8 @@ export interface DailyResult {
   day: string;
   attempts: number;
   solved: boolean;
+  /** Racha que calcula el servidor (solo llega en lo de los amigos). */
+  streak?: number;
 }
 
 const KEY = 'ajedrez.daily';
@@ -118,6 +120,16 @@ export function currentStreak(all: Record<string, DailyEntry>, today = dayKey())
     day = addDays(day, -1);
   }
   return n;
+}
+
+/**
+ * Racha viva de un amigo a partir de su último resultado (0 si se cortó).
+ * Un día con el reto sin hacer o rendido no la corta hasta que acaba.
+ */
+export function liveStreak(last: DailyResult | null | undefined, today = dayKey()): number {
+  if (!last?.streak) return 0;
+  if (last.day >= today) return last.streak; // hoy (o mañana en otro huso)
+  return last.day === addDays(today, -1) && last.solved ? last.streak : 0;
 }
 
 /** La racha más larga de siempre. */

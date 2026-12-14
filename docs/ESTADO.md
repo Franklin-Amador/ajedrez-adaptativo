@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (reto diario publicado). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (llama de racha y práctica libre, sin publicar). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -30,8 +30,17 @@ trabajo.
 | Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
 | Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
 | Reto diario | Un mate al día igual para todos (1500 de Lichess, CC0, en `public/puzzles.json`), semana y racha, 3 logros, resultado en D1 que ven los amigos, y tus mates perdidos comprobados con Stockfish |
+| Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 
-Pruebas: `npm test` (121, incluidas las del reto diario y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (128, incluidas las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+
+**Llama de racha y práctica libre hechas el 2026-12-14, sin publicar.**
+Probadas en local con dos cuentas: la llama en la lista de amigos, en el
+perfil propio y del amigo y en «Tus amigos hoy» (los tres niveles); la
+práctica con acierto, saltar y cambio de longitud. Para publicarlas hace
+falta, por este orden y con permiso: aplicar la migración `0005_racha` en
+remoto, `npm run deploy` y push. Hasta que un amigo vuelva a abrir la app con
+la versión nueva, su racha guardada vale 0 y no se le ve la llama.
 
 **Reto diario publicado el 2026-12-14** (migración `0004_reto` aplicada en
 remoto y versión `8d83a817`; propuesta B de `docs/propuestas/reto.html`).
@@ -95,7 +104,7 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     - Web Push estándar con claves VAPID: la pública va en la app y la privada
       como secreto de Wrangler (`npx wrangler secret put`; es un recurso nuevo:
       pedir permiso antes).
-    - Migración `0005`: tabla de suscripciones (cuenta, endpoint, claves,
+    - Migración `0006`: tabla de suscripciones (cuenta, endpoint, claves,
       fecha), varias por cuenta (un teléfono y un PC), borradas al cerrar
       sesión, al borrar la cuenta o cuando el servicio de push diga que ya no
       vale.
@@ -138,10 +147,12 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     - Para analizarlo a fondo, exportar el JSON del historial y revisarlo en
       el PC.
 
-14. **Recompensa por racha del reto** (un avatar o banner que se gana con
-    la racha). Necesita maqueta y que el usuario elija antes de dibujarlo.
-15. **Práctica libre**: resolver más problemas de la colección fuera del reto
-    del día. Se dejó fuera de la primera versión.
+14. ~~Recompensa por racha del reto~~: hecha el 2026-12-14. El usuario eligió
+    la llama junto al nombre (C) entre avatar, banner y llama
+    (`docs/propuestas/racha.html`); el avatar y el banner quedan dibujados ahí
+    por si un día se quieren.
+15. ~~Práctica libre~~: hecha el 2026-12-14, dentro de la tarjeta del reto
+    (P1), con su propio lote de problemas.
 
 **Descartado por ahora** (y por qué):
 - *Emparejar con desconocidos por nivel*: con pocos jugadores no habría

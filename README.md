@@ -156,12 +156,26 @@ lo resolvió, la tarjeta lo dice.
 - **Mates perdidos**: debajo del reto, las posiciones de tus partidas donde
   tenías mate y jugaste otra cosa. Aquí cada jugada la comprueba Stockfish
   (hay muchas formas de dar mate).
+- **Llama de racha**: con 2 días seguidos o más, una llamita con el número sale
+  junto a tu nombre en tu perfil, en la lista de amigos de los demás y en «Tus
+  amigos hoy». Gris hasta 6 días, dorada desde 7, encendida desde 30. Se apaga
+  si pasa un día entero sin resolverlo. El servidor guarda la racha de cada
+  resultado (migración `0005_racha.sql`) para no recorrer el historial en cada
+  consulta de amigos.
+- **Práctica libre**: con el reto de hoy hecho, el botón de la tarjeta pasa a
+  «Practicar más mates». Eliges mate en 1, 2, 3 o 4 y vas de más fácil a más
+  difícil; cuenta los resueltos y los aciertos seguidos a la primera (sin fallo
+  ni pista). Usa un lote aparte, `public/practice.json` (2000 problemas, 86 KB
+  comprimidos), **sin ningún problema del reto**: si no, estarías resolviendo
+  por adelantado los retos de los próximos años. El progreso se queda en el
+  teléfono.
 
 Para regenerar los problemas (el archivo de Lichess pesa 311 MB y no va en el
 repositorio):
 
 ```
 zstd -dc lichess_db_puzzle.csv.zst | node scripts/make_puzzles.mjs > public/puzzles.json
+zstd -dc lichess_db_puzzle.csv.zst | node scripts/make_puzzles.mjs --practica > public/practice.json
 ```
 
 ## Perfil y amigos
@@ -235,6 +249,7 @@ src/
   friends.ts   amigos: API y consulta periódica (presencia e invitaciones)
   puzzle.ts    problemas de mate: comprobar jugadas, pista y mates perdidos
   daily.ts     reto diario: fecha, resultados guardados, racha y semana
+  practice.ts  práctica libre: orden, progreso y aciertos seguidos
   update.ts    aviso de versión nueva
 server/
   rooms.js     salas: lógica pura, valida jugadas con chess.js
@@ -250,6 +265,7 @@ public/
   engine/      Stockfish 19 lite single-thread (GPLv3)
   sw.js        service worker (sin conexión)
   puzzles.json problemas del reto diario (Lichess, CC0)
+  practice.json problemas de la práctica libre, ninguno del reto
 scripts/make_icons.py   genera los iconos PNG
 scripts/make_puzzles.mjs  elige los problemas del reto desde el CSV de Lichess
 ```
@@ -264,6 +280,6 @@ GPL-3.0-or-later (texto completo en [LICENSE](LICENSE)), por incluir Stockfish.
 M. Costalba, J. Kiiski, G. Linscott y colaboradores. Su código fuente está en
 esos repositorios. El diseño, las piezas y el resto del código son propios.
 
-`public/puzzles.json` son problemas de la
+`public/puzzles.json` y `public/practice.json` son problemas de la
 [base de datos de problemas de Lichess](https://database.lichess.org/#puzzles),
 publicada como dominio público (CC0); la app lo indica bajo cada problema.

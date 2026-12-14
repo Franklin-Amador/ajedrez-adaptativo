@@ -3,10 +3,11 @@ import { Chess } from 'chess.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { evaluate } from '../src/achievements';
 import {
-  addDays, bestStreak, currentStreak, dayKey, EPOCH, loadDaily, mergeRemote, puzzleIndex, saveEntry, week,
+  addDays, bestStreak, currentStreak, dayKey, EPOCH, liveStreak, loadDaily, mergeRemote, puzzleIndex, saveEntry, week,
   type DailyEntry,
 } from '../src/daily';
 import { fromRow, missedMates, PuzzleRun, type Puzzle, type PuzzleRow } from '../src/puzzle';
+import { loadPractice, nextRow, recordPractice, rowMate, savePractice } from '../src/practice';
 import type { GameRecord, MoveRecord } from '../src/types';
 
 beforeEach(() => {
@@ -175,13 +176,79 @@ describe('calendario del reto', () => {
   });
 });
 
+describe('racha de un amigo', () => {
+  const today = '2026-12-14';
+  it('sigue viva hoy y si resolvió ayer; si no, se apagó', () => {
+    expect(liveStreak({ day: today, attempts: 1, solved: true, streak: 5 }, today)).toBe(5);
+    // Hoy se rindió: la de ayer sigue viva hasta que acabe el día.
+    expect(liveStreak({ day: today, attempts: 3, solved: false, streak: 4 }, today)).toBe(4);
+    expect(liveStreak({ day: '2026-12-13', attempts: 1, solved: true, streak: 9 }, today)).toBe(9);
+    expect(liveStreak({ day: '2026-12-13', attempts: 2, solved: false, streak: 9 }, today)).toBe(0);
+    expect(liveStreak({ day: '2026-12-12', attempts: 1, solved: true, streak: 9 }, today)).toBe(0);
+    // En otro huso ya es mañana.
+    expect(liveStreak({ day: '2026-12-15', attempts: 1, solved: true, streak: 2 }, today)).toBe(2);
+    // Una versión vieja del servidor no manda racha.
+    expect(liveStreak({ day: today, attempts: 1, solved: true }, today)).toBe(0);
+    expect(liveStreak(null, today)).toBe(0);
+  });
+});
+
+describe('práctica libre', () => {
+  const row = (id: string, mate: number, rating: number): PuzzleRow => [
+    id, '8/8/8/8/8/8/8/8 w - - 0 1', 'a1a2', Array.from({ length: mate * 2 - 1 }, () => 'a2a3').join(' '), rating,
+  ];
+  const rows = [row('a', 1, 700), row('b', 2, 800), row('c', 1, 900), row('d', 2, 1000)];
+
+  it('avanza en orden dentro de cada longitud y vuelve a empezar', () => {
+    let st = loadPractice();
+    expect(st.mate).toBe(2);
+    expect(nextRow(rows, st, 1)?.[0]).toBe('a');
+    st = recordPractice(st, 1, 'clean');
+    expect(nextRow(rows, st, 1)?.[0]).toBe('c');
+    expect(nextRow(rows, st, 2)?.[0]).toBe('b'); // las otras longitudes no se mueven
+    st = recordPractice(st, 1, 'skip');
+    expect(nextRow(rows, st, 1)?.[0]).toBe('a');
+    expect(rowMate(rows[1])).toBe(2);
+  });
+
+  it('cuenta resueltos y aciertos seguidos a la primera', () => {
+    let st = loadPractice();
+    st = recordPractice(st, 2, 'clean');
+    st = recordPractice(st, 2, 'clean');
+    expect([st.run, st.best, st.solved[2]]).toEqual([2, 2, 2]);
+    st = recordPractice(st, 3, 'solved'); // con fallo o pista: cuenta, pero corta la racha
+    expect([st.run, st.best, st.solved[3]]).toEqual([0, 2, 1]);
+    st = recordPractice(st, 3, 'fail');
+    expect([st.solved[3], st.pos[3]]).toEqual([1, 2]);
+    savePractice(st);
+    expect(loadPractice()).toEqual(st);
+  });
+
+  it('un guardado roto empieza de cero', () => {
+    localStorage.setItem('ajedrez.practice', '{"mate":7,"pos":{"1":-3},"run":"x"');
+    expect(loadPractice()).toMatchObject({ mate: 2, run: 0, pos: { 1: 0 } });
+  });
+});
+
 describe('archivo de problemas', () => {
   const rows = JSON.parse(readFileSync(new URL('../public/puzzles.json', import.meta.url), 'utf8')) as PuzzleRow[];
+  const practice = JSON.parse(readFileSync(new URL('../public/practice.json', import.meta.url), 'utf8')) as PuzzleRow[];
+
+  it('la práctica no adelanta ningún reto y va de más fácil a más difícil', () => {
+    const daily = new Set(rows.map((r) => r[0]));
+    expect(practice.length).toBeGreaterThanOrEqual(1000);
+    expect(practice.filter((r) => daily.has(r[0]))).toEqual([]);
+    expect(new Set(practice.map((r) => r[0])).size).toBe(practice.length);
+    for (let i = 1; i < practice.length; i++) {
+      const [a, b] = [practice[i - 1], practice[i]];
+      expect(rowMate(a) < rowMate(b) || (rowMate(a) === rowMate(b) && a[4] <= b[4]), b[0]).toBe(true);
+    }
+  });
 
   it('todos son mates correctos de 1 a 4 jugadas, sin repetir', () => {
     expect(rows.length).toBeGreaterThanOrEqual(1000);
     expect(new Set(rows.map((r) => r[0])).size).toBe(rows.length);
-    for (const row of rows) {
+    for (const row of [...rows, ...practice]) {
       const p = fromRow(row);
       expect(p.mate).toBeGreaterThanOrEqual(1);
       expect(p.mate).toBeLessThanOrEqual(4);
@@ -190,5 +257,5 @@ describe('archivo de problemas', () => {
       for (const u of p.solution) c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
       expect(c.isCheckmate(), row[0]).toBe(true);
     }
-  });
+  }, 30_000); // unos 3500 problemas con chess.js
 });

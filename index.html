@@ -32,6 +32,7 @@
             <span class="dc-go-text"><strong id="dc-go-title">Resolver el reto</strong><small id="dc-go-info"></small></span>
             <span aria-hidden="true">›</span>
           </button>
+          <button id="dc-today" class="dc-link" type="button" hidden>Ver el reto de hoy y a tus amigos ›</button>
           <button id="dc-missed" class="dc-link" type="button" hidden></button>
         </section>
         <button id="m-ai" class="play-card main" type="button">
@@ -169,12 +170,14 @@
           <button id="rv-exit" type="button">Salir del repaso</button>
         </div>
         <div id="puzzle-bar" class="puzzle-bar" hidden>
+          <div id="pz-mates" class="pz-mates" role="group" aria-label="Longitud del mate" hidden></div>
           <p id="pz-kicker" class="meta"></p>
           <h2 id="pz-title" class="pz-title"></h2>
           <p id="pz-sub" class="meta"></p>
           <p id="pz-msg" class="pz-msg" role="status" hidden></p>
           <div id="pz-tools" class="actions">
             <button id="pz-hint" class="ghost" type="button">Pista</button>
+            <button id="pz-skip" class="ghost" type="button" hidden>Saltar</button>
             <button id="pz-giveup" class="ghost danger" type="button">Rendirme</button>
           </div>
           <div id="pz-done" class="pz-done" hidden>

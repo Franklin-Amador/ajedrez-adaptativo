@@ -56,7 +56,16 @@ import { MAX_IMPORT_BYTES, parseImport } from './importer';
 import type { Color, GameRecord, MoveRecord } from './types';
 import { watchUpdates } from './update';
 import { fromRow, missedMates, PuzzleRun, type MissedMate, type Puzzle, type PuzzleRow } from './puzzle';
-import { currentStreak, dayKey, loadDaily, markMissedDone, missedDone, puzzleIndex, saveEntry, week } from './daily';
+import {
+  loadPractice,
+  MATE_LENS,
+  nextRow,
+  recordPractice,
+  savePractice,
+  type MateLen,
+  type PracticeOutcome,
+} from './practice';
+import { currentStreak, dayKey, liveStreak, loadDaily, markMissedDone, missedDone, puzzleIndex, saveEntry, week } from './daily';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -1614,7 +1623,25 @@ function statsLine(st: PublicProfile['stats']): string {
 }
 
 /** Tarjeta con banner, avatar (emblema), nombre y resumen. Sin HTML del usuario. */
-function profileCard(name: string, banner: string, avatar: string, line: string, online?: boolean): HTMLElement {
+const FLAME_SVG =
+  '<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M6 .5C7.5 3 10.5 5 10.5 8.8a4.5 4.5 0 0 1-9 0C1.5 6.6 3 5.2 4 4.4c0 1.7.8 2.8 2 3C6.6 5 5.2 3 6 .5z" fill="currentColor"/></svg>';
+
+/** Llama de racha del reto junto a un nombre: desde 2 días; dorada desde 7, encendida desde 30. */
+function flame(n: number): HTMLElement[] {
+  if (n < 2) return [];
+  const el = document.createElement('span');
+  el.className = `flame ${n >= 30 ? 'hot' : n >= 7 ? 'gold' : ''}`;
+  el.innerHTML = FLAME_SVG; // SVG fijo
+  el.append(String(n));
+  el.title = `${n} días seguidos resolviendo el reto`;
+  return [el];
+}
+
+function friendStreak(username: string): number {
+  return liveStreak(poller.state?.friends.find((f) => f.username === username)?.daily);
+}
+
+function profileCard(name: string, banner: string, avatar: string, line: string, online?: boolean, streak = 0): HTMLElement {
   const card = document.createElement('div');
   card.className = 'pcard';
   card.innerHTML = bannerSvg(banner); // SVG generado aquí
@@ -1626,6 +1653,7 @@ function profileCard(name: string, banner: string, avatar: string, line: string,
   const n = document.createElement('p');
   n.className = 'pcard-name';
   n.textContent = name;
+  n.append(...flame(streak));
   if (online !== undefined) {
     const dot = document.createElement('span');
     dot.className = `presence ${online ? 'on' : 'off'}`;
@@ -1682,7 +1710,7 @@ async function renderMyProfile() {
   } catch {
     // Sin IndexedDB: el perfil se ve igual, sin números.
   }
-  $('pf-card').replaceChildren(profileCard(user ?? 'Tú', banner, avatar, statsLine(st)));
+  $('pf-card').replaceChildren(profileCard(user ?? 'Tú', banner, avatar, statsLine(st), undefined, currentStreak(loadDaily())));
   const done = achievements.filter((a) => a.done).map((a) => a.id);
   $('pf-stats').replaceChildren(...statTiles(st, done.length));
   $('pf-ach').replaceChildren(...achStrip(done));
@@ -1893,8 +1921,9 @@ function renderFriends() {
         f.online,
         f.avatar ?? 'brote',
       );
-      // Ya hizo el reto de hoy.
       const status = row.querySelector('.friend-name small');
+      status?.before(...flame(liveStreak(f.daily)));
+      // Ya hizo el reto de hoy.
       if (status && f.daily?.day === dayKey() && f.daily.solved) {
         const tag = document.createElement('span');
         tag.className = 'fr-daily';
@@ -2096,7 +2125,9 @@ async function openFriend(username: string) {
     return;
   }
   const since = new Date(p.memberSince).toLocaleDateString('es', { month: 'long', year: 'numeric' });
-  $('fp-card').replaceChildren(profileCard(p.username, p.banner, p.avatar ?? 'brote', statsLine(p.stats), p.online));
+  $('fp-card').replaceChildren(
+    profileCard(p.username, p.banner, p.avatar ?? 'brote', statsLine(p.stats), p.online, friendStreak(p.username)),
+  );
   $('fp-stats').replaceChildren(...statTiles(p.stats, p.achievements.length, ['Juega desde', since]));
   $('fp-ach').replaceChildren(...achStrip(p.achievements));
   const after = async (fn: () => Promise<unknown>, text: string) => {
@@ -2135,7 +2166,10 @@ $<HTMLFormElement>('fr-form').addEventListener('submit', (ev) => {
 
 // --- Reto diario y mates perdidos ------------------------------------------------
 
-type PuzzleCtx = { kind: 'daily'; day: string } | { kind: 'missed'; missed: MissedMate };
+type PuzzleCtx =
+  | { kind: 'daily'; day: string }
+  | { kind: 'missed'; missed: MissedMate }
+  | { kind: 'practice'; mate: MateLen };
 
 interface PuzzleView {
   run: PuzzleRun;
@@ -2154,6 +2188,7 @@ interface PuzzleView {
 
 let pz: PuzzleView | null = null;
 let puzzleRows: PuzzleRow[] | null = null;
+let practiceRows: PuzzleRow[] | null = null;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const sideName = (c: Color) => (c === 'w' ? 'blancas' : 'negras');
@@ -2168,6 +2203,16 @@ async function loadPuzzleRows(): Promise<PuzzleRow[]> {
     puzzleRows = (await res.json()) as PuzzleRow[];
   }
   return puzzleRows;
+}
+
+/** El lote de la práctica libre (public/practice.json), aparte del reto. */
+async function loadPracticeRows(): Promise<PuzzleRow[]> {
+  if (!practiceRows) {
+    const res = await fetch('./practice.json');
+    if (!res.ok) throw new Error('No se pudieron cargar los problemas.');
+    practiceRows = (await res.json()) as PuzzleRow[];
+  }
+  return practiceRows;
 }
 
 async function dailyPuzzle(day: string): Promise<Puzzle> {
@@ -2187,6 +2232,7 @@ function friendsOnDay(day: string) {
     name: f.username,
     avatar: f.avatar ?? 'brote',
     result: f.daily?.day === day ? f.daily : null,
+    streak: liveStreak(f.daily),
   }));
 }
 
@@ -2217,17 +2263,17 @@ async function renderDailyCard() {
   const chip = $('dc-streak');
   chip.hidden = !streak;
   chip.textContent = daysText(streak);
-  const go = $('dc-go');
   const done = entry?.status === 'ok' || entry?.status === 'fail';
-  go.classList.toggle('done', done);
+  $('dc-today').hidden = !done;
   const solvedFriends = friendsOnDay(day).filter((f) => f.result?.solved).length;
   const friendsText = solvedFriends ? `${solvedFriends} ${solvedFriends === 1 ? 'amigo ya lo hizo' : 'amigos ya lo hicieron'}` : '';
-  if (entry?.status === 'ok') {
-    $('dc-go-title').textContent = `Resuelto en ${timesText(entry.attempts)}`;
-    $('dc-go-info').textContent = friendsText || 'Mañana, otro reto';
-  } else if (entry?.status === 'fail') {
-    $('dc-go-title').textContent = 'Hoy te rendiste';
-    $('dc-go-info').textContent = 'Mañana, otro reto';
+  if (done) {
+    // Con el de hoy hecho, la tarjeta lleva a la práctica libre.
+    $('dc-go-title').textContent = 'Practicar más mates';
+    $('dc-go-info').textContent =
+      entry.status === 'fail'
+        ? 'Hoy: te rendiste'
+        : `Hoy: resuelto ${entry.attempts === 1 ? 'a la primera' : `en ${timesText(entry.attempts)}`}`;
   } else {
     const puzzle = await dailyPuzzle(day).catch(() => null);
     $('dc-go-title').textContent = puzzle ? `Resolver: mate en ${puzzle.mate}` : 'Resolver el reto';
@@ -2255,6 +2301,21 @@ async function openDaily() {
   else if (entry?.status === 'fail') run.gaveUp = true;
   else saveEntry(day, { id: puzzle.id, attempts: run.attempts, status: 'run' });
   startPuzzle(run, { kind: 'daily', day });
+}
+
+async function openPractice(mate?: MateLen) {
+  let rows: PuzzleRow[];
+  try {
+    rows = await loadPracticeRows();
+  } catch {
+    showToast('No se pudo cargar la práctica. Prueba con conexión.', null);
+    return;
+  }
+  const st = loadPractice();
+  const m = mate ?? st.mate;
+  if (st.mate !== m) savePractice({ ...st, mate: m });
+  const row = nextRow(rows, st, m);
+  if (row) startPuzzle(new PuzzleRun(fromRow(row)), { kind: 'practice', mate: m });
 }
 
 async function openMissed(skip?: string) {
@@ -2300,9 +2361,38 @@ function renderPuzzle() {
   });
 
   const daily = ctx.kind === 'daily';
-  $('pz-kicker').textContent = daily
-    ? `Reto del ${new Date(`${ctx.day}T12:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}`
-    : `Mate perdido · ${new Date(ctx.missed.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} contra ${ctx.missed.rival}`;
+  const practice = ctx.kind === 'practice' ? loadPractice() : null;
+  $('pz-kicker').textContent =
+    ctx.kind === 'daily'
+      ? `Reto del ${new Date(`${ctx.day}T12:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}`
+      : ctx.kind === 'missed'
+        ? `Mate perdido · ${new Date(ctx.missed.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} contra ${ctx.missed.rival}`
+        : [
+            'Práctica libre',
+            run.puzzle.rating ? `dificultad ${run.puzzle.rating}` : '',
+            practice?.run ? `${practice.run} ${practice.run === 1 ? 'acierto' : 'seguidos'}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+  const mates = $('pz-mates');
+  mates.hidden = !practice;
+  if (practice && ctx.kind === 'practice')
+    mates.replaceChildren(
+      ...MATE_LENS.map((m) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = m === ctx.mate ? 'on' : '';
+        b.disabled = p.busy;
+        b.setAttribute('aria-pressed', String(m === ctx.mate));
+        b.innerHTML = `Mate en ${m}<small>${practice.solved[m]}</small>`; // solo números
+        b.title = `${practice.solved[m]} resueltos`;
+        b.setAttribute('aria-label', `Mate en ${m}, ${practice.solved[m]} resueltos`);
+        b.onclick = () => {
+          if (!pz?.busy) void openPractice(m);
+        };
+        return b;
+      }),
+    );
   $('pz-title').textContent = `Mate en ${run.puzzle.mate}`;
   $('pz-sub').textContent = run.solved
     ? `Resuelto en ${timesText(run.attempts)}`
@@ -2322,17 +2412,27 @@ function renderPuzzle() {
   $('pz-tools').hidden = run.over;
   $<HTMLButtonElement>('pz-hint').disabled = !canMove || !run.expected();
   $<HTMLButtonElement>('pz-giveup').disabled = p.busy;
+  $('pz-giveup').textContent = practice ? 'Ver solución' : 'Rendirme';
+  $('pz-skip').hidden = !practice;
+  $<HTMLButtonElement>('pz-skip').disabled = p.busy;
   $('pz-done').hidden = !run.over;
   $('pz-week').hidden = !daily;
-  $('pz-credit').hidden = !daily;
+  $('pz-credit').hidden = ctx.kind === 'missed';
   if (daily) renderWeek($('pz-week'), ctx.day);
   if (!run.over) return;
 
   // Resultado.
   $('pz-new-ach').replaceChildren(...(p.fresh.length ? [newAchievementsBlock(p.fresh)] : []));
   const streakBox = $('pz-streak');
-  streakBox.hidden = !daily;
-  if (daily) {
+  streakBox.hidden = ctx.kind === 'missed';
+  if (practice) {
+    const n = practice.run;
+    $('pz-streak-n').textContent = n ? String(n) : '';
+    $('pz-streak-n').hidden = !n;
+    $('pz-streak-text').textContent = n
+      ? `${n === 1 ? 'acierto' : 'aciertos seguidos'} a la primera. Tu mejor: ${practice.best}.`
+      : `Sin fallos ni pista, suma a tu racha de aciertos. Tu mejor: ${practice.best}.`;
+  } else if (daily) {
     const n = currentStreak(loadDaily(), ctx.day);
     $('pz-streak-n').textContent = n ? String(n) : '';
     $('pz-streak-n').hidden = !n;
@@ -2353,12 +2453,12 @@ function renderPuzzle() {
         const r = document.createElement('small');
         r.className = f.result?.solved ? 'ok' : '';
         r.textContent = !f.result ? 'aún no' : f.result.solved ? timesText(f.result.attempts) : 'se rindió';
-        li.append(av, f.name, r);
+        li.append(av, f.name, ...flame(f.streak), r);
         return li;
       }),
   );
   $<HTMLButtonElement>('pz-solution').disabled = !!p.show;
-  $('pz-next').hidden = daily || !p.more;
+  $('pz-next').hidden = daily || (ctx.kind === 'missed' && !p.more);
 }
 
 async function puzzleMove(from: string, to: string) {
@@ -2414,6 +2514,9 @@ async function finishPuzzle(p: PuzzleView, solved: boolean) {
         .finally(() => poller.kick());
       scheduleSync(); // perfil público con los logros nuevos
     }
+  } else if (p.ctx.kind === 'practice') {
+    const outcome: PracticeOutcome = !solved ? 'fail' : run.attempts === 1 ? 'clean' : 'solved';
+    savePractice(recordPractice(loadPractice(), p.ctx.mate, outcome));
   } else {
     const id = p.ctx.missed.id;
     if (solved) markMissedDone(id);
@@ -2452,7 +2555,17 @@ async function showSolution() {
   }
 }
 
-$('dc-go').addEventListener('click', () => void openDaily());
+$('dc-go').addEventListener('click', () => {
+  const s = loadDaily()[dayKey()]?.status;
+  void (s === 'ok' || s === 'fail' ? openPractice() : openDaily());
+});
+$('dc-today').addEventListener('click', () => void openDaily());
+$('pz-skip').addEventListener('click', () => {
+  const p = pz;
+  if (!p || p.busy || p.ctx.kind !== 'practice' || p.run.over) return;
+  savePractice(recordPractice(loadPractice(), p.ctx.mate, 'skip'));
+  void openPractice(p.ctx.mate);
+});
 $('dc-missed').addEventListener('click', () => void openMissed());
 $('pz-hint').addEventListener('click', () => {
   const p = pz;
@@ -2467,7 +2580,11 @@ $('pz-giveup').addEventListener('click', () => {
   if (pz && !pz.busy) void finishPuzzle(pz, false).then(() => void showSolution());
 });
 $('pz-solution').addEventListener('click', () => void showSolution());
-$('pz-next').addEventListener('click', () => void openMissed(pz?.ctx.kind === 'missed' ? pz.ctx.missed.id : undefined));
+$('pz-next').addEventListener('click', () => {
+  const ctx = pz?.ctx;
+  if (ctx?.kind === 'practice') void openPractice(ctx.mate);
+  else void openMissed(ctx?.kind === 'missed' ? ctx.missed.id : undefined);
+});
 $('pz-close').addEventListener('click', () => exitPuzzle(true));
 
 // --- Arranque ----------------------------------------------------------------

@@ -1,0 +1,334 @@
+<!doctype html>
+<!-- Propuestas de recompensa por racha y práctica libre (2026-12-14), pendientes
+     de que el usuario elija. Maquetas con los colores reales de la app, no la app.
+     El avatar y el banner se dibujan aquí con el mismo código que irá a
+     src/avatars.ts y src/banners.ts si se eligen. -->
+<html lang="es"><meta charset="utf-8"><title>Racha y práctica: propuestas</title>
+<style>
+:root{--bg:#13191c;--surface:#1d2a2f;--surface-2:#26363c;--text:#ecebe4;--muted:#9fb0b3;--accent:#e0a458;--sq-dark:#6f8f88;--sq-light:#e6dcc6;--ok:#5dcaa5;--bad:#e07a6a}
+*{box-sizing:border-box}
+body{background:#0c1012;color:var(--text);font-family:system-ui,sans-serif;margin:24px}
+h1{font-size:22px;margin:0 0 4px}
+h1.part{margin-top:46px;padding-top:24px;border-top:1px solid #26363c}
+.intro{color:var(--muted);font-size:13px;margin:0 0 26px;max-width:980px;line-height:1.5}
+.opt{display:flex;gap:26px;align-items:flex-start;margin-bottom:40px;flex-wrap:wrap}
+.desc{width:270px}
+.desc h2{font-size:17px;margin:0 0 6px}.desc h2 span{color:var(--accent)}
+.desc p{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 8px}
+.desc ul{color:var(--muted);font-size:12.5px;line-height:1.5;margin:0;padding-left:18px}
+.cap{font-size:11.5px;color:var(--muted);margin:0 0 6px;text-align:center}
+.phone{width:310px;height:660px;background:var(--bg);border-radius:32px;border:8px solid #000;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:22px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;padding:4px 18px 0;flex:none}
+.scroll{flex:1;overflow:hidden;padding:10px 14px;display:flex;flex-direction:column;gap:11px}
+.scroll>*{flex:none}
+.ico{width:46px;height:46px;border-radius:10px;background:var(--sq-dark);flex:none;display:flex;align-items:center;justify-content:center}
+.ico svg{width:34px;height:34px}
+.btn{border-radius:14px;background:var(--surface);display:flex;align-items:center;gap:12px;padding:11px}
+.btn b{display:block;font-size:14.5px}.btn small{color:var(--muted);font-size:11.5px}
+.big{border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:3px}
+.big b{font-size:17px}.big small{font-size:12px}
+.primary{background:var(--accent);color:#1b1408}.primary small{color:#4a3415}.primary .ico{background:#f3c98d}
+.tabbar{height:60px;background:var(--surface);display:flex;justify-content:space-around;align-items:center;border-top:1px solid #0006;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--muted)}
+.tab svg{width:22px;height:22px}
+.tab.on{color:var(--accent)}
+.board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:8px;overflow:hidden}
+.board i{display:block;position:relative;aspect-ratio:1}
+.board i.last::after{content:"";position:absolute;inset:0;background:#e0a45855}
+.board svg{width:100%;height:100%;display:block;position:relative;z-index:2}
+.chip{font-size:11px;background:var(--surface-2);color:var(--muted);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.chip.hot{background:#3a2a17;color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.muted{color:var(--muted)}
+.week{display:flex;justify-content:space-between;gap:4px}
+.day{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;color:var(--muted)}
+.day i{width:26px;height:26px;border-radius:50%;border:2px solid var(--surface-2);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;color:#1b1408}
+.day i.done{background:var(--accent);border-color:var(--accent)}
+.day i.miss{border-color:#3a4a50;color:#3a4a50}
+.friend{display:flex;align-items:center;gap:9px;font-size:13.5px;background:var(--surface-2);border-radius:12px;padding:8px 10px}
+.friend .av{width:34px;height:34px;border-radius:50%;flex:none;overflow:hidden}
+.friend .who{display:flex;flex-direction:column;gap:1px;font-weight:600}
+.friend .who small{font-weight:400;color:var(--muted);font-size:11.5px}
+.friend .act{margin-left:auto;background:var(--surface);border-radius:9px;padding:6px 10px;font-size:12px}
+.section{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.toolbar{display:flex;gap:8px}
+.toolbar div{flex:1;background:var(--surface-2);border-radius:10px;text-align:center;padding:10px 0;font-size:13px;font-weight:600}
+.toolbar .go{background:var(--accent);color:#1b1408}
+/* perfil */
+.banner{width:100%;height:96px;display:block;border-radius:14px}
+.prof-head{position:relative;margin-bottom:26px}
+.prof-head .bigav{position:absolute;left:14px;bottom:-26px;width:66px;height:66px;border-radius:50%;border:4px solid var(--bg);overflow:hidden}
+.prof-name{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{background:var(--surface);border-radius:12px;padding:8px;text-align:center}
+.stats b{display:block;font-size:17px}.stats small{color:var(--muted);font-size:11px}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pick div{aspect-ratio:1;border-radius:50%;overflow:hidden;position:relative}
+.pick div.sel{outline:3px solid var(--accent);outline-offset:2px}
+.pick div.lock::after{content:"";position:absolute;inset:0;background:#000a}
+.newach{border:1px solid #e0a45866;background:#2a2114;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.45}
+.newach b{color:var(--accent);font-size:11px;letter-spacing:.05em}
+/* insignia de racha */
+.flame{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:700;border-radius:999px;padding:1px 7px 1px 5px;vertical-align:middle}
+.flame svg{width:11px;height:13px}
+.flame.t1{color:var(--muted);background:#26363c}
+.flame.t2{color:#1b1408;background:var(--accent)}
+.flame.t3{color:#1b1408;background:linear-gradient(90deg,#f2c98a,#e0a458);box-shadow:0 0 0 2px #e0a45855,0 0 10px #e0a45888}
+.big-num{font-size:34px;font-weight:800;color:var(--accent);line-height:1}
+.mates{display:flex;gap:6px}
+.mates span{flex:1;text-align:center;border-radius:10px;padding:7px 0;font-size:12.5px;font-weight:600;background:var(--surface-2);color:var(--muted)}
+.mates span.on{background:var(--accent);color:#1b1408}
+.mates span small{display:block;font-weight:400;font-size:10.5px;opacity:.8}
+.note{max-width:980px;background:#1a2326;border-left:3px solid var(--accent);padding:10px 14px;border-radius:6px;font-size:13px;color:var(--muted);line-height:1.5;margin:0 0 28px}
+.note b{color:var(--text)}
+</style>
+
+<h1>1 · Recompensa por racha</h1>
+<p class="intro">Hoy la racha del reto solo da logros. Tres ideas para que se note más; <b>se pueden
+combinar</b> (por ejemplo, A + B, o las tres). A y B son premios que se quedan para siempre, como
+los avatares y banners que ya tienes; C es una marca que solo dura mientras no rompas la racha, y es
+la única que ven tus amigos sin abrir tu perfil.</p>
+
+<!-- ============ A ============ -->
+<div class="opt">
+<div class="desc">
+<h2><span>A</span> · Avatar «Escalera de siete»</h2>
+<p>Un peón que llega arriba de una escalera de siete peldaños, uno por día. Se desbloquea con el
+logro <b>Semana redonda</b> (7 días seguidos), como los otros avatares por logro.</p>
+<ul><li>Al conseguirlo, el resultado del reto avisa de lo que has desbloqueado.</li>
+<li>El servidor ya comprueba que un avatar bloqueado venga con su logro: solo hay que añadirlo a la lista.</li></ul>
+</div>
+<div><p class="cap">Resuelto el 7.º día</p>
+<div class="phone"><div class="status"><span>9:43</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="spread"><span style="font-weight:600">‹ Inicio</span></div>
+  <div class="board" data-board="pz2" style="width:78%;align-self:center"></div>
+  <div><b style="font-size:19px">Mate en 2</b><div class="muted" style="font-size:12.5px">Resuelto a la primera</div></div>
+  <div class="newach"><b>¡LOGRO CONSEGUIDO!</b><br>Semana redonda: 7 retos seguidos.<br><span class="row" style="gap:8px;margin-top:6px"><span data-avatar="escalera" style="width:34px;height:34px;border-radius:50%;overflow:hidden;display:inline-block;flex:none"></span>Desbloqueas el avatar <b style="color:var(--text);font-size:12.5px;letter-spacing:0">Escalera de siete</b></span></div>
+  <div class="row"><div class="big-num">7</div><div class="muted" style="font-size:12.5px">días seguidos.<br>Mañana, otro reto.</div></div>
+  <div class="toolbar"><div>Ver solución</div><div class="go">Listo</div></div>
+</div></div></div>
+<div><p class="cap">Elegirlo en Tú</p>
+<div class="phone"><div class="status"><span>9:44</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="section">Avatar</div>
+  <div class="pick" id="pick"></div>
+  <div class="muted" style="font-size:12px;text-align:center">Escalera de siete · logro Semana redonda</div>
+  <div style="display:flex;justify-content:center;margin-top:8px"><div data-avatar="escalera" style="width:150px;height:150px;border-radius:50%;overflow:hidden"></div></div>
+</div>
+<div class="tabbar"><div class="tab" data-t="n">Jugar</div><div class="tab" data-t="r">Historial</div><div class="tab" data-t="p">Amigos</div><div class="tab on" data-t="k">Tú</div></div>
+</div></div>
+</div>
+
+<!-- ============ B ============ -->
+<div class="opt">
+<div class="desc">
+<h2><span>B</span> · Banner «Treinta faroles»</h2>
+<p>Una noche con una guirnalda de treinta faroles sobre una muralla de torres: un farol por día.
+Se desbloquea con <b>Un mes sin fallar</b> (30 días seguidos). Es el premio difícil: el banner es
+lo más grande de tu perfil y lo que ven tus amigos al abrirlo.</p>
+<ul><li>Mismo mecanismo que los banners por logro de ahora.</li></ul>
+</div>
+<div><p class="cap">Tu perfil (en Tú, y lo que ve un amigo)</p>
+<div class="phone"><div class="status"><span>9:44</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="prof-head"><span data-banner="faroles"></span><div class="bigav" data-avatar="escalera"></div></div>
+  <div class="prof-name">cami <span class="flame t3" data-flame>31</span></div>
+  <div class="muted" style="font-size:12px;margin-top:-6px">La marca junto al nombre es la opción C</div>
+  <div class="stats"><div><b>48</b><small>partidas</small></div><div><b>27·6·15</b><small>G·T·P</small></div><div><b>81 %</b><small>precisión</small></div></div>
+  <div class="section">Banner</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><span data-banner="faroles" data-sm style="outline:3px solid var(--accent);outline-offset:2px;border-radius:10px;overflow:hidden"></span><span data-banner="amanecer" data-sm style="border-radius:10px;overflow:hidden"></span></div>
+</div>
+<div class="tabbar"><div class="tab" data-t="n">Jugar</div><div class="tab" data-t="r">Historial</div><div class="tab" data-t="p">Amigos</div><div class="tab on" data-t="k">Tú</div></div>
+</div></div>
+<div><p class="cap">El banner, más grande</p>
+<div style="width:600px;max-width:90vw"><span data-banner="faroles" data-wide></span></div>
+</div>
+</div>
+
+<!-- ============ C ============ -->
+<div class="opt">
+<div class="desc">
+<h2><span>C</span> · Llama de racha junto al nombre</h2>
+<p>Mientras tengas racha, una llamita con el número sale junto a tu nombre: en tu perfil, en la
+lista de amigos de los demás y en «Tus amigos hoy». Cambia con la racha: gris de 2 a 6 días,
+dorada desde 7, encendida desde 30. <b>Si fallas un día, se apaga</b>: es lo que empuja a volver.</p>
+<ul><li>El servidor la calcula de los resultados que ya guarda: sin tabla nueva.</li>
+<li>Se ve de un vistazo quién lleva racha, sin abrir perfiles.</li>
+<li>Con un día sin hacer no se apaga hasta que acaba ese día (la de ayer sigue viva hoy).</li></ul>
+</div>
+<div><p class="cap">Lista de amigos</p>
+<div class="phone"><div class="status"><span>9:45</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <h3 style="margin:0;font-size:20px">Amigos</h3>
+  <div class="muted" style="font-size:12.5px">2 de 3 amigos en línea</div>
+  <div class="section">Amigos (3)</div>
+  <div class="friend"><div class="av" data-avatar="faro"></div><div class="who"><span>dani <span class="flame t3" data-flame>34</span></span><small>en línea · reto ✓</small></div><span class="act">Invitar</span></div>
+  <div class="friend"><div class="av" data-avatar="luna"></div><div class="who"><span>ana <span class="flame t2" data-flame>9</span></span><small>en línea</small></div><span class="act">Invitar</span></div>
+  <div class="friend"><div class="av" data-avatar="brote"></div><div class="who"><span>beto <span class="flame t1" data-flame>3</span></span><small>hace 2 h · reto ✓</small></div><span class="act">Perfil</span></div>
+  <div class="section" style="margin-top:10px">Los tres niveles</div>
+  <div class="row" style="justify-content:space-around"><span class="flame t1" data-flame>4</span><span class="flame t2" data-flame>12</span><span class="flame t3" data-flame>45</span></div>
+  <div class="row muted" style="justify-content:space-around;font-size:11px"><span>2-6 días</span><span>7-29</span><span>30 o más</span></div>
+</div>
+<div class="tabbar"><div class="tab" data-t="n">Jugar</div><div class="tab" data-t="r">Historial</div><div class="tab on" data-t="p">Amigos</div><div class="tab" data-t="k">Tú</div></div>
+</div></div>
+</div>
+
+<h1 class="part">2 · Práctica libre</h1>
+<p class="intro">Resolver más mates cuando quieras, aparte del reto del día. Eliges la longitud (mate en
+1, 2, 3 o 4) y vas encadenando problemas. Sin intentos ni racha diaria: una racha de <b>aciertos
+seguidos</b> y cuántos llevas de cada tipo. Lo que cambia entre las dos opciones es <b>dónde se
+entra</b>.</p>
+<p class="note"><b>Un detalle importante:</b> los 1500 problemas del reto son el calendario de los próximos
+4 años. Si la práctica los usara, te estarías resolviendo por adelantado los retos que tus amigos aún
+no han visto. Por eso la práctica tendría <b>su propio lote</b> de unos 2000 problemas que nunca saldrán
+como reto (unos 90 KB comprimidos, también sin conexión). Los resultados de la práctica se quedan en
+el teléfono: no hay nada que comparar con los amigos.</p>
+
+<!-- ============ P1 ============ -->
+<div class="opt">
+<div class="desc">
+<h2><span>P1</span> · Dentro de la tarjeta del reto</h2>
+<p>Cuando ya has hecho el reto de hoy, el botón de la tarjeta pasa a ser «Practicar más mates». La
+pestaña Jugar no crece: la práctica es el «después» del reto.</p>
+<ul><li>Antes de hacer el reto no se ofrece: primero el del día.</li>
+<li>Los mates perdidos siguen en su enlace de debajo.</li></ul>
+</div>
+<div><p class="cap">Jugar, con el reto ya hecho</p>
+<div class="phone"><div class="status"><span>9:50</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="big" style="background:var(--surface);gap:12px">
+    <div class="spread"><b>Reto de hoy</b><span class="chip hot">7 días seguidos</span></div>
+    <div class="week"><div class="day"><i class="done">✓</i>L</div><div class="day"><i class="done">✓</i>M</div><div class="day"><i class="done">✓</i>X</div><div class="day"><i class="done">✓</i>J</div><div class="day"><i class="done">✓</i>V</div><div class="day"><i class="done">✓</i>S</div><div class="day"><i class="done">✓</i>D</div></div>
+    <div class="btn primary" style="justify-content:space-between"><div><b>Practicar más mates</b><small>Hoy: resuelto a la primera</small></div><span style="font-size:20px">›</span></div>
+    <div style="font-size:12.5px;color:var(--accent)">2 mates que se te escaparon · Practicar ›</div>
+  </div>
+  <div class="big primary" style="min-height:118px;justify-content:flex-end"><div class="ico" data-p="n" style="margin-bottom:auto"></div><b>Contra la IA</b><small>Nivel 4 · análisis de cada jugada</small></div>
+  <div class="big" style="background:var(--surface);min-height:118px;justify-content:flex-end"><div class="ico" data-p="p" style="margin-bottom:auto"></div><b>Contra una persona</b><small class="muted">Crea una sala o únete con un código</small></div>
+</div>
+<div class="tabbar"><div class="tab on" data-t="n">Jugar</div><div class="tab" data-t="r">Historial</div><div class="tab" data-t="p">Amigos</div><div class="tab" data-t="k">Tú</div></div>
+</div></div>
+<div><p class="cap">La práctica (igual en P1 y P2)</p>
+<div class="phone"><div class="status"><span>9:51</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="spread"><span style="font-weight:600">‹ Inicio</span><span class="chip hot">4 seguidos</span></div>
+  <div class="mates"><span>Mate en 1<small>12</small></span><span class="on">Mate en 2<small>23</small></span><span>Mate en 3<small>5</small></span><span>Mate en 4<small>0</small></span></div>
+  <div class="board" data-board="pz"></div>
+  <div><b style="font-size:19px">Mate en 2</b><div class="muted" style="font-size:12.5px">Juegan blancas · dificultad 1680</div></div>
+  <div class="toolbar"><div>Pista</div><div>Saltar</div><div>Ver solución</div></div>
+</div></div></div>
+</div>
+
+<!-- ============ P2 ============ -->
+<div class="opt">
+<div class="desc">
+<h2><span>P2</span> · Tarjeta propia en Jugar</h2>
+<p>Una tarjeta «Práctica de mates» debajo de «Contra una persona», con los cuatro tipos a la vista:
+tocas «Mate en 3» y empiezas directamente. Siempre disponible, hayas hecho el reto o no.</p>
+<ul><li>Más visible, pero la pestaña Jugar ya pide desplazarse en teléfonos pequeños.</li>
+<li>Puede quitar protagonismo al reto del día.</li></ul>
+</div>
+<div><p class="cap">Jugar, desplazado hacia abajo</p>
+<div class="phone"><div class="status"><span>9:50</span><span>●●● 87 %</span></div>
+<div class="scroll" style="justify-content:flex-end">
+  <div class="big primary" style="min-height:110px;justify-content:flex-end"><div class="ico" data-p="n" style="margin-bottom:auto"></div><b>Contra la IA</b><small>Nivel 4 · análisis de cada jugada</small></div>
+  <div class="big" style="background:var(--surface);min-height:110px;justify-content:flex-end"><div class="ico" data-p="p" style="margin-bottom:auto"></div><b>Contra una persona</b><small class="muted">Crea una sala o únete con un código</small></div>
+  <div class="big" style="background:var(--surface);gap:10px">
+    <div class="spread"><div class="row"><div class="ico" data-p="q" style="width:38px;height:38px"></div><div><b style="font-size:16px">Práctica de mates</b><br><small class="muted">40 resueltos · mejor racha 9</small></div></div></div>
+    <div class="mates"><span>Mate en 1</span><span>Mate en 2</span><span>Mate en 3</span><span>Mate en 4</span></div>
+  </div>
+</div>
+<div class="tabbar"><div class="tab on" data-t="n">Jugar</div><div class="tab" data-t="r">Historial</div><div class="tab" data-t="p">Amigos</div><div class="tab" data-t="k">Tú</div></div>
+</div></div>
+</div>
+
+<script>
+const CREAM='#f6ead2';
+const P={
+  k:'<path d="M36 82q2-19 8-30h12q6 11 8 30z"/><path d="M37 49q0-18 13-21q13 3 13 21z"/><path d="M47 28v-7h-6v-6h6V8h6v7h6v6h-6v7z"/>',
+  q:'<path d="M32 82q3-20 10-30h16q7 10 10 30z"/><path d="M30 52l6-26 8 16 6-22 6 22 8-16 6 26z"/>',
+  r:'<path d="M34 82l3-30h26l3 30z"/><path d="M32 52V30h8v7h6v-7h8v7h6v-7h8v22z"/>',
+  b:'<path d="M36 82q3-20 9-28h10q6 8 9 28z"/><path d="M50 18q14 12 12 28q-2 9-12 9q-10 0-12-9q-2-16 12-28z"/>',
+  n:'<path d="M34 82q0-16 8-26l-8-4q-2-12 10-22l4-10 5 8q17 2 19 24q2 18-2 30z"/>',
+  p:'<path d="M36 82q3-18 9-24h10q6 6 9 24z"/><circle cx="50" cy="40" r="12"/>'
+};
+const icon=t=>`<svg viewBox="0 0 100 100"><g fill="${CREAM}" stroke="#2a1f16" stroke-width="4" stroke-linejoin="round">${P[t]}</g></svg>`;
+document.querySelectorAll('[data-p]').forEach(e=>e.innerHTML=icon(e.dataset.p));
+document.querySelectorAll('[data-t]').forEach(e=>{const c=e.classList.contains('on')?'#e0a458':'#9fb0b3';e.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 100 100"><g fill="${c}">${P[e.dataset.t]}</g></svg>`)});
+
+// ---- Avatares: los cuatro libres copiados de src/avatars.ts y el nuevo ----
+const KNIGHT='<path d="M34 82q0-16 8-26l-8-4q-2-12 10-22l4-10 5 8q17 2 19 24q2 18-2 30z"/><circle cx="47" cy="34" r="2.6" fill="#141a2e"/>';
+const rays=[-62,-38,-14,14,38,62].map(a=>`<path d="M50 38L${50+Math.sin(a*Math.PI/180)*46} ${38-Math.cos(a*Math.PI/180)*46}" stroke="#e0a458" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`).join('');
+// Escalera de siete: un peldaño por día, del verde del tablero al dorado; el peón arriba.
+const STEP_COLORS=['#4f6f69','#5f7f72','#748b6f','#8f936a','#ad9662','#c99a5a','#e0a458'];
+const stairs=STEP_COLORS.map((c,i)=>`<rect x="${16+i*9.5}" y="${86-(i+1)*6.5}" width="9.5" height="${(i+1)*6.5}" fill="${c}"/>`).join('');
+const AV={
+  brote:{bg:'#2f6b55',art:`<path d="M36 84q3-18 9-24h10q6 6 9 24z" fill="${CREAM}"/><circle cx="50" cy="44" r="11" fill="${CREAM}"/><path d="M50 33q-2-10 6-17q10-3 14 2q-6 9-20 15z" fill="#9fe1cb"/><path d="M50 33q0-8-9-12q-7 1-8 6q7 6 17 6z" fill="#5dcaa5"/>`},
+  faro:{bg:'#1f2a3a',art:`<circle cx="50" cy="38" r="30" fill="#e0a458" opacity=".12"/><circle cx="50" cy="38" r="20" fill="#e0a458" opacity=".14"/>${rays}<path d="M38 84l3-36h18l3 36z" fill="${CREAM}"/><path d="M36 48V30h6v5h5v-5h6v5h5v-5h6v18z" fill="${CREAM}"/><rect x="45" y="56" width="10" height="7" rx="2" fill="#e0a458"/><path d="M41 70h18" stroke="#1f2a3a" stroke-width="3"/>`},
+  cometa:{bg:'#141a2e',art:`<path d="M10 74L44 52M14 84L46 62M6 62L40 46" stroke="#e0a458" stroke-width="3" stroke-linecap="round" opacity=".7"/><g transform="translate(14 4) scale(.84)" fill="${CREAM}">${KNIGHT}</g><circle cx="80" cy="18" r="2" fill="${CREAM}"/><circle cx="20" cy="22" r="1.5" fill="${CREAM}"/>`},
+  luna:{bg:'#3a3550',art:`<circle cx="50" cy="50" r="40" fill="#4a4466"/><path d="M38 86q3-20 8-28h8q5 8 8 28z" fill="${CREAM}"/><path d="M50 16q15 12 13 29q-2 10-13 10q-11 0-13-10q-2-17 13-29z" fill="${CREAM}"/><path d="M56 26a10 10 0 1 0 2 16a8 8 0 1 1-2-16z" fill="#3a3550"/>`},
+  escalera:{bg:'#22323f',art:`${stairs}<g transform="translate(52.5 0.4) scale(.5)" fill="${CREAM}"><path d="M36 82q3-18 9-24h10q6 6 9 24z"/><circle cx="50" cy="40" r="12"/></g><path d="M62 9l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5-4.5-2 4.5-2z" fill="#f2c98a"/><path d="M48 30l1.2 2.6 2.6 1.2-2.6 1.2-1.2 2.6-1.2-2.6-2.6-1.2 2.6-1.2z" fill="#f2c98a"/><circle cx="30" cy="40" r="1.4" fill="${CREAM}" opacity=".6"/><circle cx="40" cy="26" r="1" fill="${CREAM}" opacity=".5"/>`}
+};
+const avatarSvg=id=>`<svg viewBox="0 0 100 100" style="width:100%;height:100%;display:block"><rect width="100" height="100" fill="${AV[id].bg}"/>${AV[id].art}</svg>`;
+document.querySelectorAll('[data-avatar]').forEach(e=>e.innerHTML=avatarSvg(e.dataset.avatar));
+document.getElementById('pick').innerHTML=['brote','faro','cometa','luna','escalera','brote','faro','luna'].map((id,i)=>`<div class="${i===4?'sel':i>4?'lock':''}">${avatarSvg(id)}</div>`).join('');
+
+// ---- Banners: «Amanecer» (de src/banners.ts) y el nuevo «Treinta faroles» ----
+const W=600,H=150;
+function seeded(seed){return()=>(seed=(seed*1664525+1013904223)>>>0)/2**32}
+const pawn=(x,y,s,c)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="${c}"><circle cx="0" cy="-22" r="7"/><path d="M-9 0l4-13h10l4 13z"/><rect x="-11" y="0" width="22" height="4" rx="2"/></g>`;
+function amanecer(){let s=`<rect width="${W}" height="${H}" fill="#f2c98a"/><circle cx="430" cy="105" r="62" fill="#f7e2b3"/><circle cx="430" cy="105" r="44" fill="#fbecc9"/>`;
+  s+=`<path d="M0 105Q120 80 250 100T600 92V150H0z" fill="#d9875a"/><path d="M0 125Q160 105 330 122T600 115V150H0z" fill="#a8553a"/>`;
+  for(const [x,y,k] of [[90,108,1],[150,104,.8],[520,96,.9],[560,98,.7]]) s+=pawn(x,y,k,'#5a2e22');return s}
+// Treinta faroles: guirnalda de 30 faroles (uno por día) sobre una muralla de torres, de noche.
+function faroles(){
+  const rnd=seeded(30);
+  let s=`<defs><radialGradient id="fg"><stop offset="0" stop-color="#f2c98a" stop-opacity=".55"/><stop offset="1" stop-color="#f2c98a" stop-opacity="0"/></radialGradient></defs>`;
+  s+=`<rect width="${W}" height="${H}" fill="#151d30"/><circle cx="470" cy="24" r="13" fill="#e8e1cc" opacity=".9"/><circle cx="476" cy="20" r="11.5" fill="#151d30"/>`;
+  for(let i=0;i<60;i++) s+=`<circle cx="${rnd()*W}" cy="${rnd()*60}" r="${rnd()*1.1+.3}" fill="#cfd6e6" opacity="${.3+rnd()*.5}"/>`;
+  // la cuerda: dos tramos colgantes
+  const q=(t,a,b,c)=>(1-t)**2*a+2*(1-t)*t*b+t*t*c;
+  s+=`<path d="M-10 22Q150 78 300 30Q450 78 610 22" fill="none" stroke="#3b4660" stroke-width="1.5"/>`;
+  for(let i=0;i<30;i++){
+    const half=i<15, t=((i%15)+.5)/15;
+    const x=half?q(t,-10,150,300):q(t,300,450,610), y=half?q(t,22,78,30):q(t,30,78,22);
+    const c=i%3===2?'#fbecc9':'#e0a458';
+    s+=`<circle cx="${x}" cy="${y+9}" r="13" fill="url(#fg)"/><path d="M${x} ${y}v3" stroke="#3b4660" stroke-width="1.2"/><rect x="${x-4}" y="${y+3}" width="8" height="11" rx="3" fill="${c}"/><rect x="${x-3}" y="${y+2}" width="6" height="2" fill="#5a4630"/>`;
+  }
+  // muralla con almenas y torres
+  let wall='M0 150V112';
+  for(let x=0;x<W;x+=24) wall+=`H${x+12}V104H${x+18}V112H${x+24}`;
+  s+=`<path d="${wall}V150z" fill="#0f1524"/>`;
+  for(const [x,h] of [[60,64],[235,72],[395,60],[545,68]]){
+    const top=150-h; s+=`<path d="M${x-20} 150V${top}h8v-9h8v9h8v-9h8v9h8V150z" fill="#0f1524"/><rect x="${x-4}" y="${top+18}" width="8" height="12" rx="4" fill="#e0a458" opacity=".85"/>`;
+  }
+  return s;
+}
+const BN={amanecer,faroles};
+document.querySelectorAll('[data-banner]').forEach(e=>{
+  const st=e.hasAttribute('data-wide')?'width:100%;height:auto;border-radius:14px':e.hasAttribute('data-sm')?'width:100%;height:56px':'width:100%;height:96px;border-radius:14px';
+  e.style.display='block';
+  e.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" style="${st};display:block">${BN[e.dataset.banner]()}</svg>`;
+});
+
+// ---- Llama de racha ----
+const FLAME='<svg viewBox="0 0 12 14"><path d="M6 .5C7.5 3 10.5 5 10.5 8.8a4.5 4.5 0 0 1-9 0C1.5 6.6 3 5.2 4 4.4c0 1.7.8 2.8 2 3C6.6 5 5.2 3 6 .5z" fill="currentColor"/></svg>';
+document.querySelectorAll('[data-flame]').forEach(e=>e.insertAdjacentHTML('afterbegin',FLAME));
+
+// ---- Tableros (problema real de la colección de Lichess, CC0) ----
+const SQ=s=>[8-+s[1],s.charCodeAt(0)-97];
+const boards={
+  pz:{pos:['q.....nr','.ppknQpp','...p....','.P..p...','....P...','B.PP.b..','B.....PP','.....K..'],last:['e8','d7']},
+  pz2:{pos:['q..k.Qnr','.pp.n.pp','...pB...','.P..p...','....P...','B.PP.b..','......PP','.....K..'],last:['f7','f8']}
+};
+function drawBoard(el,{pos,last=[]}){
+  const lastSq=last.map(SQ).map(([r,c])=>r*8+c);
+  let h='';pos.forEach((row,r)=>[...row].forEach((ch,c)=>{const i=r*8+c;const bg=(r+c)%2?'var(--sq-dark)':'var(--sq-light)';let inner='';
+    if(ch!=='.'){const w=ch===ch.toUpperCase();inner=`<svg viewBox="0 0 100 100"><g fill="${w?'#fbf6ea':'#2b2b33'}" stroke="${w?'#2a2622':'#f0e9da'}" stroke-width="5" stroke-linejoin="round">${P[ch.toLowerCase()]}</g></svg>`}
+    h+=`<i class="${lastSq.includes(i)?'last':''}" style="background:${bg}">${inner}</i>`}));
+  el.innerHTML=h;
+}
+document.querySelectorAll('[data-board]').forEach(el=>drawBoard(el,boards[el.dataset.board]));
+</script>
+</html>

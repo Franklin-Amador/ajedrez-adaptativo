@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ACHIEVEMENT_IDS, AVATAR_UNLOCKS, BANNER_UNLOCKS, ONLINE_MS, cleanProfile } from '../worker/social.js';
+import { ACHIEVEMENT_IDS, AVATAR_UNLOCKS, BANNER_UNLOCKS, ONLINE_MS, cleanProfile, dailyStreaks } from '../worker/social.js';
 import { FakeAuthenticator, client, fakeD1, register } from './api-helpers.js';
 
 let env;
@@ -257,6 +257,37 @@ describe('reto diario', () => {
     expect((await client(env, () => t).call('POST', '/api/daily', { results: [] })).status).toBe(401);
   });
 
+  it('calcula la racha de cada día', () => {
+    const r = (day, solved) => ({ day, solved });
+    expect(
+      dailyStreaks([
+        r('2026-11-29', true),
+        r('2026-11-30', true),
+        r('2026-12-01', true), // cambio de mes
+        r('2026-12-02', false), // rendido: sigue contando la de ayer
+        r('2026-12-03', true),
+        r('2026-12-05', true), // un día sin hacer corta
+        r('2026-12-06', true),
+      ]),
+    ).toEqual([1, 2, 3, 3, 1, 1, 2]);
+    expect(dailyStreaks([])).toEqual([]);
+  });
+
+  it('tus amigos ven tu racha, y se recalcula al arreglar un día', async () => {
+    const ana = await user('ana');
+    const bea = await user('bea');
+    await friends(ana, bea, 'bea', 'ana');
+    await daily(ana, [
+      { day: '2026-12-11', attempts: 1, solved: true },
+      { day: '2026-12-12', attempts: 2, solved: false },
+      { day: '2026-12-13', attempts: 1, solved: true },
+    ]);
+    expect((await poll(bea)).friends[0].daily.streak).toBe(1);
+    // El 12 se resolvió en otro teléfono: la racha del 13 pasa a 3.
+    await daily(ana, [{ day: '2026-12-12', attempts: 4, solved: true }]);
+    expect((await poll(bea)).friends[0].daily.streak).toBe(3);
+  });
+
   it('tus amigos ven tu último reto; nadie más', async () => {
     const ana = await user('ana');
     const bea = await user('bea');
@@ -267,7 +298,7 @@ describe('reto diario', () => {
       { day: '2026-12-12', attempts: 1, solved: true },
       { day: '2026-12-13', attempts: 3, solved: true },
     ]);
-    expect((await poll(bea)).friends[0].daily).toEqual({ day: '2026-12-13', attempts: 3, solved: true });
+    expect((await poll(bea)).friends[0].daily).toEqual({ day: '2026-12-13', attempts: 3, solved: true, streak: 2 });
     // Una solicitud pendiente no enseña nada.
     await caro.call('POST', '/api/friends/request', { username: 'ana' });
     expect((await poll(caro)).friends).toEqual([]);

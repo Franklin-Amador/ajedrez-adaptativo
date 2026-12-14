@@ -9,13 +9,26 @@
 // AÑADIR por el final, nunca reordenar los que ya se publicaron.
 //
 // Cada fila: [id, FEN que se enseña, última jugada del rival, solución UCI, dificultad].
+//
+// Lote de práctica libre, sin ningún problema del reto (para no adelantar retos):
+//
+//   zstd -dc lichess_db_puzzle.csv.zst | node scripts/make_puzzles.mjs --practica > public/practice.json
+//
+// Sigue la misma muestra saltándose los de public/puzzles.json, y ordena por
+// longitud y dificultad: la práctica avanza de más fácil a más difícil.
 
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { Chess } from 'chess.js';
 
 /** Cuántos de cada: sobre todo mates en 2 y 3; pocos en 1 (muy fáciles) y en 4 (largos). */
-const QUOTA = { 1: 150, 2: 675, 3: 450, 4: 225 };
+const PRACTICE = process.argv.includes('--practica');
+const QUOTA = PRACTICE ? { 1: 300, 2: 700, 3: 600, 4: 400 } : { 1: 150, 2: 675, 3: 450, 4: 225 };
+/** En la práctica, nunca un problema del reto. */
+const SKIP = new Set(
+  PRACTICE ? JSON.parse(readFileSync(new URL('../public/puzzles.json', import.meta.url), 'utf8')).map((r) => r[0]) : [],
+);
 const MIN_POPULARITY = 90; // de -100 a 100
 const MIN_PLAYS = 1000;
 const MAX_DEVIATION = 80;
@@ -66,6 +79,7 @@ for (const [mate, quota] of Object.entries(QUOTA)) {
   let taken = 0;
   for (const p of pool) {
     if (taken === quota) break;
+    if (SKIP.has(p.id)) continue;
     const row = build(p, Number(mate));
     if (!row) continue;
     chosen.push(row);
@@ -74,7 +88,13 @@ for (const [mate, quota] of Object.entries(QUOTA)) {
   console.error(`mate en ${mate}: ${pool.length} candidatos, ${taken} elegidos`);
 }
 
-// Orden fijo y mezclado: así se alternan longitudes y dificultades.
-chosen.sort((a, b) => hash(`orden:${a[0]}`).localeCompare(hash(`orden:${b[0]}`)));
+if (PRACTICE) {
+  // Por longitud (las jugadas de la solución) y de más fácil a más difícil.
+  const len = (r) => r[3].split(' ').length;
+  chosen.sort((a, b) => len(a) - len(b) || a[4] - b[4] || a[0].localeCompare(b[0]));
+} else {
+  // Orden fijo y mezclado: así se alternan longitudes y dificultades.
+  chosen.sort((a, b) => hash(`orden:${a[0]}`).localeCompare(hash(`orden:${b[0]}`)));
+}
 process.stdout.write(`[\n${chosen.map((r) => JSON.stringify(r)).join(',\n')}\n]\n`);
 console.error(`${read} problemas leídos, ${chosen.length} escritos`);

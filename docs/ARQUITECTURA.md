@@ -232,6 +232,21 @@ resultados de los últimos 14 días y devuelve los propios; resuelto gana a
 fallado. La consulta de amigos devuelve el último resultado de cada uno.
 Como el perfil, es **autodeclarado**: basta para un juego entre amigos.
 
+**Llama de racha (migración `0005`).** La racha se guarda en cada fila de
+`daily` al subir resultados: resuelto, los días seguidos que acaban ese día;
+rendido, los que acababan el anterior. `POST /api/daily` ya lee las filas de
+los últimos 400 días para responder, así que la recalcula ahí y solo escribe
+las que cambian (resolver un día atrasado en otro teléfono alarga las
+siguientes). La consulta de amigos solo lee la última fila de cada uno, igual
+que antes; calcularla allí costaría leer el historial cada 10-30 s por amigo.
+Si un amigo no ha abierto la app desde esta versión, su racha guardada es 0.
+La app decide si sigue viva con su propia fecha (`liveStreak`).
+
+**Práctica libre.** Lote aparte (`public/practice.json`) generado con la misma
+muestra del CSV saltándose los ids del reto, y ordenado por longitud y
+dificultad. Si usara los del reto, quien practica vería por adelantado los
+retos de sus amigos. Progreso solo en el teléfono (`ajedrez.practice`).
+
 ## Riesgos y compensaciones
 
 - El motor *lite* es más débil que Stockfish completo, pero sigue siendo muy
