@@ -318,7 +318,6 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 #dlg-history .actions button { flex: 1 1 8.5rem; }
 .offline-note { margin: 0; width: 100%; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--surface-2); border-left: 4px solid var(--accent); font-size: 0.9rem; line-height: 1.4; }
 .offline-note[hidden] { display: none; }
-.menu-item[hidden] { display: none; }
 .menu-item:disabled { opacity: 0.45; }
 
 /* --- Temas de piezas */

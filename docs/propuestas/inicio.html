@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- Propuesta de pantalla de inicio (2026-12-14), pendiente de que el usuario
+     elija. Hoy: 8 botones iguales en columna. Tres alternativas con los
+     colores reales de la app (src/style.css). Maquetas, no la app. -->
+<html lang="es"><meta charset="utf-8"><title>Inicio: propuestas</title>
+<style>
+:root{--bg:#13191c;--surface:#1d2a2f;--surface-2:#26363c;--text:#ecebe4;--muted:#9fb0b3;--accent:#e0a458;--sq-dark:#6f8f88;--sq-light:#e6dcc6}
+*{box-sizing:border-box}
+body{background:#0c1012;color:var(--text);font-family:system-ui,sans-serif;margin:24px}
+h1{font-size:20px;margin:0 0 4px}
+.intro{color:var(--muted);font-size:13px;margin:0 0 20px;max-width:900px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.col{width:330px}
+.col h2{font-size:16px;margin:0 0 4px}.col h2 span{color:var(--accent)}
+.col p{color:var(--muted);font-size:12.5px;line-height:1.45;margin:0 0 10px;min-height:72px}
+.phone{width:330px;height:680px;background:var(--bg);border-radius:34px;border:8px solid #000;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:22px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;padding:4px 18px 0}
+.scroll{flex:1;overflow:hidden;padding:10px 16px;display:flex;flex-direction:column;gap:12px}
+.scroll>*{flex:none}
+.ico{width:38px;height:38px;border-radius:10px;background:var(--sq-dark);flex:none;display:flex;align-items:center;justify-content:center}
+.ico svg{width:30px;height:30px}
+.btn{border-radius:14px;background:var(--surface);display:flex;align-items:center;gap:12px;padding:12px}
+.btn b{display:block;font-size:15px}.btn small{color:var(--muted);font-size:12px}
+.primary{background:var(--accent);color:#1b1408}.primary small{color:#4a3415}.primary .ico{background:#f3c98d}
+.avatar{width:44px;height:44px;border-radius:50%;overflow:hidden;flex:none;border:2px solid var(--surface-2)}
+.avatar svg{width:100%;height:100%;display:block}
+.chip{font-size:11px;background:var(--surface-2);color:var(--muted);border-radius:999px;padding:3px 9px}
+.dot{width:8px;height:8px;border-radius:50%;background:#5dcaa5;display:inline-block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;min-height:88px}
+.tile b{font-size:14px}.tile small{color:var(--muted);font-size:11.5px}
+.tabbar{height:62px;background:var(--surface);display:flex;justify-content:space-around;align-items:center;border-top:1px solid #0006}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--muted)}
+.tab svg{width:24px;height:24px}
+.tab.on{color:var(--accent)}
+.big{border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.big b{font-size:19px}
+.title{display:flex;align-items:center;gap:10px}
+.title h3{margin:0;font-size:18px}.title h3 span{color:var(--accent);font-weight:500}
+.resume{background:var(--surface-2);border:2px solid var(--accent)}
+.mini{display:flex;gap:8px;align-items:center}
+.small-link{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:12px;padding:10px 12px;font-size:13.5px}
+.small-link span{color:var(--muted)}
+.board{flex:none;display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden}
+.board i{display:block}
+</style>
+
+<h1>Pantalla de inicio: tres propuestas</h1>
+<p class="intro">Hoy son 8 botones iguales en columna y ninguno destaca. Las tres propuestas
+dejan <b>jugar</b> a un toque y esconden lo demás, cada una de una forma. Arriba de cada
+maqueta hay una partida a medias para ver dónde iría «Continuar». Cuenta, logros y
+apariencia no desaparecen: cambian de sitio.</p>
+
+<div class="row">
+
+<div class="col">
+<h2><span>A</span> · Jugar primero</h2>
+<p>Dos botones grandes para jugar y, debajo, cuatro baldosas pequeñas. Logros y Cuenta pasan
+dentro de Perfil (tu avatar arriba a la derecha lleva ahí). El cambio más pequeño
+respecto a hoy: de 8 botones a 2 grandes + 4 pequeños.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="title" style="justify-content:space-between"><h3>Ajedrez <span>Adaptativo</span></h3><div class="avatar" id="av1"></div></div>
+  <div class="btn resume"><div class="ico" data-p="k"></div><div><b>Continuar partida</b><small>Contra la IA nivel 4 · jugada 18</small></div></div>
+  <div class="big primary"><div class="mini"><div class="ico" data-p="n"></div><b>Jugar contra la IA</b></div><small>8 niveles · análisis de cada jugada</small></div>
+  <div class="big" style="background:var(--surface)"><div class="mini"><div class="ico" data-p="p"></div><b>Jugar con una persona</b></div><small style="color:var(--muted)">Sala con código · <span class="dot"></span> 2 amigos en línea</small></div>
+  <div class="grid">
+    <div class="tile"><div class="ico" data-p="r"></div><b>Historial</b><small>24 partidas · 71 %</small></div>
+    <div class="tile"><div class="ico" data-p="q"></div><b>Amigos</b><small>2 en línea</small></div>
+    <div class="tile"><div class="ico" data-p="b"></div><b>Apariencia</b><small>Salvia · Geométricas</small></div>
+    <div class="tile"><div class="ico" data-p="k"></div><b>Perfil</b><small>Logros 9 de 18 · cuenta</small></div>
+  </div>
+</div></div>
+</div>
+
+<div class="col">
+<h2><span>B</span> · Barra de pestañas</h2>
+<p>Como una app nativa: barra fija abajo con 4 pestañas (Jugar, Historial, Amigos, Tú). La
+pestaña Jugar solo tiene lo de jugar. «Tú» reúne perfil, logros, apariencia y cuenta.
+Es la que más se parece a una app de verdad, y la que más cambia la navegación.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div class="title"><h3>Jugar</h3></div>
+  <div class="btn resume"><div class="ico" data-p="k"></div><div><b>Continuar partida</b><small>Contra la IA nivel 4 · jugada 18</small></div></div>
+  <div class="big primary" style="min-height:150px;justify-content:flex-end"><div class="ico" data-p="n" style="width:52px;height:52px"></div><b>Contra la IA</b><small>Nivel 4 · la que te conoce</small></div>
+  <div class="big" style="background:var(--surface);min-height:150px;justify-content:flex-end"><div class="ico" data-p="p" style="width:52px;height:52px"></div><b>Contra una persona</b><small style="color:var(--muted)">Crear sala o unirte con código</small></div>
+</div>
+<div class="tabbar">
+  <div class="tab on" data-t="play">Jugar</div><div class="tab" data-t="hist">Historial</div><div class="tab" data-t="friends">Amigos</div><div class="tab" data-t="me">Tú</div>
+</div></div>
+</div>
+
+<div class="col">
+<h2><span>C</span> · Tu tarjeta arriba</h2>
+<p>Arriba, tu tarjeta de perfil (banner, avatar y números): al tocarla vas a perfil, logros,
+amigos y cuenta. Debajo, un tablero pequeño con «Jugar» y dos enlaces discretos. La más
+personal y con más aire; lo menos usado (apariencia, historial) queda a un toque más.</p>
+<div class="phone"><div class="status"><span>9:41</span><span>●●● 87 %</span></div>
+<div class="scroll">
+  <div style="border-radius:16px;overflow:hidden;background:var(--surface)">
+    <svg viewBox="0 0 600 150" style="display:block;width:100%;height:70px" preserveAspectRatio="xMidYMid slice"><rect width="600" height="150" fill="#0f1d24"/><path d="M0 60C120 20 240 90 360 50S560 30 600 55V90C480 70 380 100 260 82S80 70 0 90z" fill="#1d9e75" opacity=".55"/><path d="M0 128L80 118L170 126L260 112L360 124L470 114L600 122V150H0z" fill="#0a1419"/></svg>
+    <div style="display:flex;gap:10px;align-items:center;padding:0 12px 12px;margin-top:-20px"><div class="avatar" id="av3" style="width:52px;height:52px"></div><div style="padding-top:18px"><b style="font-size:15px">franklin</b><div style="color:var(--muted);font-size:11.5px">24 partidas · 71 % · <span class="dot"></span> 2 amigos</div></div></div>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="btn resume"><div class="ico" data-p="k"></div><div><b>Continuar partida</b><small>Contra la IA nivel 4 · jugada 18</small></div></div>
+  <div class="grid">
+    <div class="btn primary" style="justify-content:center"><b>Contra la IA</b></div>
+    <div class="btn" style="justify-content:center"><b>Con una persona</b></div>
+  </div>
+  <div class="small-link">Historial y estadísticas <span>›</span></div>
+  <div class="small-link">Apariencia <span>›</span></div>
+</div></div>
+</div>
+
+</div>
+
+<script>
+const CREAM='#f6ead2';
+const P={
+  k:'<path d="M36 82q2-19 8-30h12q6 11 8 30z"/><path d="M37 49q0-18 13-21q13 3 13 21z"/><path d="M47 28v-7h-6v-6h6V8h6v7h6v6h-6v7z"/>',
+  q:'<path d="M32 82q3-20 10-30h16q7 10 10 30z"/><path d="M30 52l6-26 8 16 6-22 6 22 8-16 6 26z"/>',
+  r:'<path d="M34 82l3-30h26l3 30z"/><path d="M32 52V30h8v7h6v-7h8v7h6v-7h8v22z"/>',
+  b:'<path d="M36 82q3-20 9-28h10q6 8 9 28z"/><path d="M50 18q14 12 12 28q-2 9-12 9q-10 0-12-9q-2-16 12-28z"/>',
+  n:'<path d="M34 82q0-16 8-26l-8-4q-2-12 10-22l4-10 5 8q17 2 19 24q2 18-2 30z"/>',
+  p:'<path d="M36 82q3-18 9-24h10q6 6 9 24z"/><circle cx="50" cy="40" r="12"/>'
+};
+const piece=t=>`<svg viewBox="0 0 100 100"><g fill="${CREAM}" stroke="#2a1f16" stroke-width="4" stroke-linejoin="round">${P[t]}</g></svg>`;
+document.querySelectorAll('[data-p]').forEach(e=>e.innerHTML=piece(e.dataset.p));
+const comet=`<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#141a2e"/><path d="M10 74L44 52M14 84L46 62M6 62L40 46" stroke="#e0a458" stroke-width="3" stroke-linecap="round" opacity=".7"/><g transform="translate(14 4) scale(.84)" fill="${CREAM}">${P.n}<circle cx="47" cy="34" r="2.6" fill="#141a2e"/></g></svg>`;
+['av1','av3'].forEach(id=>document.getElementById(id).innerHTML=comet);
+const T={play:P.n,hist:P.r,friends:P.p,me:P.k};
+document.querySelectorAll('[data-t]').forEach(e=>{const c=e.classList.contains('on')?'#e0a458':'#9fb0b3';e.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 100 100"><g fill="${c}">${T[e.dataset.t]}</g></svg>`)});
+// Tablero pequeño de la propuesta C: posición tras 1.e4 e5 2.Cf3 Cc6
+const pos=['rnbqkbnr','pppp.ppp','..n.....','....p...','....P...','.....N..','PPPP.PPP','RNBQKB.R'];
+pos[0]='r.bqkbnr';
+let h='';pos.forEach((row,r)=>[...row].forEach((ch,c)=>{const sq=(r+c)%2?'var(--sq-dark)':'var(--sq-light)';let inner='';if(ch!=='.'){const w=ch===ch.toUpperCase();inner=`<svg viewBox="0 0 100 100" style="width:100%;height:100%"><g fill="${w?'#fbf6ea':'#2b2b33'}" stroke="${w?'#2a2622':'#f0e9da'}" stroke-width="5" stroke-linejoin="round">${P[ch.toLowerCase()]}</g></svg>`}h+=`<i style="background:${sq}">${inner}</i>`}));
+document.getElementById('board').innerHTML=h;
+</script>
+</html>
