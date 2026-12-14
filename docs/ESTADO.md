@@ -53,11 +53,10 @@ teléfono con dos cuentas reales.
    Lo configura el usuario en el panel de Cloudflare; aún sin decidir.
 6. ~~IA que explota el perfil (2b), reloj y revancha, límite en las salas~~ y
    7. ~~avatares~~ (el usuario eligió los emblemas, opción C de
-   `docs/propuestas/avatares.html`): hechos el 2026-12-14 en local, commits sin
-   publicar todavía. Para publicar: **primero** la migración
-   `npx wrangler d1 migrations apply ajedrez-cuentas --remote` (`0003_avatar`,
-   añade una columna) y **después** `npm run deploy`. Falta probar el reloj en
-   el teléfono. La 2b hay que medirla con partidas reales: si tras unas cuantas
+   `docs/propuestas/avatares.html`): **publicados el 2026-12-14** (migración
+   `0003_avatar` en remoto, `npm run deploy` versión `f61a0431`, push hasta
+   `27cc7ec`). Falta probar el reloj y la revancha en el teléfono con dos
+   personas, y medir la IA que te conoce con partidas reales. La 2b hay que medirla con partidas reales: si tras unas cuantas
    la precisión contra ella no baja frente a la normal, subir el margen o
    el peso del perfil en `src/exploit.ts`.
 
