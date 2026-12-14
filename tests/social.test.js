@@ -67,7 +67,7 @@ describe('perfil público', () => {
       expect(banners).toMatch(new RegExp(`id: '${id}',[^\\n]*unlock: ${unlock ? `'${unlock}'` : 'null'}`));
     }
     const ach = readFileSync(new URL('../src/achievements.ts', import.meta.url), 'utf8');
-    const ids = [...ach.matchAll(/\{ id: '([a-z]+)', title/g)].map((m) => m[1]);
+    const ids = [...ach.matchAll(/\{ id: '([a-z0-9]+)', title/g)].map((m) => m[1]);
     expect(new Set(ids)).toEqual(ACHIEVEMENT_IDS);
     for (const unlock of Object.values(BANNER_UNLOCKS)) if (unlock) expect(ACHIEVEMENT_IDS.has(unlock)).toBe(true);
   });
@@ -119,7 +119,7 @@ describe('amigos', () => {
     expect(await poll(bea)).toMatchObject({ friends: [], incoming: ['ana'], outgoing: [] });
     await bea.call('POST', '/api/friends/respond', { username: 'ana', accept: true });
     // Los dos acaban de consultar: en línea.
-    expect((await poll(ana)).friends).toEqual([{ username: 'bea', banner: 'amanecer', avatar: 'brote', online: true }]);
+    expect((await poll(ana)).friends).toEqual([{ username: 'bea', banner: 'amanecer', avatar: 'brote', online: true, daily: null }]);
     // Bea cierra la app: al rato aparece desconectada.
     t += ONLINE_MS + 1000;
     expect((await poll(ana)).friends[0].online).toBe(false);
@@ -201,10 +201,76 @@ describe('amigos', () => {
     await caro.call('POST', '/api/friends/block', { username: 'ana' });
     await ana.call('POST', '/api/profile', PROFILE);
     await ana.call('POST', '/api/invite', { username: 'bea', code: 'ABC234' });
+    await ana.call('POST', '/api/daily', { results: [{ day: '2026-12-13', attempts: 1, solved: true }] });
     expect((await ana.call('POST', '/api/account/delete', { username: 'ana' })).status).toBe(200);
-    for (const tb of ['profiles', 'friendships', 'invites']) expect(env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${tb}`).get().n).toBe(0);
+    for (const tb of ['profiles', 'friendships', 'invites', 'daily']) expect(env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${tb}`).get().n).toBe(0);
     expect(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM blocks').get().n).toBe(0);
     expect((await poll(bea)).friends).toEqual([]);
+  });
+});
+
+describe('reto diario', () => {
+  const daily = async (c, results) => c.call('POST', '/api/daily', { results });
+
+  it('guarda tus resultados y te devuelve todos (racha en otro teléfono)', async () => {
+    const ana = await user('ana');
+    let r = await daily(ana, [
+      { day: '2026-12-12', attempts: 2, solved: true },
+      { day: '2026-12-13', attempts: 4, solved: false },
+    ]);
+    expect(r.status).toBe(200);
+    expect(r.data.results).toEqual([
+      { day: '2026-12-12', attempts: 2, solved: true },
+      { day: '2026-12-13', attempts: 4, solved: false },
+    ]);
+    // Un día rendido se arregla si se resolvió en otro teléfono; uno resuelto no se pisa.
+    r = await daily(ana, [
+      { day: '2026-12-13', attempts: 1, solved: true },
+      { day: '2026-12-12', attempts: 9, solved: false },
+    ]);
+    expect(r.data.results).toEqual([
+      { day: '2026-12-12', attempts: 2, solved: true },
+      { day: '2026-12-13', attempts: 1, solved: true },
+    ]);
+    // Con la lista vacía solo lee.
+    expect((await daily(ana, [])).data.results).toHaveLength(2);
+  });
+
+  it('rechaza datos raros e ignora fechas imposibles', async () => {
+    const ana = await user('ana');
+    for (const bad of [
+      [{ day: '13/12/2026', attempts: 1, solved: true }],
+      [{ day: '2026-12-13', attempts: 0, solved: true }],
+      [{ day: '2026-12-13', attempts: 1.5, solved: true }],
+      [{ day: '2026-12-13', attempts: 1, solved: 'sí' }],
+      Array.from({ length: 61 }, () => ({ day: '2026-12-13', attempts: 1, solved: true })),
+    ])
+      expect((await daily(ana, bad)).status).toBe(400);
+    expect((await ana.call('POST', '/api/daily', {})).status).toBe(400);
+    // Mañana en otro huso sí; pasado mañana o hace dos años, no.
+    const r = await daily(ana, [
+      { day: '2026-12-14', attempts: 1, solved: true },
+      { day: '2026-12-15', attempts: 1, solved: true },
+      { day: '2024-12-01', attempts: 1, solved: true },
+    ]);
+    expect(r.data.results.map((x) => x.day)).toEqual(['2026-12-14']);
+    expect((await client(env, () => t).call('POST', '/api/daily', { results: [] })).status).toBe(401);
+  });
+
+  it('tus amigos ven tu último reto; nadie más', async () => {
+    const ana = await user('ana');
+    const bea = await user('bea');
+    const caro = await user('caro');
+    await friends(ana, bea, 'bea', 'ana');
+    expect((await poll(bea)).friends[0].daily).toBeNull();
+    await daily(ana, [
+      { day: '2026-12-12', attempts: 1, solved: true },
+      { day: '2026-12-13', attempts: 3, solved: true },
+    ]);
+    expect((await poll(bea)).friends[0].daily).toEqual({ day: '2026-12-13', attempts: 3, solved: true });
+    // Una solicitud pendiente no enseña nada.
+    await caro.call('POST', '/api/friends/request', { username: 'ana' });
+    expect((await poll(caro)).friends).toEqual([]);
   });
 });
 

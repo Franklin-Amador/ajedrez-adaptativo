@@ -39,6 +39,7 @@ import {
   register,
   rotateRecoveryCode,
   sync,
+  pushDaily,
   pushProfile,
   touchSettings,
   type PublicProfileInput,
@@ -54,6 +55,8 @@ import { buildProfile, MIN_PROFILE_MOVES, type PlayerProfile } from './exploit';
 import { MAX_IMPORT_BYTES, parseImport } from './importer';
 import type { Color, GameRecord, MoveRecord } from './types';
 import { watchUpdates } from './update';
+import { fromRow, missedMates, PuzzleRun, type MissedMate, type Puzzle, type PuzzleRow } from './puzzle';
+import { currentStreak, dayKey, loadDaily, markMissedDone, missedDone, puzzleIndex, saveEntry, week } from './daily';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -190,6 +193,7 @@ function soundForNewMove() {
 }
 
 function render() {
+  if (pz) return renderPuzzle();
   if (review) return renderReview();
   soundForNewMove();
   el.reviewBar.hidden = true;
@@ -623,6 +627,7 @@ async function maybeShowSummary() {
 // --- Partida -----------------------------------------------------------------
 
 async function onBoardMove(from: string, to: string) {
+  if (pz) return puzzleMove(from, to);
   if (!game) return;
   let promotion: string | undefined;
   if (game.needsPromotion(from, to)) {
@@ -1057,6 +1062,7 @@ for (const t of HOME_TABS) $(`tb-${t}`).addEventListener('click', () => showHome
 
 /** Datos del menú: partida en curso y resumen del historial. */
 async function renderHome() {
+  void renderDailyCard();
   const prefs = readPrefs();
   $('m-ai-info').textContent = `Nivel ${prefs.level ?? 3}${prefs.exploit ? ' · la que te conoce' : ''} · análisis de cada jugada`;
   const g = game;
@@ -1087,6 +1093,7 @@ $('m-continue').addEventListener('click', () => showView('game'));
 $('m-ai').addEventListener('click', () => openNewGame(undefined, 'ai'));
 $('m-human').addEventListener('click', () => openNewGame(undefined, 'human'));
 $('btn-menu').addEventListener('click', () => {
+  if (pz) exitPuzzle();
   if (review) exitReview();
   showView('home');
 });
@@ -1115,7 +1122,7 @@ const unlocked = () => new Set(achievements.filter((a) => a.done).map((a) => a.i
 /** Recalcula los logros desde el historial. Devuelve los recién conseguidos. */
 async function refreshAchievements(): Promise<AchievementState[]> {
   try {
-    achievements = evaluate(await allGames());
+    achievements = evaluate(await allGames(), loadDaily());
   } catch {
     return [];
   }
@@ -1350,7 +1357,7 @@ async function runSync(): Promise<SyncResult | null> {
       if (onHome() && homeTab === 'me') void renderMyProfile();
     }
     await pushProfile(await myPublicProfile()).catch(() => undefined);
-    if (r.downloaded) {
+    if (r.downloaded || r.dailyChanged) {
       await refreshAchievements();
       void renderHome();
       if (onHome() && homeTab === 'history') await renderHistory();
@@ -1876,8 +1883,8 @@ function renderFriends() {
   );
   const friends = [...st.friends]
     .sort((a, b) => Number(b.online) - Number(a.online))
-    .map((f) =>
-      friendRow(
+    .map((f) => {
+      const row = friendRow(
         f.username,
         [
           twoStep('Invitar', 'Dejar mi partida e invitar', () => inviteFriend(f.username), '', gameAtStake()),
@@ -1885,8 +1892,18 @@ function renderFriends() {
         ],
         f.online,
         f.avatar ?? 'brote',
-      ),
-    );
+      );
+      // Ya hizo el reto de hoy.
+      const status = row.querySelector('.friend-name small');
+      if (status && f.daily?.day === dayKey() && f.daily.solved) {
+        const tag = document.createElement('span');
+        tag.className = 'fr-daily';
+        tag.textContent = ' · reto ✓';
+        tag.title = `Resolvió el reto de hoy en ${timesText(f.daily.attempts)}`;
+        status.append(tag);
+      }
+      return row;
+    });
   const outgoing = st.outgoing.map((n) =>
     friendRow(n, [smallButton('Retirar', () => void frAction(async () => void (await removeFriend(n))))]),
   );
@@ -1941,6 +1958,8 @@ function friendsChanged() {
   else if (toastInvite && !st?.invites.some((i) => i.id === toastInvite)) hideToast();
   poller.setFast(friendsVisible() || !!sentInvite);
   if (friendsVisible()) renderFriends();
+  if (onHome() && homeTab === 'play') void renderDailyCard();
+  if (pz?.run.over) render();
 }
 
 // Aviso flotante (popover: queda por encima de todo, también de los diálogos).
@@ -2113,6 +2132,336 @@ $<HTMLFormElement>('fr-form').addEventListener('submit', (ev) => {
     return r.status === 'accepted' ? `${r.username} ya te había enviado una solicitud: ahora sois amigos.` : `Solicitud enviada a ${r.username}.`;
   });
 });
+
+// --- Reto diario y mates perdidos ------------------------------------------------
+
+type PuzzleCtx = { kind: 'daily'; day: string } | { kind: 'missed'; missed: MissedMate };
+
+interface PuzzleView {
+  run: PuzzleRun;
+  ctx: PuzzleCtx;
+  /** Comprobando una jugada o esperando la respuesta del rival. */
+  busy: boolean;
+  msg: string;
+  msgKind: 'bad' | 'info';
+  hintSq: string | null;
+  /** Solución en pantalla: se enseña esta posición en vez de la del intento. */
+  show: { chess: Chess; last?: string } | null;
+  fresh: AchievementState[];
+}
+
+let pz: PuzzleView | null = null;
+let puzzleRows: PuzzleRow[] | null = null;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sideName = (c: Color) => (c === 'w' ? 'blancas' : 'negras');
+const timesText = (n: number) => `${n} ${n === 1 ? 'intento' : 'intentos'}`;
+const daysText = (n: number) => `${n} ${n === 1 ? 'día seguido' : 'días seguidos'}`;
+
+/** Los problemas viajan aparte (public/puzzles.json) y quedan guardados para jugar sin conexión. */
+async function loadPuzzleRows(): Promise<PuzzleRow[]> {
+  if (!puzzleRows) {
+    const res = await fetch('./puzzles.json');
+    if (!res.ok) throw new Error('No se pudieron cargar los problemas.');
+    puzzleRows = (await res.json()) as PuzzleRow[];
+  }
+  return puzzleRows;
+}
+
+async function dailyPuzzle(day: string): Promise<Puzzle> {
+  const rows = await loadPuzzleRows();
+  return fromRow(rows[puzzleIndex(day, rows.length)]);
+}
+
+async function pendingMissed(): Promise<MissedMate[]> {
+  const done = missedDone();
+  return missedMates(await allGames()).filter((m) => !done.has(m.id));
+}
+
+/** Tus amigos y su reto de ese día (de la última consulta de amigos). */
+function friendsOnDay(day: string) {
+  const st = cachedUser() ? poller.state : null;
+  return (st?.friends ?? []).map((f) => ({
+    name: f.username,
+    avatar: f.avatar ?? 'brote',
+    result: f.daily?.day === day ? f.daily : null,
+  }));
+}
+
+function renderWeek(list: HTMLElement, day: string) {
+  const symbol = { ok: '✓', today: '?', miss: '·', future: '' };
+  const names = { ok: 'resuelto', today: 'hoy', miss: 'sin resolver', future: '' };
+  list.replaceChildren(
+    ...week(loadDaily(), day).map((d) => {
+      const li = document.createElement('li');
+      li.className = 'day';
+      const dot = document.createElement('i');
+      dot.className = d.state;
+      dot.textContent = symbol[d.state];
+      li.append(dot, d.label);
+      if (names[d.state]) li.title = `${d.day}: ${names[d.state]}`;
+      return li;
+    }),
+  );
+}
+
+/** La tarjeta del reto en la pestaña Jugar. */
+async function renderDailyCard() {
+  const day = dayKey();
+  const all = loadDaily();
+  const entry = all[day];
+  renderWeek($('dc-week'), day);
+  const streak = currentStreak(all, day);
+  const chip = $('dc-streak');
+  chip.hidden = !streak;
+  chip.textContent = daysText(streak);
+  const go = $('dc-go');
+  const done = entry?.status === 'ok' || entry?.status === 'fail';
+  go.classList.toggle('done', done);
+  const solvedFriends = friendsOnDay(day).filter((f) => f.result?.solved).length;
+  const friendsText = solvedFriends ? `${solvedFriends} ${solvedFriends === 1 ? 'amigo ya lo hizo' : 'amigos ya lo hicieron'}` : '';
+  if (entry?.status === 'ok') {
+    $('dc-go-title').textContent = `Resuelto en ${timesText(entry.attempts)}`;
+    $('dc-go-info').textContent = friendsText || 'Mañana, otro reto';
+  } else if (entry?.status === 'fail') {
+    $('dc-go-title').textContent = 'Hoy te rendiste';
+    $('dc-go-info').textContent = 'Mañana, otro reto';
+  } else {
+    const puzzle = await dailyPuzzle(day).catch(() => null);
+    $('dc-go-title').textContent = puzzle ? `Resolver: mate en ${puzzle.mate}` : 'Resolver el reto';
+    $('dc-go-info').textContent = friendsText || (puzzle ? `Juegan ${sideName(new Chess(puzzle.fen).turn())}` : '');
+  }
+  const missed = await pendingMissed().catch(() => []);
+  const link = $('dc-missed');
+  link.hidden = !missed.length;
+  link.textContent = `${missed.length} ${missed.length === 1 ? 'mate que se te escapó' : 'mates que se te escaparon'} · Practicar ›`;
+}
+
+async function openDaily() {
+  const day = dayKey();
+  let puzzle: Puzzle;
+  try {
+    puzzle = await dailyPuzzle(day);
+  } catch {
+    showToast('No se pudo cargar el reto. Prueba con conexión.', null);
+    return;
+  }
+  const entry = loadDaily()[day];
+  const run = new PuzzleRun(puzzle);
+  if (entry) run.attempts = Math.max(1, entry.attempts);
+  if (entry?.status === 'ok') run.solved = true;
+  else if (entry?.status === 'fail') run.gaveUp = true;
+  else saveEntry(day, { id: puzzle.id, attempts: run.attempts, status: 'run' });
+  startPuzzle(run, { kind: 'daily', day });
+}
+
+async function openMissed() {
+  const list = await pendingMissed();
+  if (!list.length) return exitPuzzle(true);
+  startPuzzle(new PuzzleRun(list[0], (fen) => engine.analyse(fen)), { kind: 'missed', missed: list[0] });
+}
+
+function startPuzzle(run: PuzzleRun, ctx: PuzzleCtx) {
+  if (review) exitReview();
+  pz = { run, ctx, busy: false, msg: '', msgKind: 'info', hintSq: null, show: null, fresh: [] };
+  document.body.classList.add('puzzle-mode');
+  showView('game');
+}
+
+function exitPuzzle(home = false) {
+  pz = null;
+  $('puzzle-bar').hidden = true;
+  document.body.classList.remove('puzzle-mode');
+  if (home) showView('home');
+}
+
+function puzzleMovable(c: Chess): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const m of c.moves({ verbose: true })) map.set(m.from, [...(map.get(m.from) ?? []), m.to]);
+  return map;
+}
+
+function renderPuzzle() {
+  const p = pz!;
+  $('puzzle-bar').hidden = false;
+  const { run, ctx } = p;
+  const c = p.show?.chess ?? run.chess;
+  const last = p.show ? p.show.last : (run.played.at(-1) ?? run.puzzle.last);
+  const canMove = !p.show && !run.over && !p.busy && c.turn() === run.solver;
+  board.render({
+    squares: boardSquares(c),
+    orientation: run.solver,
+    lastMove: last ? [last.slice(0, 2), last.slice(2, 4)] : undefined,
+    check: checkSquare(c),
+    movable: canMove ? puzzleMovable(c) : null,
+    badge: p.hintSq && canMove ? { square: p.hintSq, symbol: '!', kind: 'hint' } : undefined,
+  });
+
+  const daily = ctx.kind === 'daily';
+  $('pz-kicker').textContent = daily
+    ? `Reto del ${new Date(`${ctx.day}T12:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}`
+    : `Mate perdido · ${new Date(ctx.missed.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} contra ${ctx.missed.rival}`;
+  $('pz-title').textContent = `Mate en ${run.puzzle.mate}`;
+  $('pz-sub').textContent = run.solved
+    ? `Resuelto en ${timesText(run.attempts)}`
+    : run.gaveUp
+      ? 'Te rendiste'
+      : [
+          `Juegan ${sideName(run.solver)}`,
+          run.movesLeft < run.puzzle.mate ? `te ${run.movesLeft === 1 ? 'queda 1 jugada' : `quedan ${run.movesLeft} jugadas`}` : '',
+          `intento ${run.attempts}`,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+  const msg = $('pz-msg');
+  msg.hidden = !p.msg;
+  msg.textContent = p.msg;
+  msg.className = `pz-msg ${p.msgKind}`;
+  $('pz-tools').hidden = run.over;
+  $<HTMLButtonElement>('pz-hint').disabled = !canMove || !run.expected();
+  $<HTMLButtonElement>('pz-giveup').disabled = p.busy;
+  $('pz-done').hidden = !run.over;
+  $('pz-week').hidden = !daily;
+  $('pz-credit').hidden = !daily;
+  if (daily) renderWeek($('pz-week'), ctx.day);
+  if (!run.over) return;
+
+  // Resultado.
+  $('pz-new-ach').replaceChildren(...(p.fresh.length ? [newAchievementsBlock(p.fresh)] : []));
+  const streakBox = $('pz-streak');
+  streakBox.hidden = !daily;
+  if (daily) {
+    const n = currentStreak(loadDaily(), ctx.day);
+    $('pz-streak-n').textContent = String(n);
+    $('pz-streak-text').textContent = n
+      ? `${n === 1 ? 'día seguido' : 'días seguidos'}. Mañana, otro reto.`
+      : 'Sin racha por ahora. Mañana, otro reto.';
+  }
+  const friends = daily ? friendsOnDay(ctx.day) : [];
+  $('pz-friends-box').hidden = !friends.length;
+  $('pz-friends').replaceChildren(
+    ...friends
+      .sort((a, b) => Number(!!b.result) - Number(!!a.result) || (a.result?.attempts ?? 0) - (b.result?.attempts ?? 0))
+      .map((f) => {
+        const li = document.createElement('li');
+        const av = document.createElement('span');
+        av.className = 'friend-avatar';
+        av.innerHTML = avatarSvg(f.avatar); // SVG generado aquí
+        const r = document.createElement('small');
+        r.className = f.result?.solved ? 'ok' : '';
+        r.textContent = !f.result ? 'aún no' : f.result.solved ? timesText(f.result.attempts) : 'se rindió';
+        li.append(av, f.name, r);
+        return li;
+      }),
+  );
+  $<HTMLButtonElement>('pz-solution').disabled = !!p.show;
+  $('pz-next').hidden = daily;
+}
+
+async function puzzleMove(from: string, to: string) {
+  const p = pz;
+  if (!p || p.busy || p.show || p.run.over) return render();
+  const run = p.run;
+  const before = run.attempts;
+  p.busy = true;
+  p.msg = run.puzzle.check === 'engine' ? 'Comprobando…' : '';
+  p.msgKind = 'info';
+  render();
+  let verdict: Awaited<ReturnType<PuzzleRun['tryMove']>>;
+  try {
+    verdict = await run.tryMove(run.normalize(from, to));
+  } catch {
+    verdict = { ok: false };
+  } finally {
+    p.busy = false;
+  }
+  if (pz !== p) return;
+  if (!verdict.ok) {
+    p.msg = run.attempts > before ? `Así no hay mate en ${run.movesLeft}. Prueba otra jugada.` : '';
+    p.msgKind = 'bad';
+    if (p.ctx.kind === 'daily') saveEntry(p.ctx.day, { id: run.puzzle.id, attempts: run.attempts, status: 'run' });
+    return render();
+  }
+  p.hintSq = null;
+  p.msg = '';
+  play(run.chess.inCheck() ? 'check' : 'move');
+  if (verdict.solved) return void finishPuzzle(p, true);
+  p.busy = true;
+  render();
+  await sleep(450);
+  if (pz !== p) return;
+  run.applyReply(verdict.reply);
+  p.busy = false;
+  play('move');
+  render();
+}
+
+async function finishPuzzle(p: PuzzleView, solved: boolean) {
+  const run = p.run;
+  if (!solved) run.giveUp();
+  p.msg = '';
+  play(solved ? 'win' : 'lose');
+  if (p.ctx.kind === 'daily') {
+    saveEntry(p.ctx.day, { id: run.puzzle.id, attempts: run.attempts, status: solved ? 'ok' : 'fail' });
+    p.fresh = await refreshAchievements();
+    if (solved) confetti();
+    if (cachedUser() && navigator.onLine) {
+      void pushDaily()
+        .catch(() => undefined)
+        .finally(() => poller.kick());
+      scheduleSync(); // perfil público con los logros nuevos
+    }
+  } else if (solved) markMissedDone(p.ctx.missed.id);
+  if (pz === p) render();
+}
+
+/** Línea de la solución desde la posición inicial. */
+async function solutionLine(run: PuzzleRun): Promise<string[]> {
+  if (run.puzzle.check === 'line') return run.puzzle.solution;
+  const c = new Chess(run.puzzle.fen);
+  const line: string[] = [];
+  for (let i = 0; i < run.puzzle.mate * 2 - 1 && !c.isGameOver(); i++) {
+    const uci = i === 0 ? run.puzzle.solution[0] : (await engine.analyse(c.fen())).bestUci;
+    line.push(uci);
+    c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  }
+  return line;
+}
+
+async function showSolution() {
+  const p = pz;
+  if (!p || p.show) return;
+  const c = new Chess(p.run.puzzle.fen);
+  p.show = { chess: c, last: p.run.puzzle.last };
+  render();
+  const line = await solutionLine(p.run);
+  for (const uci of line) {
+    await sleep(800);
+    if (pz !== p) return;
+    c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    p.show = { chess: c, last: uci };
+    play(c.inCheck() ? 'check' : 'move');
+    render();
+  }
+}
+
+$('dc-go').addEventListener('click', () => void openDaily());
+$('dc-missed').addEventListener('click', () => void openMissed());
+$('pz-hint').addEventListener('click', () => {
+  const p = pz;
+  if (!p) return;
+  p.hintSq = p.run.hint();
+  p.msg = 'Pista: la pieza marcada es la que hay que mover (cuenta como un intento).';
+  p.msgKind = 'info';
+  if (p.ctx.kind === 'daily') saveEntry(p.ctx.day, { id: p.run.puzzle.id, attempts: p.run.attempts, status: 'run' });
+  render();
+});
+$('pz-giveup').addEventListener('click', () => {
+  if (pz && !pz.busy) void finishPuzzle(pz, false).then(() => void showSolution());
+});
+$('pz-solution').addEventListener('click', () => void showSolution());
+$('pz-next').addEventListener('click', () => void openMissed());
+$('pz-close').addEventListener('click', () => exitPuzzle(true));
 
 // --- Arranque ----------------------------------------------------------------
 

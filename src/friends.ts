@@ -6,9 +6,17 @@
 // Por qué así y no un Durable Object con WebSocket: docs/ARQUITECTURA.md.
 
 import { api } from './account';
+import type { DailyResult } from './daily';
 
 export interface FriendState {
-  friends: { username: string; banner: string; avatar?: string; online: boolean }[];
+  friends: {
+    username: string;
+    banner: string;
+    avatar?: string;
+    online: boolean;
+    /** Su último reto diario (falta si el servidor aún no tiene retos). */
+    daily?: DailyResult | null;
+  }[];
   incoming: string[];
   outgoing: string[];
   blocked: string[];

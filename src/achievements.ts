@@ -1,9 +1,11 @@
 // Logros. Se calculan siempre a partir del historial (no se guardan aparte):
-// así cuentan también las partidas importadas y no se pueden "perder".
+// así cuentan también las partidas importadas y no se pueden "perder". Los
+// del reto diario salen de los resultados por día (src/daily.ts).
 
 import { reviewGame } from './review';
 import type { PieceType } from './pieces';
 import type { GameRecord } from './types';
+import { bestStreak, type DailyEntry } from './daily';
 
 export interface Achievement {
   id: string;
@@ -37,6 +39,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'duelo', title: 'Duelo ganado', description: 'Gana a una persona.', icon: 'k' },
   { id: 'constancia', title: 'Constancia', description: 'Termina 10 partidas.', icon: 'b' },
   { id: 'dedicacion', title: 'Dedicación', description: 'Termina 50 partidas.', icon: 'q' },
+  { id: 'reto', title: 'Primer reto', description: 'Resuelve un reto diario.', icon: 'p' },
+  { id: 'reto7', title: 'Semana redonda', description: 'Resuelve el reto diario 7 días seguidos.', icon: 'b' },
+  { id: 'reto30', title: 'Un mes sin fallar', description: 'Resuelve el reto diario 30 días seguidos.', icon: 'q' },
 ];
 
 const won = (g: GameRecord) => (g.result === '1-0' && g.playerColor === 'w') || (g.result === '0-1' && g.playerColor === 'b');
@@ -44,7 +49,7 @@ const myMoves = (g: GameRecord) => g.moves.filter((m) => m.by === 'player').leng
 const LOSING_CP = -300;
 
 /** Estado de todos los logros a partir del historial. */
-export function evaluate(games: GameRecord[]): AchievementState[] {
+export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> = {}): AchievementState[] {
   const finished = games.filter((g) => g.result !== '*').sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const wins = finished.filter(won);
   const aiWins = wins.filter((g) => g.mode === 'vs-ai');
@@ -57,6 +62,7 @@ export function evaluate(games: GameRecord[]): AchievementState[] {
     best = Math.max(best, streak);
   }
 
+  const dailyBest = bestStreak(daily);
   const count = (n: number, target: number) => ({ done: n >= target, progress: { current: Math.min(n, target), target } });
   const flag = (done: boolean) => ({ done });
 
@@ -79,6 +85,9 @@ export function evaluate(games: GameRecord[]): AchievementState[] {
     duelo: flag(wins.some((g) => g.mode === 'vs-human')),
     constancia: count(finished.length, 10),
     dedicacion: count(finished.length, 50),
+    reto: flag(Object.values(daily).some((d) => d.status === 'ok')),
+    reto7: count(dailyBest, 7),
+    reto30: count(dailyBest, 30),
   };
   return ACHIEVEMENTS.map((a) => ({ ...a, ...result[a.id] }));
 }

@@ -22,6 +22,18 @@
           <span class="menu-icon" data-piece="k"></span>
           <span class="menu-text"><strong>Continuar partida</strong><small id="m-continue-info"></small></span>
         </button>
+        <section id="daily-card" class="daily-card" aria-labelledby="dc-title">
+          <div class="dc-head">
+            <strong id="dc-title">Reto de hoy</strong>
+            <span id="dc-streak" class="streak-chip" hidden></span>
+          </div>
+          <ol id="dc-week" class="week" aria-label="Esta semana"></ol>
+          <button id="dc-go" class="dc-go" type="button">
+            <span class="dc-go-text"><strong id="dc-go-title">Resolver el reto</strong><small id="dc-go-info"></small></span>
+            <span aria-hidden="true">›</span>
+          </button>
+          <button id="dc-missed" class="dc-link" type="button" hidden></button>
+        </section>
         <button id="m-ai" class="play-card main" type="button">
           <span class="menu-icon" data-piece="n"></span>
           <strong>Contra la IA</strong>
@@ -155,6 +167,31 @@
             <button id="rv-last" class="ghost" type="button" aria-label="Final">⏭</button>
           </div>
           <button id="rv-exit" type="button">Salir del repaso</button>
+        </div>
+        <div id="puzzle-bar" class="puzzle-bar" hidden>
+          <p id="pz-kicker" class="meta"></p>
+          <h2 id="pz-title" class="pz-title"></h2>
+          <p id="pz-sub" class="meta"></p>
+          <p id="pz-msg" class="pz-msg" role="status" hidden></p>
+          <div id="pz-tools" class="actions">
+            <button id="pz-hint" class="ghost" type="button">Pista</button>
+            <button id="pz-giveup" class="ghost danger" type="button">Rendirme</button>
+          </div>
+          <div id="pz-done" class="pz-done" hidden>
+            <div id="pz-new-ach"></div>
+            <div id="pz-streak" class="pz-streak"><strong id="pz-streak-n"></strong><span id="pz-streak-text"></span></div>
+            <div id="pz-friends-box">
+              <h3>Tus amigos hoy</h3>
+              <ul id="pz-friends" class="pz-friends"></ul>
+            </div>
+            <div class="actions">
+              <button id="pz-solution" class="ghost" type="button">Ver solución</button>
+              <button id="pz-next" class="ghost" type="button" hidden>Siguiente</button>
+              <button id="pz-close" type="button">Listo</button>
+            </div>
+          </div>
+          <ol id="pz-week" class="week" aria-label="Esta semana"></ol>
+          <p id="pz-credit" class="meta pz-credit">Problemas de la colección pública de Lichess (dominio público, CC0).</p>
         </div>
         <div id="game-actions" class="game-actions">
           <button id="btn-summary" type="button" hidden>Ver resumen</button>

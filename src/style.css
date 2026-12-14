@@ -468,8 +468,8 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .avatar-opt:disabled { opacity: 0.55; }
 .avatar-opt svg { display: block; width: 56px; height: 56px; border-radius: 50%; }
 .avatar-opt small { color: var(--muted); font-size: 0.7rem; line-height: 1.25; }
-.friend-name { flex: 1; min-width: 7rem; display: flex; align-items: center; gap: 0.4rem; font-weight: 600; overflow-wrap: anywhere; }
-.friend-name small { color: var(--muted); font-weight: 400; font-size: 0.78rem; }
+.friend-name { flex: 1; min-width: 7rem; display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4rem; font-weight: 600; overflow-wrap: anywhere; }
+.friend-name small { flex-basis: 100%; color: var(--muted); font-weight: 400; font-size: 0.78rem; }
 .friend-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .friend-row button.ghost { background: var(--surface); }
 .friend-actions button, #fp-actions button { min-height: 38px; padding: 0.4rem 0.75rem; font-size: 0.88rem; }
@@ -516,3 +516,56 @@ button.armed { outline: 2px solid var(--danger); }
 .update-bar small { color: var(--muted); font-size: 0.78rem; }
 .update-bar button { flex: none; padding: 0.5rem 0.8rem; }
 body:has(.update-bar:not([hidden])) .home { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+
+/* --- Reto diario ------------------------------------------------------------ */
+.daily-card { background: var(--surface); border-radius: 18px; padding: 1rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.dc-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.dc-head strong { font-size: 1.1rem; }
+.streak-chip { background: #3a2a17; color: var(--accent); border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 0.8rem; font-weight: 700; }
+.streak-chip[hidden] { display: none; }
+.week { list-style: none; margin: 0; padding: 0; display: flex; justify-content: space-between; gap: 0.25rem; }
+.week[hidden] { display: none; }
+.day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; font-size: 0.72rem; color: var(--muted); }
+.day i {
+  width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-style: normal; font-weight: 700; font-size: 0.85rem; border: 2px solid var(--surface-2); color: var(--muted);
+}
+.day i.ok { background: var(--accent); border-color: var(--accent); color: #1b1408; }
+.day i.today { border-color: var(--accent); border-style: dashed; color: var(--accent); }
+.day i.miss { color: #4d6066; }
+.day i.future { opacity: 0.5; }
+.dc-go {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; text-align: left;
+  border-radius: 14px; padding: 0.75rem 1rem; font-size: 1.3rem;
+}
+.dc-go-text { display: flex; flex-direction: column; gap: 0.1rem; }
+.dc-go-text strong { font-size: 1rem; }
+.dc-go-text small { font-size: 0.8rem; font-weight: 400; color: #4a3415; }
+.dc-go.done { background: var(--surface-2); color: var(--text); }
+.dc-go.done small { color: var(--muted); }
+.dc-link { background: none; color: var(--accent); font-weight: 600; font-size: 0.85rem; padding: 0.2rem 0; min-height: 32px; text-align: left; }
+.dc-link[hidden] { display: none; }
+
+/* Pantalla del problema: el panel de la partida se cambia por el del reto. */
+.puzzle-mode #clocks, .puzzle-mode .status-row, .puzzle-mode #meta, .puzzle-mode #net-bar,
+.puzzle-mode #moves, .puzzle-mode #review-bar, .puzzle-mode #game-actions, .puzzle-mode #btn-history { display: none !important; }
+.puzzle-bar { display: flex; flex-direction: column; gap: 0.7rem; }
+.puzzle-bar[hidden], .puzzle-bar [hidden] { display: none; }
+.puzzle-bar .meta { margin: 0; }
+#pz-kicker::first-letter { text-transform: uppercase; }
+.pz-title { margin: -0.4rem 0 0; font-size: 1.5rem; }
+.pz-msg { margin: 0; border-radius: 12px; padding: 0.6rem 0.8rem; font-size: 0.9rem; background: var(--surface-2); }
+.pz-msg.bad { background: #3a2420; color: #f3c2b8; }
+.pz-done { display: flex; flex-direction: column; gap: 0.7rem; }
+.pz-done h3 { margin: 0; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.pz-streak { display: flex; align-items: center; gap: 0.75rem; }
+.pz-streak strong { font-size: 2.4rem; font-weight: 800; color: var(--accent); line-height: 1; }
+.pz-streak span { color: var(--muted); font-size: 0.9rem; }
+.pz-friends { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.pz-friends li { display: flex; align-items: center; gap: 0.6rem; }
+.pz-friends .friend-avatar { width: 30px; height: 30px; }
+.pz-friends small { margin-left: auto; color: var(--muted); }
+.pz-friends small.ok { color: #5dcaa5; }
+.pz-credit { font-size: 0.75rem; }
+.badge.hint circle { fill: var(--accent); }
+.fr-daily { color: #5dcaa5; white-space: nowrap; }

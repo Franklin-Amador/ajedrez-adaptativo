@@ -9,6 +9,7 @@ import { seenIds, markSeen } from './achievements';
 import { loadTheme, saveTheme, type ThemeChoice } from './themes';
 import { AVATARS, loadAvatar, saveAvatar } from './avatars';
 import { BANNERS, loadBanner, saveBanner } from './banners';
+import { addDays, dayKey, finishedResults, mergeRemote, type DailyResult } from './daily';
 import type { GameRecord } from './types';
 
 const ACCOUNT_KEY = 'ajedrez.account';
@@ -158,6 +159,8 @@ export interface SyncResult {
   themeChanged: boolean;
   /** Llegó de otro dispositivo un banner o un avatar distinto. */
   bannerChanged: boolean;
+  /** Llegaron resultados del reto diario de otro dispositivo. */
+  dailyChanged: boolean;
 }
 
 let running: Promise<SyncResult> | null = null;
@@ -232,8 +235,26 @@ async function doSync(): Promise<SyncResult> {
     });
   }
 
+  const dailyChanged = await pushDaily();
+
   localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
-  return { uploaded: toUpload.length, downloaded, themeChanged, bannerChanged };
+  return { uploaded: toUpload.length, downloaded, themeChanged, bannerChanged, dailyChanged };
+}
+
+// --- Reto diario -------------------------------------------------------------------
+
+/** Días recientes que se vuelven a mandar en cada sincronización. */
+const DAILY_RESEND_DAYS = 14;
+
+/**
+ * Sube los resultados recientes del reto y junta los que guarda la cuenta
+ * (racha en otro teléfono). Devuelve si cambió algo aquí.
+ */
+export async function pushDaily(): Promise<boolean> {
+  const since = addDays(dayKey(), -DAILY_RESEND_DAYS);
+  const results = finishedResults().filter((r) => r.day >= since);
+  const res = await api<{ results: DailyResult[] }>('POST', '/api/daily', { results });
+  return mergeRemote(res.results);
 }
 
 // --- Perfil público -------------------------------------------------------------

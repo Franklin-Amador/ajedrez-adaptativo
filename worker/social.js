@@ -40,6 +40,7 @@ export const AVATAR_UNLOCKS = {
 export const ACHIEVEMENT_IDS = new Set([
   'primera', 'victoria', 'aprendiz', 'veterano', 'maestro', 'mate', 'brillante', 'precision', 'limpia',
   'remontada', 'bicolor', 'racha', 'maraton', 'tablas', 'social', 'duelo', 'constancia', 'dedicacion',
+  'reto', 'reto7', 'reto30',
 ]);
 
 export const ONLINE_MS = 120_000; // la app consulta cada 10-30 s mientras está a la vista
@@ -52,6 +53,11 @@ const MAX_OUTGOING = 50;
 const MAX_INCOMING = 100;
 const MAX_BLOCKS = 500;
 const MAX_COUNT = 1_000_000;
+const DAY_MS = 86_400_000;
+/** Días de resultados del reto que se guardan y se devuelven. */
+export const DAILY_KEEP_DAYS = 400;
+const MAX_DAILY_BATCH = 60;
+const MAX_ATTEMPTS = 999;
 
 const randomId = () => {
   let s = '';
@@ -69,7 +75,32 @@ export function deleteSocialStatements(env, userId) {
     env.DB.prepare('DELETE FROM friendships WHERE user_a = ? OR user_b = ?').bind(userId, userId),
     env.DB.prepare('DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?').bind(userId, userId),
     env.DB.prepare('DELETE FROM invites WHERE from_id = ? OR to_id = ?').bind(userId, userId),
+    env.DB.prepare('DELETE FROM daily WHERE user_id = ?').bind(userId),
   ];
+}
+
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * Valida los resultados del reto que manda el dispositivo. El día es la fecha
+ * local del teléfono: se admite hasta un día por delante o por detrás de la
+ * fecha UTC del servidor (husos horarios), y nada más viejo que lo que se guarda.
+ */
+export function cleanDaily(body, now) {
+  const list = body?.results;
+  if (!Array.isArray(list) || list.length > MAX_DAILY_BATCH) return null;
+  const newest = utcDay(now + DAY_MS);
+  const oldest = utcDay(now - DAILY_KEEP_DAYS * DAY_MS);
+  const out = new Map();
+  for (const r of list) {
+    const day = r?.day;
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) return null;
+    if (day > newest || day < oldest) continue;
+    if (!Number.isInteger(r.attempts) || r.attempts < 1 || r.attempts > MAX_ATTEMPTS) return null;
+    if (typeof r.solved !== 'boolean') return null;
+    out.set(day, { day, attempts: r.attempts, solved: r.solved });
+  }
+  return [...out.values()];
 }
 
 /** Valida el perfil que manda el dispositivo. Devuelve null si no es válido. */
@@ -179,6 +210,35 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
       });
     },
 
+    // --- Reto diario ---
+
+    /**
+     * Guarda tus resultados del reto y devuelve todos los tuyos (para la racha
+     * en otro teléfono). Un día resuelto no se pisa con uno rendido.
+     */
+    'POST /api/daily': async ({ request, env, now, body }) => {
+      const user = await requireUser(request, env, now);
+      const results = cleanDaily(body, now);
+      if (!results) throw new ApiError(400, 'Resultados no válidos.');
+      if (results.length)
+        await env.DB.batch(
+          results.map((r) =>
+            env.DB.prepare(
+              `INSERT INTO daily (user_id, day, attempts, solved, updated_at) VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT (user_id, day) DO UPDATE SET attempts = excluded.attempts, solved = excluded.solved,
+                 updated_at = excluded.updated_at
+               WHERE daily.solved = 0 AND excluded.solved = 1`,
+            ).bind(user.id, r.day, r.attempts, r.solved ? 1 : 0, now),
+          ),
+        );
+      const { results: rows } = await env.DB.prepare(
+        'SELECT day, attempts, solved FROM daily WHERE user_id = ? AND day >= ? ORDER BY day',
+      )
+        .bind(user.id, utcDay(now - DAILY_KEEP_DAYS * DAY_MS))
+        .all();
+      return json({ results: rows.map((r) => ({ day: r.day, attempts: r.attempts, solved: r.solved === 1 })) });
+    },
+
     // --- Amigos ---
 
     /**
@@ -195,11 +255,14 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
         .bind(me.id, now)
         .run();
       const { results: rel } = await env.DB.prepare(
-        `SELECT u.username, f.status, f.requested_by, p.last_seen, pr.banner, pr.avatar
+        `SELECT u.username, f.status, f.requested_by, p.last_seen, pr.banner, pr.avatar,
+           d.day AS daily_day, d.attempts AS daily_attempts, d.solved AS daily_solved
          FROM friendships f
          JOIN users u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END
          LEFT JOIN presence p ON p.user_id = u.id
          LEFT JOIN profiles pr ON pr.user_id = u.id
+         LEFT JOIN daily d ON d.user_id = u.id AND f.status = 'accepted'
+           AND d.day = (SELECT MAX(day) FROM daily WHERE user_id = u.id)
          WHERE f.user_a = ? OR f.user_b = ?
          ORDER BY u.username`,
       )
@@ -225,7 +288,14 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
       return json({
         friends: rel
           .filter((r) => r.status === 'accepted')
-          .map((r) => ({ username: r.username, banner: r.banner ?? 'amanecer', avatar: r.avatar ?? 'brote', online: r.last_seen != null && now - r.last_seen < ONLINE_MS })),
+          .map((r) => ({
+            username: r.username,
+            banner: r.banner ?? 'amanecer',
+            avatar: r.avatar ?? 'brote',
+            online: r.last_seen != null && now - r.last_seen < ONLINE_MS,
+            // Su último reto: la app lo compara con su propia fecha.
+            daily: r.daily_day ? { day: r.daily_day, attempts: r.daily_attempts, solved: r.daily_solved === 1 } : null,
+          })),
         incoming: rel.filter((r) => r.status === 'pending' && r.requested_by !== me.id).map((r) => r.username),
         outgoing: rel.filter((r) => r.status === 'pending' && r.requested_by === me.id).map((r) => r.username),
         blocked: blocked.map((b) => b.username),
