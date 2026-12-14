@@ -35,7 +35,7 @@ trabajo.
 
 Pruebas: `npm test` (155, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
-**Reloj contra la IA y ajedrez 960, hechos el 2026-12-14, sin publicar.** El
+**Reloj contra la IA y ajedrez 960 publicados el 2026-12-14** (versión `81a3bc9a`, sin migración). El
 usuario eligió R2 (la IA gasta su tiempo como una persona), 960 completo (IA y
 salas) y los ritmos bullet 1+0/2+1, blitz 3+2/5+3 y rápida 10+5/15+10 (en salas
 siguen además 5+0, 10+0 y 30+0). Sin migración ni recursos nuevos. Probado en
