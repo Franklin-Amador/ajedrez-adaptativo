@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (llama de racha y práctica libre publicadas). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (reloj contra la IA y ajedrez 960 publicados, versión `81a3bc9a`). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -166,6 +166,16 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
 16. ~~Reloj contra la IA y ajedrez 960~~: hechos el 2026-12-14. Los otros
     modos de `docs/propuestas/modos.html` (con ventaja, desde una apertura,
     finales, a ciegas) quedan dibujados por si un día se quieren.
+17. **Probar en el teléfono lo publicado el 2026-12-14** (lo primero que
+    conviene hacer): reto diario y llama de racha con dos cuentas reales,
+    práctica libre, una partida corta con reloj contra la IA (1+0 o 2+1:
+    que se note que la IA espera y que se puede perder por tiempo) y una
+    sala 960 con otra persona, enrocando (rey sobre su torre) y pidiendo
+    revancha. Lo que falle, se arregla antes de seguir con lo demás.
+
+**Siguiente paso sugerido:** el 17; después, decidir entre el 5 (Workers
+Builds, rápido), el 11 (notificaciones push) y el 12 (correspondencia). El 13
+espera a tener partidas reales con la IA que te conoce.
 
 **Descartado por ahora** (y por qué):
 - *Emparejar con desconocidos por nivel*: con pocos jugadores no habría
