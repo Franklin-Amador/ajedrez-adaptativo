@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (interfaz pulida y 3 logros nuevos, en local y sin publicar). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (interfaz pulida y 3 logros nuevos publicados, versión `9ce8bfa5`). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -36,15 +36,14 @@ trabajo.
 
 Pruebas: `npm test` (156, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
-**Interfaz pulida y 3 logros nuevos, sin publicar** (2026-12-14, sin migración
-ni recursos nuevos). El usuario eligió el estilo A y los logros Caos ordenado
+**Interfaz pulida y 3 logros nuevos publicados el 2026-12-14** (versión
+`9ce8bfa5`, sin migración ni recursos nuevos). El usuario eligió el estilo A y los logros Caos ordenado
 (gana una partida 960), Sangre fría (gana una bullet) y Golpe rápido (mate en
 20 jugadas tuyas o menos); la lista de logros del Worker (`worker/social.js`)
-también los conoce, así que hace falta `npm run deploy` para que los amigos los
-vean. Probado en local con Vite en vista de móvil y de escritorio: inicio,
+también los conoce (por eso hizo falta publicar para que los amigos los vean). Probado en local con Vite en vista de móvil y de escritorio: inicio,
 partida con reloj 5+3 (reloj que corre resaltado, tablero girado con las
 barras siguiéndolo), rendirse, resumen, repaso, reto diario (sin barras) y
-pestaña Tú (24 logros).
+pestaña Tú (24 logros). Falta mirarla en el teléfono (punto 18).
 
 **Reloj contra la IA y ajedrez 960 publicados el 2026-12-14** (versión `81a3bc9a`, sin migración). El
 usuario eligió R2 (la IA gasta su tiempo como una persona), 960 completo (IA y
@@ -182,9 +181,9 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     diario y llama de racha con dos cuentas reales, práctica libre, reloj
     contra la IA y sala 960 con otra persona (enroque y revancha).
 
-18. **Publicar la interfaz pulida y los 3 logros** (`npm run deploy`, sin
-    migración; pedir permiso antes) y mirarla en el teléfono: sobre todo la
-    pantalla de partida en pantallas bajas y la barra de pestañas flotante.
+18. **Mirar en el teléfono la interfaz pulida** (publicada el 2026-12-14,
+    versión `9ce8bfa5`): sobre todo que la pantalla de partida quepa entera y
+    la barra de pestañas flotante.
 
 **Siguiente paso sugerido:** el 18; después, decidir entre el 5 (Workers
 Builds, rápido), el 11 (notificaciones push) y el 12 (correspondencia). El 13
