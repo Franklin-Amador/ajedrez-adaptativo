@@ -114,14 +114,15 @@ contra una y otra, para ver si de verdad te cuesta más.
 
 En el menú, **Perfil y amigos**:
 
-- **Perfil**: banner, avatar (una pieza), nombre, estadísticas y logros. Hay 8
-  banners dibujados por código (`src/banners.ts`): 3 libres y 5 que se
-  desbloquean con logros. La elección viaja con la apariencia en la cuenta.
+- **Perfil**: avatar, banner, nombre, estadísticas y logros. Hay 8 avatares
+  (emblemas que mezclan una pieza con otra cosa, `src/avatars.ts`: 4 libres y
+  4 por logro) y 8 banners (`src/banners.ts`: 3 libres y 5 por logro), todos
+  dibujados por código. La elección viaja con la apariencia en la cuenta.
 - **Amigos** (con cuenta): añadir por nombre de usuario exacto, aceptar,
   rechazar, eliminar y bloquear; ver quién está en línea y el perfil público de
   cada amigo; **invitar a una partida**: se crea una sala y el amigo recibe un
   aviso con el que entra directamente.
-- Lo que un amigo ve de ti es solo el perfil público: nombre, banner, resumen
+- Lo que un amigo ve de ti es solo el perfil público: nombre, avatar, banner, resumen
   de resultados (partidas, G/T/P, precisión) y logros. Nunca tus partidas.
   Quien no es tu amigo no ve nada. Un bloqueado no puede enviarte solicitudes
   ni invitarte, y no se le dice que está bloqueado.
@@ -129,7 +130,8 @@ En el menú, **Perfil y amigos**:
   abierta (cada 30 s, o 10 s con la lista abierta); por eso un aviso puede
   tardar unos segundos. El porqué, en `docs/ARQUITECTURA.md`.
 
-Las tablas nuevas están en `migrations/0002_perfiles_amigos.sql`.
+Las tablas nuevas están en `migrations/0002_perfiles_amigos.sql` (y el avatar,
+en `0003_avatar.sql`).
 
 ## Estado
 
@@ -146,7 +148,7 @@ Las tablas nuevas están en `migrations/0002_perfiles_amigos.sql`.
 - 18 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
 - Animaciones, sonidos sintetizados (se pueden silenciar) y confeti.
 - Cuentas opcionales con llave de acceso y copia en la nube.
-- Perfil con banners desbloqueables y amigos: en línea, invitar a jugar y bloquear.
+- Perfil con avatares y banners desbloqueables, y amigos: en línea, invitar a jugar y bloquear.
 
 Qué falta y cómo seguir: [`docs/ESTADO.md`](docs/ESTADO.md).
 
@@ -174,6 +176,7 @@ src/
   celebrate.ts confeti
   account.ts   cuenta (llaves de acceso) y sincronización
   banners.ts   banners del perfil (SVG por código)
+  avatars.ts   avatares del perfil: emblemas (SVG por código)
   friends.ts   amigos: API y consulta periódica (presencia e invitaciones)
 server/
   rooms.js     salas: lógica pura, valida jugadas con chess.js

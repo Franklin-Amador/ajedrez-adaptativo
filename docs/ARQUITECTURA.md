@@ -167,9 +167,12 @@ más reciente (los logros vistos se suman). Detalles en `worker/accounts.js` y
 ## Perfil y amigos (publicados el 2026-12-13)
 
 **Perfil público.** El dispositivo calcula su resumen (partidas terminadas,
-G/T/P, precisión, logros conseguidos y banner) y lo publica en `profiles` al
-sincronizar, solo si cambió (`ajedrez.profileRev`). El servidor valida tipos,
-rangos, ids de logros conocidos y que un banner bloqueado venga con su logro.
+G/T/P, precisión, logros conseguidos, banner y avatar) y lo publica en
+`profiles` al sincronizar, solo si cambió (`ajedrez.profileRev`). El servidor
+valida tipos, rangos, ids de logros conocidos y que un banner o avatar
+bloqueado venga con su logro. El avatar (migración `0003`, 2026-12-14) es
+opcional en la petición: una versión vieja de la app en caché que no lo manda
+sigue funcionando y se queda con el de serie.
 Es **autodeclarado**: alguien que manipule su cliente puede inflar sus números.
 Para un juego entre amigos es aceptable; si un día hay clasificaciones, habrá
 que calcularlo en el servidor desde las partidas guardadas. Solo lo ven la

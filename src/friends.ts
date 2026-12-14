@@ -8,7 +8,7 @@
 import { api } from './account';
 
 export interface FriendState {
-  friends: { username: string; banner: string; online: boolean }[];
+  friends: { username: string; banner: string; avatar?: string; online: boolean }[];
   incoming: string[];
   outgoing: string[];
   blocked: string[];
@@ -20,6 +20,8 @@ export interface PublicProfile {
   username: string;
   memberSince: number;
   banner: string;
+  /** Falta si el servidor aún no tiene avatares. */
+  avatar?: string;
   stats: { games: number; wins: number; draws: number; losses: number; accuracy: number | null } | null;
   achievements: string[];
   online: boolean;

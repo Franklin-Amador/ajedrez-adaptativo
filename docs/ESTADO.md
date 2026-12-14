@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (reloj, revancha, límite de salas e IA que te conoce). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (reloj, revancha, límite de salas, IA que te conoce y avatares). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -27,10 +27,10 @@ trabajo.
 | Apariencia | 8 tableros (Arce y Pizarra con textura) y 10 juegos de piezas: Geométricas, Fichas, Pincel, Origami, Ecuestre, Runas y recoloreos |
 | Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
-| Perfil | Banner (8: 3 libres, 5 por logro), avatar pieza, estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
+| Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
 | Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
 
-Pruebas: `npm test` (101, incluidas las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (102, incluidas las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
 **Perfil y amigos publicados el 2026-12-13** (migración `0002` aplicada en
 remoto y `npm run deploy`, versión `8acaa51d`). Sin recursos nuevos en
@@ -51,14 +51,15 @@ teléfono con dos cuentas reales.
 5. **Decidir Workers Builds**: publicar solo al hacer push a `main`
    (compilación `npm test && npx vite build`, despliegue `npx wrangler deploy`).
    Lo configura el usuario en el panel de Cloudflare; aún sin decidir.
-6. ~~IA que explota el perfil (2b), reloj y revancha, límite en las salas~~:
-   hechos el 2026-12-14 en local (commits sin publicar todavía). Falta
-   publicarlos (`npm run deploy`, sin migración nueva) y probar el reloj en el
-   teléfono. La 2b hay que medirla con partidas reales: si tras unas cuantas
+6. ~~IA que explota el perfil (2b), reloj y revancha, límite en las salas~~ y
+   7. ~~avatares~~ (el usuario eligió los emblemas, opción C de
+   `docs/propuestas/avatares.html`): hechos el 2026-12-14 en local, commits sin
+   publicar todavía. Para publicar: **primero** la migración
+   `npx wrangler d1 migrations apply ajedrez-cuentas --remote` (`0003_avatar`,
+   añade una columna) y **después** `npm run deploy`. Falta probar el reloj en
+   el teléfono. La 2b hay que medirla con partidas reales: si tras unas cuantas
    la precisión contra ella no baja frente a la normal, subir el margen o
    el peso del perfil en `src/exploit.ts`.
-7. Elegir avatar: propuestas en `docs/propuestas/avatares.html`, pendiente de
-   que el usuario elija.
 
 ## Reglas de trabajo con el usuario
 

@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ACHIEVEMENT_IDS, BANNER_UNLOCKS, ONLINE_MS, cleanProfile } from '../worker/social.js';
+import { ACHIEVEMENT_IDS, AVATAR_UNLOCKS, BANNER_UNLOCKS, ONLINE_MS, cleanProfile } from '../worker/social.js';
 import { FakeAuthenticator, client, fakeD1, register } from './api-helpers.js';
 
 let env;
@@ -35,16 +35,30 @@ const PROFILE = {
 
 describe('perfil público', () => {
   it('valida banner, estadísticas y logros', () => {
-    expect(cleanProfile(PROFILE)).toEqual(PROFILE);
+    expect(cleanProfile(PROFILE)).toEqual({ ...PROFILE, avatar: 'brote' });
     // Banner bloqueado sin su logro, banner inventado, números raros.
     expect(cleanProfile({ ...PROFILE, achievements: ['primera'] })).toBeNull();
     expect(cleanProfile({ ...PROFILE, banner: 'hack' })).toBeNull();
     expect(cleanProfile({ ...PROFILE, banner: 'toString' })).toBeNull();
+    // Avatar: opcional (versiones viejas), inventado no, bloqueado sin su logro no.
+    expect(cleanProfile(PROFILE).avatar).toBe('brote');
+    expect(cleanProfile({ ...PROFILE, avatar: 'faro' }).avatar).toBe('faro');
+    expect(cleanProfile({ ...PROFILE, avatar: 'hack' })).toBeNull();
+    expect(cleanProfile({ ...PROFILE, avatar: 'constructor' })).toBeNull();
+    expect(cleanProfile({ ...PROFILE, avatar: 'escudo' })).toBeNull();
+    expect(cleanProfile({ ...PROFILE, avatar: 'escudo', achievements: [...PROFILE.achievements, 'maestro'] }).avatar).toBe('escudo');
     expect(cleanProfile({ ...PROFILE, stats: { ...PROFILE.stats, wins: 20 } })).toBeNull();
     expect(cleanProfile({ ...PROFILE, stats: { ...PROFILE.stats, accuracy: 101 } })).toBeNull();
     expect(cleanProfile({ ...PROFILE, stats: { ...PROFILE.stats, games: 1.5 } })).toBeNull();
     // Logros desconocidos o repetidos se descartan.
     expect(cleanProfile({ ...PROFILE, achievements: ['constancia', 'constancia', '<b>'] }).achievements).toEqual(['constancia']);
+  });
+
+  it('coincide con los avatares de la app', () => {
+    const avatars = readFileSync(new URL('../src/avatars.ts', import.meta.url), 'utf8');
+    const ids = [...avatars.matchAll(/\{ id: '(\w+)', name: '[^']+', unlock: (null|'\w+')/g)].map((m) => [m[1], m[2] === 'null' ? null : m[2].slice(1, -1)]);
+    expect(Object.fromEntries(ids)).toEqual(AVATAR_UNLOCKS);
+    for (const unlock of Object.values(AVATAR_UNLOCKS)) if (unlock) expect(ACHIEVEMENT_IDS.has(unlock)).toBe(true);
   });
 
   it('coincide con los banners y logros de la app', () => {
@@ -66,6 +80,10 @@ describe('perfil público', () => {
     expect((await ana.call('POST', '/api/profile', { ...PROFILE, banner: 'corona' })).status).toBe(400);
     const mine = (await ana.call('GET', '/api/profile?u=ana')).data.profile;
     expect(mine).toMatchObject({ username: 'ana', banner: 'aurora', stats: PROFILE.stats, achievements: PROFILE.achievements });
+    // El avatar se guarda y lo ve quien puede ver el perfil.
+    expect((await ana.call('POST', '/api/profile', { ...PROFILE, avatar: 'cumbre' })).status).toBe(400); // sin el logro
+    expect((await ana.call('POST', '/api/profile', { ...PROFILE, avatar: 'luna' })).status).toBe(200);
+    expect((await ana.call('GET', '/api/profile?u=ana')).data.profile.avatar).toBe('luna');
     // Sin amistad: el mismo error exista o no la cuenta.
     const hidden = await caro.call('GET', '/api/profile?u=ana');
     expect(hidden.status).toBe(404);
@@ -77,9 +95,9 @@ describe('perfil público', () => {
     const seen = (await bea.call('GET', '/api/profile?u=ana')).data.profile;
     expect(seen.stats).toEqual(PROFILE.stats);
     // Nada de partidas, llaves ni ids internos.
-    expect(Object.keys(seen).sort()).toEqual(['achievements', 'banner', 'memberSince', 'online', 'stats', 'username']);
+    expect(Object.keys(seen).sort()).toEqual(['achievements', 'avatar', 'banner', 'memberSince', 'online', 'stats', 'username']);
     // Sin perfil publicado: banner de serie y sin estadísticas.
-    expect((await ana.call('GET', '/api/profile?u=bea')).data.profile).toMatchObject({ banner: 'amanecer', stats: null });
+    expect((await ana.call('GET', '/api/profile?u=bea')).data.profile).toMatchObject({ banner: 'amanecer', avatar: 'brote', stats: null });
   });
 
   it('exige sesión', async () => {
@@ -101,7 +119,7 @@ describe('amigos', () => {
     expect(await poll(bea)).toMatchObject({ friends: [], incoming: ['ana'], outgoing: [] });
     await bea.call('POST', '/api/friends/respond', { username: 'ana', accept: true });
     // Los dos acaban de consultar: en línea.
-    expect((await poll(ana)).friends).toEqual([{ username: 'bea', banner: 'amanecer', online: true }]);
+    expect((await poll(ana)).friends).toEqual([{ username: 'bea', banner: 'amanecer', avatar: 'brote', online: true }]);
     // Bea cierra la app: al rato aparece desconectada.
     t += ONLINE_MS + 1000;
     expect((await poll(ana)).friends[0].online).toBe(false);

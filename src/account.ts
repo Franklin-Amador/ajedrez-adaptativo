@@ -7,6 +7,7 @@ import { sanitizeGame } from './importer';
 import { allGames, importGames } from './storage';
 import { seenIds, markSeen } from './achievements';
 import { loadTheme, saveTheme, type ThemeChoice } from './themes';
+import { AVATARS, loadAvatar, saveAvatar } from './avatars';
 import { BANNERS, loadBanner, saveBanner } from './banners';
 import type { GameRecord } from './types';
 
@@ -148,13 +149,14 @@ function readRevs(): Record<string, string> {
 
 interface SyncState {
   games: { id: string; rev: string }[];
-  settings: { data: { theme?: ThemeChoice; seen?: string[]; banner?: string }; updatedAt: number } | null;
+  settings: { data: { theme?: ThemeChoice; seen?: string[]; banner?: string; avatar?: string }; updatedAt: number } | null;
 }
 
 export interface SyncResult {
   uploaded: number;
   downloaded: number;
   themeChanged: boolean;
+  /** Llegó de otro dispositivo un banner o un avatar distinto. */
   bannerChanged: boolean;
 }
 
@@ -213,6 +215,11 @@ async function doSync(): Promise<SyncResult> {
       saveBanner(banner);
       bannerChanged = true;
     }
+    const avatar = remoteSettings.data.avatar;
+    if (typeof avatar === 'string' && AVATARS.some((a) => a.id === avatar) && avatar !== loadAvatar()) {
+      saveAvatar(avatar);
+      bannerChanged = true;
+    }
     localStorage.setItem(SETTINGS_TIME_KEY, String(remoteSettings.updatedAt));
   }
   const seen = seenIds();
@@ -220,7 +227,7 @@ async function doSync(): Promise<SyncResult> {
   const newerHere = !remoteSettings || localTime > remoteSettings.updatedAt;
   if (newerHere || seen.some((s) => !remoteSeen.has(s))) {
     await api('POST', '/api/settings', {
-      settings: { theme: loadTheme(), seen, banner: loadBanner() },
+      settings: { theme: loadTheme(), seen, banner: loadBanner(), avatar: loadAvatar() },
       updatedAt: Math.max(localTime, remoteSettings?.updatedAt ?? 0) || Date.now(),
     });
   }
@@ -234,6 +241,7 @@ async function doSync(): Promise<SyncResult> {
 /** Lo que tus amigos ven de ti: nunca las partidas, solo este resumen. */
 export interface PublicProfileInput {
   banner: string;
+  avatar: string;
   stats: { games: number; wins: number; draws: number; losses: number; accuracy: number | null };
   achievements: string[];
 }

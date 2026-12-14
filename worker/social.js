@@ -24,6 +24,18 @@ export const BANNER_UNLOCKS = {
   constelacion: 'maestro',
 };
 
+/** Avatares (emblemas) y el logro que desbloquea cada uno (igual que src/avatars.ts). */
+export const AVATAR_UNLOCKS = {
+  brote: null,
+  faro: null,
+  cometa: null,
+  luna: null,
+  flor: 'limpia',
+  cumbre: 'mate',
+  arena: 'racha',
+  escudo: 'maestro',
+};
+
 /** Ids de src/achievements.ts: lo demás se descarta al guardar el perfil. */
 export const ACHIEVEMENT_IDS = new Set([
   'primera', 'victoria', 'aprendiz', 'veterano', 'maestro', 'mate', 'brillante', 'precision', 'limpia',
@@ -78,7 +90,12 @@ export function cleanProfile(body) {
   // Un banner bloqueado solo vale si su logro está en la lista.
   const unlock = BANNER_UNLOCKS[banner];
   if (unlock && !achievements.includes(unlock)) return null;
-  return { banner, stats, achievements };
+  // El avatar es opcional: las versiones de la app sin avatares no lo mandan.
+  const avatar = body.avatar ?? 'brote';
+  if (typeof avatar !== 'string' || !Object.hasOwn(AVATAR_UNLOCKS, avatar)) return null;
+  const avUnlock = AVATAR_UNLOCKS[avatar];
+  if (avUnlock && !achievements.includes(avUnlock)) return null;
+  return { banner, avatar, stats, achievements };
 }
 
 export function makeSocialRoutes({ ApiError, json, requireUser }) {
@@ -124,11 +141,11 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
       const p = cleanProfile(body);
       if (!p) throw new ApiError(400, 'Perfil no válido.');
       await env.DB.prepare(
-        `INSERT INTO profiles (user_id, banner, stats, achievements, updated_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (user_id) DO UPDATE SET banner = excluded.banner, stats = excluded.stats,
+        `INSERT INTO profiles (user_id, banner, avatar, stats, achievements, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET banner = excluded.banner, avatar = excluded.avatar, stats = excluded.stats,
            achievements = excluded.achievements, updated_at = excluded.updated_at`,
       )
-        .bind(user.id, p.banner, JSON.stringify(p.stats), JSON.stringify(p.achievements), now)
+        .bind(user.id, p.banner, p.avatar, JSON.stringify(p.stats), JSON.stringify(p.achievements), now)
         .run();
       return json({ ok: true });
     },
@@ -147,13 +164,14 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
         const f = await friendship(env, me.id, other.id);
         if (f?.status !== 'accepted') throw hidden;
       }
-      const p = await env.DB.prepare('SELECT banner, stats, achievements FROM profiles WHERE user_id = ?').bind(other.id).first();
+      const p = await env.DB.prepare('SELECT banner, avatar, stats, achievements FROM profiles WHERE user_id = ?').bind(other.id).first();
       const seen = await env.DB.prepare('SELECT last_seen FROM presence WHERE user_id = ?').bind(other.id).first();
       return json({
         profile: {
           username: other.username,
           memberSince: other.created_at,
           banner: p?.banner ?? 'amanecer',
+          avatar: p?.avatar ?? 'brote',
           stats: p ? JSON.parse(p.stats) : null,
           achievements: p ? JSON.parse(p.achievements) : [],
           online: !!seen && now - seen.last_seen < ONLINE_MS,
@@ -177,7 +195,7 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
         .bind(me.id, now)
         .run();
       const { results: rel } = await env.DB.prepare(
-        `SELECT u.username, f.status, f.requested_by, p.last_seen, pr.banner
+        `SELECT u.username, f.status, f.requested_by, p.last_seen, pr.banner, pr.avatar
          FROM friendships f
          JOIN users u ON u.id = CASE WHEN f.user_a = ? THEN f.user_b ELSE f.user_a END
          LEFT JOIN presence p ON p.user_id = u.id
@@ -207,7 +225,7 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
       return json({
         friends: rel
           .filter((r) => r.status === 'accepted')
-          .map((r) => ({ username: r.username, banner: r.banner ?? 'amanecer', online: r.last_seen != null && now - r.last_seen < ONLINE_MS })),
+          .map((r) => ({ username: r.username, banner: r.banner ?? 'amanecer', avatar: r.avatar ?? 'brote', online: r.last_seen != null && now - r.last_seen < ONLINE_MS })),
         incoming: rel.filter((r) => r.status === 'pending' && r.requested_by !== me.id).map((r) => r.username),
         outgoing: rel.filter((r) => r.status === 'pending' && r.requested_by === me.id).map((r) => r.username),
         blocked: blocked.map((b) => b.username),

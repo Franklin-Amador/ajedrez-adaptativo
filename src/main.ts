@@ -6,6 +6,7 @@ import { Game, type PlayableGame } from './game';
 import { OnlineGame, savedSeat, type ClockSetting, type OnlineStart } from './online';
 import { pieceIcon, pieceSvg, type PieceType } from './pieces';
 import { ACHIEVEMENTS, evaluate, markSeen, takeNew, type AchievementState } from './achievements';
+import { AVATARS, avatarSvg, effectiveAvatar, loadAvatar, saveAvatar } from './avatars';
 import { BANNERS, bannerSvg, effectiveBanner, loadBanner, saveBanner } from './banners';
 import {
   answerInvite,
@@ -1294,7 +1295,11 @@ async function runSync(): Promise<SyncResult | null> {
       themeChoice = loadTheme();
       applyCurrentTheme();
     }
-    if (r.bannerChanged && profileDlg.open) renderMyProfile();
+    if (r.bannerChanged) {
+      bannerChoice = loadBanner();
+      avatarChoice = loadAvatar();
+      if (profileDlg.open) void renderMyProfile();
+    }
     await pushProfile(await myPublicProfile()).catch(() => undefined);
     if (r.downloaded) {
       await refreshAchievements();
@@ -1491,12 +1496,14 @@ window.addEventListener('online', () => scheduleSync(0));
 const profileDlg = $<HTMLDialogElement>('dlg-profile');
 const friendDlg = $<HTMLDialogElement>('dlg-friend');
 let bannerChoice = loadBanner();
+let avatarChoice = loadAvatar();
 
 /** Lo que tus amigos ven de ti, calculado de tu historial (sin partidas). */
 async function myPublicProfile(): Promise<PublicProfileInput> {
   const s = computeStats(await allGames());
   return {
     banner: effectiveBanner(bannerChoice, unlocked()),
+    avatar: effectiveAvatar(avatarChoice, unlocked()),
     stats: { games: s.wins + s.draws + s.losses, wins: s.wins, draws: s.draws, losses: s.losses, accuracy: s.accuracy },
     achievements: [...unlocked()],
   };
@@ -1509,8 +1516,8 @@ function statsLine(st: PublicProfile['stats']): string {
   return parts.join(' · ');
 }
 
-/** Tarjeta con banner, avatar (una pieza), nombre y resumen. Sin HTML del usuario. */
-function profileCard(name: string, banner: string, line: string, online?: boolean): HTMLElement {
+/** Tarjeta con banner, avatar (emblema), nombre y resumen. Sin HTML del usuario. */
+function profileCard(name: string, banner: string, avatar: string, line: string, online?: boolean): HTMLElement {
   const card = document.createElement('div');
   card.className = 'pcard';
   card.innerHTML = bannerSvg(banner); // SVG generado aquí
@@ -1518,7 +1525,7 @@ function profileCard(name: string, banner: string, line: string, online?: boolea
   body.className = 'pcard-body';
   const av = document.createElement('span');
   av.className = 'avatar';
-  av.innerHTML = pieceIcon('k', 'w'); // SVG propio
+  av.innerHTML = avatarSvg(avatar); // SVG generado aquí
   const n = document.createElement('p');
   n.className = 'pcard-name';
   n.textContent = name;
@@ -1571,16 +1578,44 @@ function achStrip(ids: string[]): HTMLElement[] {
 async function renderMyProfile() {
   const user = cachedUser();
   const banner = effectiveBanner(bannerChoice, unlocked());
+  const avatar = effectiveAvatar(avatarChoice, unlocked());
   let st: PublicProfile['stats'] = null;
   try {
     st = (await myPublicProfile()).stats;
   } catch {
     // Sin IndexedDB: el perfil se ve igual, sin números.
   }
-  $('pf-card').replaceChildren(profileCard(user ?? 'Tú', banner, statsLine(st)));
+  $('pf-card').replaceChildren(profileCard(user ?? 'Tú', banner, avatar, statsLine(st)));
   const done = achievements.filter((a) => a.done).map((a) => a.id);
   $('pf-stats').replaceChildren(...statTiles(st, done.length));
   $('pf-ach').replaceChildren(...achStrip(done));
+  $('pf-avatars').replaceChildren(
+    ...AVATARS.map((a) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'avatar-opt';
+      btn.setAttribute('aria-pressed', String(a.id === avatar));
+      btn.innerHTML = avatarSvg(a.id); // SVG generado aquí
+      const name = document.createElement('span');
+      name.textContent = a.name;
+      btn.appendChild(name);
+      const lock = lockNote(a.unlock ?? undefined);
+      if (lock) {
+        btn.disabled = true;
+        const note = document.createElement('small');
+        note.textContent = `🔒 ${lock}`;
+        btn.appendChild(note);
+      }
+      btn.onclick = () => {
+        avatarChoice = a.id;
+        saveAvatar(a.id);
+        touchSettings();
+        scheduleSync(500);
+        void renderMyProfile();
+      };
+      return btn;
+    }),
+  );
   $('pf-banners').replaceChildren(
     ...BANNERS.map((b) => {
       const btn = document.createElement('button');
@@ -1687,13 +1722,13 @@ function smallButton(text: string, onClick: () => void, cls = 'ghost') {
   return b;
 }
 
-function friendRow(name: string, extra: Node[], online?: boolean, banner?: string): HTMLLIElement {
+function friendRow(name: string, extra: Node[], online?: boolean, avatar?: string): HTMLLIElement {
   const li = document.createElement('li');
   li.className = 'friend-row';
-  if (banner) {
+  if (avatar) {
     const thumb = document.createElement('span');
-    thumb.className = 'friend-banner';
-    thumb.innerHTML = bannerSvg(banner, 'banner-mini'); // SVG generado aquí
+    thumb.className = 'friend-avatar';
+    thumb.innerHTML = avatarSvg(avatar); // SVG generado aquí
     li.appendChild(thumb);
   }
   const who = document.createElement('span');
@@ -1760,7 +1795,7 @@ function renderFriends() {
           smallButton('Perfil', () => void openFriend(f.username)),
         ],
         f.online,
-        f.banner,
+        f.avatar ?? 'brote',
       ),
     );
   const outgoing = st.outgoing.map((n) =>
@@ -1942,7 +1977,7 @@ function fpMsg(text: string, error = false) {
 
 async function openFriend(username: string) {
   fpMsg('');
-  $('fp-card').replaceChildren(profileCard(username, 'amanecer', 'Cargando…'));
+  $('fp-card').replaceChildren(profileCard(username, 'amanecer', 'brote', 'Cargando…'));
   $('fp-stats').replaceChildren();
   $('fp-ach').replaceChildren();
   $('fp-actions').replaceChildren();
@@ -1955,7 +1990,7 @@ async function openFriend(username: string) {
     return;
   }
   const since = new Date(p.memberSince).toLocaleDateString('es', { month: 'long', year: 'numeric' });
-  $('fp-card').replaceChildren(profileCard(p.username, p.banner, statsLine(p.stats), p.online));
+  $('fp-card').replaceChildren(profileCard(p.username, p.banner, p.avatar ?? 'brote', statsLine(p.stats), p.online));
   $('fp-stats').replaceChildren(...statTiles(p.stats, p.achievements.length, ['Juega desde', since]));
   $('fp-ach').replaceChildren(...achStrip(p.achievements));
   const after = async (fn: () => Promise<unknown>, text: string) => {
