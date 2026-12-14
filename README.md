@@ -56,6 +56,13 @@ instalable) o, en el menú de Chrome, **Instalar app**: así queda como app de
 verdad (en el cajón de apps y en Ajustes > Aplicaciones). "Añadir a pantalla
 de inicio → Crear acceso directo" solo deja un acceso directo con el logo de
 Chrome. Al mantener pulsado el icono hay atajos a "Contra la IA" y "Amigos".
+
+**Actualizaciones:** basta con publicar. La app instalada carga la versión
+nueva cada vez que se abre con conexión. Si se queda abierta en segundo plano,
+al volver a ella (como mucho cada media hora) y cada hora pregunta si hay
+versión nueva; si la hay, en el inicio sale "Hay una versión nueva ·
+Actualizar" (nunca en mitad de una partida, que además se conserva al
+recargar). Código en `src/update.ts`.
 En iPhone se instala desde Safari: Compartir → Añadir a pantalla de inicio. Para invitar a
 alguien, crea una sala y pulsa **Compartir enlace**: al abrirlo, entra directo
 al diálogo con el código puesto.

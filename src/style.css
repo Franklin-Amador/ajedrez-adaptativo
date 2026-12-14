@@ -502,3 +502,17 @@ button.armed { outline: 2px solid var(--danger); }
 .more-stats summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--muted); }
 .more-stats[open] { padding-bottom: 0.9rem; }
 .more-stats[open] summary { color: var(--text); }
+/* Aviso de versión nueva: encima de la barra de pestañas, solo en el inicio. */
+.update-bar {
+  position: fixed; z-index: 6; left: 50%; transform: translateX(-50%);
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  width: min(calc(100% - 1.5rem), 28rem);
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 0.6rem 0.6rem 0.9rem; border-radius: 14px;
+  background: var(--surface-2); border: 1px solid var(--accent); box-shadow: 0 8px 24px #0009;
+}
+.update-bar[hidden] { display: none; }
+.update-bar p { flex: 1; margin: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.update-bar small { color: var(--muted); font-size: 0.78rem; }
+.update-bar button { flex: none; padding: 0.5rem 0.8rem; }
+body:has(.update-bar:not([hidden])) .home { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }

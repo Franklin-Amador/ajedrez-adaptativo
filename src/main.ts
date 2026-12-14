@@ -53,6 +53,7 @@ import { allGames, exportJson, exportPgn, getGame, importGames, saveGame } from 
 import { buildProfile, MIN_PROFILE_MOVES, type PlayerProfile } from './exploit';
 import { MAX_IMPORT_BYTES, parseImport } from './importer';
 import type { Color, GameRecord, MoveRecord } from './types';
+import { watchUpdates } from './update';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -1008,6 +1009,9 @@ type View = 'home' | 'game';
 type HomeTab = 'play' | 'history' | 'friends' | 'me';
 const HOME_TABS: HomeTab[] = ['play', 'history', 'friends', 'me'];
 let homeTab: HomeTab = 'play';
+/** Versión nueva lista: el aviso sale solo en el inicio, nunca en una partida. */
+let updateReady = false;
+let updateDismissed = false;
 
 const onHome = () => document.body.classList.contains('view-home');
 /** La lista de amigos está a la vista: la consulta periódica va más deprisa. */
@@ -1020,6 +1024,7 @@ function showView(v: View) {
     renderHome();
     refreshHomeTab();
   } else render();
+  syncUpdateBar();
   poller.setFast(friendsVisible() || !!sentInvite);
   window.scrollTo(0, 0);
 }
@@ -2155,6 +2160,22 @@ async function boot() {
 
 void boot();
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+// --- Versión nueva ------------------------------------------------------------
+
+function syncUpdateBar() {
+  $('update-bar').hidden = !updateReady || updateDismissed || !onHome();
+}
+
+$('upd-later').addEventListener('click', () => {
+  updateDismissed = true;
+  syncUpdateBar();
+});
+// La partida a medias se guarda en cada jugada y se reanuda al recargar.
+$('upd-now').addEventListener('click', () => location.reload());
+
+if (import.meta.env.PROD) {
+  watchUpdates(() => {
+    updateReady = true;
+    syncUpdateBar();
+  });
 }
