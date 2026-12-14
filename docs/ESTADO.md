@@ -69,19 +69,9 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
 9. ~~Avatares~~: publicados el 2026-12-14. El usuario eligió los emblemas
    (opción C de `docs/propuestas/avatares.html`): 4 libres y 4 por logro.
    Migración `0003_avatar` aplicada en remoto, versión `f61a0431`.
-10. **Probar en el teléfono con otra persona** (lo hace el usuario; no hay
-    que programar). Lista de comprobación, con dos teléfonos y dos cuentas:
-    - Sala con reloj 3+2: el reloj baja igual en los dos y suma el incremento.
-    - Bloquear la pantalla 30 s en tu turno y volver: el tiempo siguió
-      corriendo (lo lleva el servidor) y la partida sigue.
-    - Pasar de wifi a datos a mitad de partida: se reconecta sola.
-    - Dejar caer la bandera: el otro gana "por tiempo" sin tener que mover.
-    - Pedir y aceptar la revancha: empieza otra con los colores cambiados y
-      las dos partidas salen por separado en el historial.
-    - Invitar desde Amigos y entrar desde el aviso.
-    - Cambiar el avatar en un teléfono y ver que llega al otro dispositivo de
-      la misma cuenta tras sincronizar.
-    Si algo falla, anotar qué teléfono, navegador y en qué paso.
+10. ~~Probar en el teléfono con otra persona~~: el usuario confirmó el
+    2026-12-14 que jugar entre dos teléfonos funciona (reloj, revancha e
+    invitaciones incluidos en la versión `f61a0431`).
 11. **Aviso de invitación con la app cerrada (notificaciones push).** Hoy un
     amigo solo se entera si tiene la app abierta. Plan:
     - Web Push estándar con claves VAPID: la pública va en la app y la privada
@@ -158,6 +148,13 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
   puerto (`npx wrangler dev --port 8790`).
 - **Vite (`npm run dev`, puerto 5173) no tiene `/api`**: las cuentas allí dicen
   "solo funcionan en la versión publicada". Para cuentas, usar `cf:dev`.
+- **App de verdad o acceso directo (Android):** si el icono lleva el logo
+  de Chrome encima o la app no sale en Ajustes > Aplicaciones, es un acceso
+  directo. Se arregla borrándolo y usando "Instalar la app" del menú (o
+  "Instalar app" del menú de Chrome). El manifiesto ya cumple todo (`id`,
+  iconos 192/512 y maskable, `standalone`, service worker); el navegador
+  integrado no registra service workers ni en HTTPS, así que eso no se puede
+  probar ahí.
 - **Probar el reloj sin esperar:** en la consola de la página, abrir dos
   WebSocket a `/ws` con `{t:'create', clock:{minutes:1,inc:0}}` y `join`; los
   sockets de prueba necesitan mandar `ping` cada pocos segundos o `wrangler dev`

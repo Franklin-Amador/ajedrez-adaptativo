@@ -983,6 +983,16 @@ function takeInvite(): string | null {
   return /^[A-Z0-9]{6}$/.test(code) ? code : null;
 }
 
+/** Atajo del icono de la app (manifest "shortcuts"): ?abrir=ia | amigos. */
+function takeShortcut(): 'ia' | 'amigos' | null {
+  const url = new URL(location.href);
+  const v = url.searchParams.get('abrir');
+  if (v === null) return null;
+  url.searchParams.delete('abrir');
+  history.replaceState(null, '', url.toString());
+  return v === 'ia' || v === 'amigos' ? v : null;
+}
+
 function openInvite(code: string) {
   loadPrefs();
   el.dlgNew.querySelector<HTMLInputElement>('input[name=mode][value=human]')!.checked = true;
@@ -1393,6 +1403,48 @@ function openAccount() {
 }
 
 $('m-account').addEventListener('click', openAccount);
+
+// --- Instalar como app ------------------------------------------------------------
+// En Android, "Añadir a pantalla de inicio" puede dejar solo un acceso directo.
+// El aviso propio del navegador (beforeinstallprompt) instala la app de verdad:
+// sale en el cajón de apps y en Ajustes > Aplicaciones. Solo llega si la página
+// es instalable y aún no está instalada.
+
+interface InstallPrompt extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+let installPrompt: InstallPrompt | null = null;
+const installBtn = $<HTMLButtonElement>('m-install');
+const standalone = () =>
+  matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+// iPhone y iPad (también el iPad que se presenta como Mac) no tienen ese aviso:
+// solo se instala desde Compartir en Safari.
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); // sin la barra automática: el botón del menú la sustituye
+  installPrompt = e as InstallPrompt;
+  installBtn.hidden = false;
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  installBtn.hidden = true;
+});
+if (isIos && !standalone()) {
+  installBtn.hidden = false;
+  $('m-install-info').textContent = 'En Safari: botón Compartir y luego "Añadir a pantalla de inicio"';
+}
+installBtn.addEventListener('click', async () => {
+  if (!installPrompt) return; // iPhone: el texto ya dice cómo hacerlo
+  const p = installPrompt;
+  installPrompt = null;
+  await p.prompt();
+  await p.userChoice;
+  // Aceptada o no, este aviso ya no sirve; el navegador manda otro si procede.
+  installBtn.hidden = true;
+});
 
 $('acc-register').addEventListener('click', () =>
   accAction(async () => {
@@ -2055,6 +2107,7 @@ async function boot() {
   showView('home');
   render();
   const invite = takeInvite();
+  const shortcut = takeShortcut();
   const id = localStorage.getItem(CURRENT_KEY);
   let resume: GameRecord | undefined;
   if (id) resume = await getGame(id).catch(() => undefined);
@@ -2085,6 +2138,9 @@ async function boot() {
   scheduleSync(0);
   poller.kick();
   if (invite && !(online() && !game!.isOver)) openInvite(invite);
+  else if (shortcut === 'amigos') openProfile(true);
+  // Con una partida a medias, el atajo no la tira: se queda en ella.
+  else if (shortcut === 'ia' && !resumed) openNewGame(undefined, 'ai');
 }
 
 void boot();

@@ -50,7 +50,13 @@ npx wrangler login # una vez: autoriza a wrangler en tu cuenta de Cloudflare
 npm run deploy     # compila y publica en https://ajedrez-adaptativo.<tu-subdominio>.workers.dev
 ```
 
-Con HTTPS la app ya se puede **instalar** en el teléfono. Para invitar a
+Con HTTPS la app ya se puede **instalar** en el teléfono. En Android, usa
+**Instalar la app** del menú principal (sale cuando Chrome la da por
+instalable) o, en el menú de Chrome, **Instalar app**: así queda como app de
+verdad (en el cajón de apps y en Ajustes > Aplicaciones). "Añadir a pantalla
+de inicio → Crear acceso directo" solo deja un acceso directo con el logo de
+Chrome. Al mantener pulsado el icono hay atajos a "Contra la IA" y "Amigos".
+En iPhone se instala desde Safari: Compartir → Añadir a pantalla de inicio. Para invitar a
 alguien, crea una sala y pulsa **Compartir enlace**: al abrirlo, entra directo
 al diálogo con el código puesto.
 
