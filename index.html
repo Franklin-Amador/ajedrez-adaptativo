@@ -64,6 +64,10 @@
     <main class="layout">
       <div id="board" class="board-wrap"></div>
       <aside class="panel">
+        <div id="clocks" class="clocks" hidden>
+          <div id="clock-them" class="clock"><span class="clock-name"></span><strong class="clock-time"></strong></div>
+          <div id="clock-me" class="clock"><span class="clock-name">Tú</span><strong class="clock-time"></strong></div>
+        </div>
         <div class="status-row">
           <span id="turn-dot" class="dot" aria-hidden="true"></span>
           <p id="status" role="status">Cargando motor…</p>
@@ -122,6 +126,18 @@
         </label>
         <div id="human-options" class="human-options" hidden>
           <label class="field"><span>Tu nombre</span><input id="net-name" maxlength="24" autocomplete="nickname" placeholder="Jugador" /></label>
+          <label class="field"><span>Reloj (cuenta el de quien crea la sala)</span>
+            <select id="net-clock">
+              <option value="">Sin reloj</option>
+              <option value="3+2">3 min + 2 s</option>
+              <option value="5+0">5 min</option>
+              <option value="5+3">5 min + 3 s</option>
+              <option value="10+0">10 min</option>
+              <option value="10+5">10 min + 5 s</option>
+              <option value="15+10">15 min + 10 s</option>
+              <option value="30+0">30 min</option>
+            </select>
+          </label>
           <label class="field"><span>Código de sala, si vas a unirte</span><input id="net-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC234" /></label>
           <p class="hint">Crea una sala y pasa el código a tu rival, o escribe el que te pasaron. El color solo cuenta al crear.</p>
         </div>
@@ -147,6 +163,7 @@
         <h2 id="summary-title">Resumen</h2>
         <div id="summary-body" class="summary-body"></div>
         <div class="actions">
+          <button id="sm-rematch" type="button" hidden>Revancha</button>
           <button id="sm-review" class="ghost" type="button">Repasar partida</button>
           <button id="sm-new" class="ghost" type="button">Nueva partida</button>
           <button id="sm-close" type="button">Cerrar</button>

@@ -105,6 +105,24 @@ function detach(ws) {
   }
 }
 
+/** Revancha: las conexiones cambian de color y se les avisa. */
+function swapColors(room) {
+  const conns = sockets.get(room.code) ?? {};
+  const swapped = { w: conns.b, b: conns.w };
+  for (const color of ['w', 'b']) {
+    const ws = swapped[color];
+    if (!ws) continue;
+    ws.seat = { room, color };
+    send(ws, { t: 'rematch', color, gameNo: room.gameNo });
+  }
+  sockets.set(room.code, Object.fromEntries(Object.entries(swapped).filter(([, ws]) => ws)));
+}
+
+// Relojes: cada medio segundo se mira si a alguien se le acabó el tiempo.
+const clocks = setInterval(() => {
+  for (const room of rooms.rooms.values()) if (rooms.checkTime(room)) broadcast(room);
+}, 500);
+
 wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => (ws.isAlive = true));
@@ -128,6 +146,7 @@ wss.on('connection', (ws) => {
       attach(ws, r.seat.room, r.seat.color);
       send(ws, r.joined);
     }
+    if (r.restarted) swapColors(ws.seat.room);
     if (r.changed) broadcast(r.changed);
   });
 });
@@ -145,7 +164,10 @@ const heartbeat = setInterval(() => {
   for (const code of [...sockets.keys()]) if (!rooms.rooms.has(code)) sockets.delete(code);
   rooms.sweep();
 }, 30_000);
-wss.on('close', () => clearInterval(heartbeat));
+wss.on('close', () => {
+  clearInterval(heartbeat);
+  clearInterval(clocks);
+});
 
 http.listen(PORT, () => {
   console.log(`Servidor de ajedrez en el puerto ${PORT}`);

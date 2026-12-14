@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RoomManager, applyMessage } from '../server/rooms.js';
+import { RoomManager, applyMessage, cleanClock } from '../server/rooms.js';
 
 function seq(values) {
   let i = 0;
@@ -128,5 +128,130 @@ describe('salas', () => {
     expect(applyMessage(rm, null, { t: 'resign' }).error).toMatch(/ninguna sala/);
     expect(applyMessage(rm, null, { t: 'rejoin', code: 'XXXXXX', token: 'x' })).toMatchObject({ fatal: true });
     expect(applyMessage(rm, null, { t: 'hack' }).error).toMatch(/desconocida/);
+  });
+});
+
+describe('reloj', () => {
+  /** Sala con reloj de 1 min + 2 s; el tiempo lo controla la prueba. */
+  function clockRoom(clock = { minutes: 1, inc: 2 }) {
+    let t = 1_000_000;
+    const rm = new RoomManager({ now: () => t });
+    const a = rm.create('Ana', 'w', undefined, clock);
+    rm.join(a.room.code, 'Beto');
+    return { rm, room: a.room, advance: (ms) => (t += ms) };
+  }
+
+  it('valida el control de tiempo pedido', () => {
+    expect(cleanClock({ minutes: 5, inc: 3 })).toEqual({ initialMs: 300_000, incMs: 3000 });
+    for (const bad of [null, {}, { minutes: 0 }, { minutes: 61 }, { minutes: 5, inc: -1 }, { minutes: 2.5 }, { minutes: '5' }])
+      expect(cleanClock(bad)).toBeNull();
+    const rm = new RoomManager();
+    expect(rm.publicState(rm.create('Ana', 'w').room).clock).toBeNull();
+  });
+
+  it('arranca tras la primera jugada de blancas, descuenta y suma el incremento', () => {
+    const { rm, room, advance } = clockRoom();
+    advance(30_000); // pensar la primera jugada no cuenta
+    rm.move(room, 'w', 'e2e4', 0);
+    expect(rm.publicState(room).clock).toMatchObject({ w: 60_000, b: 60_000, running: 'b' });
+    advance(10_000);
+    expect(rm.publicState(room).clock).toMatchObject({ b: 50_000, running: 'b' });
+    rm.move(room, 'b', 'e7e5', 0);
+    expect(rm.publicState(room).clock).toMatchObject({ w: 60_000, b: 52_000, running: 'w' });
+    advance(5_000);
+    rm.move(room, 'w', 'g1f3', 0);
+    expect(rm.publicState(room).clock).toMatchObject({ w: 57_000, b: 52_000, running: 'b' });
+  });
+
+  it('cae la bandera: el servidor lo detecta aunque nadie mueva', () => {
+    const { rm, room, advance } = clockRoom();
+    rm.move(room, 'w', 'e2e4', 0);
+    advance(59_000);
+    expect(rm.checkTime(room)).toBe(false);
+    expect(rm.deadline(room)).toBe(1_000_000 + 60_000);
+    advance(1_000);
+    expect(rm.checkTime(room)).toBe(true);
+    expect([room.result, room.termination]).toEqual(['1-0', 'timeout']);
+    expect(rm.publicState(room).clock).toMatchObject({ b: 0, running: null });
+    expect(rm.deadline(room)).toBeNull();
+  });
+
+  it('una jugada que llega tarde no vale y pierde por tiempo', () => {
+    const { rm, room, advance } = clockRoom();
+    rm.move(room, 'w', 'e2e4', 0);
+    advance(61_000);
+    expect(rm.move(room, 'b', 'e7e5', 0).error).toMatch(/tiempo/);
+    expect(room.moves).toHaveLength(1);
+    expect(room.result).toBe('1-0');
+  });
+
+  it('si al rival solo le queda el rey, perder por tiempo es tablas', () => {
+    const { rm, room } = clockRoom();
+    room.chess.load('4k3/8/8/8/8/8/4P3/4K3 b - - 0 1'); // negras solo tienen el rey
+    rm.flag(room, 'w');
+    expect([room.result, room.termination]).toEqual(['1/2-1/2', 'timeout']);
+  });
+
+  it('abandonar para el reloj con el tiempo que quedaba', () => {
+    const { rm, room, advance } = clockRoom();
+    rm.move(room, 'w', 'e2e4', 0);
+    advance(20_000);
+    rm.resign(room, 'w');
+    advance(60_000);
+    expect(rm.publicState(room).clock).toMatchObject({ b: 40_000, running: null });
+  });
+
+  it('el reloj sobrevive a guardar y recuperar la sala', () => {
+    const { rm, room, advance } = clockRoom();
+    rm.move(room, 'w', 'e2e4', 0);
+    advance(10_000);
+    const rm2 = new RoomManager({ now: () => 1_000_000 + 10_000 });
+    const back = rm2.restore(rm.serialize(room));
+    expect(rm2.publicState(back).clock).toMatchObject({ b: 50_000, running: 'b' });
+  });
+});
+
+describe('revancha', () => {
+  it('cuando los dos la piden, la sala vuelve a empezar con los colores cambiados', () => {
+    const { rm, a, b, room } = setup();
+    expect(rm.offerRematch(room, 'w').error).toMatch(/terminar/);
+    rm.resign(room, 'b');
+    expect(rm.offerRematch(room, 'w')).toEqual({});
+    expect(rm.publicState(room).rematch).toBe('w');
+    expect(rm.offerRematch(room, 'w')).toEqual({}); // pedirla dos veces no la acepta
+    expect(rm.offerRematch(room, 'b')).toEqual({ restarted: true });
+    const st = rm.publicState(room);
+    expect(st).toMatchObject({ result: '*', termination: 'ongoing', moves: [], rematch: null, gameNo: 2 });
+    expect(st.players).toEqual({ w: { name: 'Beto', connected: true }, b: { name: 'Ana', connected: true } });
+    // Cada uno vuelve a entrar con su token, ahora con el otro color.
+    expect(rm.rejoin(room.code, a.token).color).toBe('b');
+    expect(rm.rejoin(room.code, b.token).color).toBe('w');
+  });
+
+  it('reinicia también el reloj', () => {
+    let t = 0;
+    const rm = new RoomManager({ now: () => t });
+    const { room } = rm.create('Ana', 'w', undefined, { minutes: 3, inc: 0 });
+    rm.join(room.code, 'Beto');
+    rm.move(room, 'w', 'e2e4', 0);
+    t += 5000;
+    rm.resign(room, 'b');
+    rm.offerRematch(room, 'b');
+    rm.offerRematch(room, 'w');
+    expect(rm.publicState(room).clock).toMatchObject({ w: 180_000, b: 180_000, running: null });
+  });
+
+  it('protocolo: rematch y claim-time', () => {
+    let t = 0;
+    const rm = new RoomManager({ now: () => t });
+    const c = applyMessage(rm, null, { t: 'create', name: 'Ana', color: 'w', clock: { minutes: 1, inc: 0 } });
+    const j = applyMessage(rm, null, { t: 'join', code: c.joined.code, name: 'Beto' });
+    applyMessage(rm, c.seat, { t: 'move', uci: 'e2e4', timeMs: 0 });
+    expect(applyMessage(rm, j.seat, { t: 'claim-time' }).changed).toBeUndefined();
+    t += 60_000;
+    expect(applyMessage(rm, c.seat, { t: 'claim-time' }).changed).toBe(c.seat.room);
+    expect(c.seat.room.termination).toBe('timeout');
+    expect(applyMessage(rm, c.seat, { t: 'rematch' }).restarted).toBeUndefined();
+    expect(applyMessage(rm, j.seat, { t: 'rematch' }).restarted).toBe(true);
   });
 });

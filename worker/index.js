@@ -17,6 +17,13 @@ export default {
     if (url.pathname.startsWith('/api/')) return handleApi(request, env);
     if (url.pathname !== '/ws') return env.ASSETS.fetch(request);
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba un WebSocket', { status: 426 });
+    // Límite por IP al abrir conexiones (crear, unirse o reconectar): frena a
+    // quien prueba códigos de sala. Mismo límite que las cuentas, contador propio.
+    if (env.AUTH_LIMIT) {
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+      const { success } = await env.AUTH_LIMIT.limit({ key: `rooms:${ip}` });
+      if (!success) return new Response('Demasiados intentos. Espera un minuto.', { status: 429 });
+    }
     // Sin código: sala nueva, con un código elegido aquí. Con código: esa sala.
     const asked = (url.searchParams.get('room') ?? '').toUpperCase();
     if (asked && !CODE_RE.test(asked)) return new Response('Código no válido', { status: 400 });
@@ -86,6 +93,7 @@ export class ChessRoom extends DurableObject {
       ws.serializeAttachment({ ...att, color: r.seat.color, isNew: false });
       this.send(ws, r.joined);
     }
+    if (r.restarted) this.swapColors();
     if (r.changed) await this.save();
   }
 
@@ -101,16 +109,35 @@ export class ChessRoom extends DurableObject {
     await this.webSocketClose(ws);
   }
 
-  /** Borra la sala si lleva un día sin actividad y no hay nadie. */
+  /** Revancha: cada conexión pasa al otro color y se le avisa. */
+  swapColors() {
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment();
+      if (!att?.color) continue;
+      const color = att.color === 'w' ? 'b' : 'w';
+      ws.serializeAttachment({ ...att, color });
+      this.send(ws, { t: 'rematch', color, gameNo: this.room.gameNo });
+    }
+  }
+
+  /** Próxima alarma: la caída de bandera si hay reloj en marcha; si no, la limpieza. */
+  nextAlarm() {
+    const cleanup = Date.now() + ROOM_TTL_MS + 60_000;
+    const flag = this.room ? this.rooms.deadline(this.room) : null;
+    return flag === null ? cleanup : Math.min(flag + 50, cleanup);
+  }
+
+  /** Cae una bandera, o borra la sala si lleva un día sin actividad y no hay nadie. */
   async alarm() {
     if (!this.room) return this.ctx.storage.deleteAll();
+    if (this.rooms.checkTime(this.room)) return this.save();
     this.syncConnected();
     const someoneHere = this.room.players.w?.connected || this.room.players.b?.connected;
     if (!someoneHere && this.rooms.expired(this.room)) {
       this.room = null;
       await this.ctx.storage.deleteAll();
     } else {
-      await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
+      await this.ctx.storage.setAlarm(this.nextAlarm());
     }
   }
 
@@ -127,7 +154,7 @@ export class ChessRoom extends DurableObject {
     this.syncConnected();
     this.rooms.touch(this.room);
     await this.ctx.storage.put('room', this.rooms.serialize(this.room));
-    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS + 60_000);
+    await this.ctx.storage.setAlarm(this.nextAlarm());
     const state = JSON.stringify({ t: 'state', state: this.rooms.publicState(this.room) });
     for (const ws of this.ctx.getWebSockets()) {
       if (ws.deserializeAttachment()?.color) {

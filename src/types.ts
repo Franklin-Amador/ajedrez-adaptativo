@@ -42,6 +42,7 @@ export type Termination =
   | 'fifty-moves'
   | 'resign'
   | 'agreement'
+  | 'timeout'
   | 'abandoned'
   | 'ongoing';
 
@@ -58,6 +59,8 @@ export interface GameRecord {
   opponentName?: string;
   /** Código de la sala en partidas contra personas. */
   roomCode?: string;
+  /** Control de tiempo de una partida en red, p. ej. "5+3" (minutos + segundos). */
+  timeControl?: string;
   result: Result;
   termination: Termination;
   pgn: string;

@@ -8,7 +8,7 @@ import { SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Resu
 
 const RESULTS: Result[] = ['1-0', '0-1', '1/2-1/2', '*'];
 const TERMINATIONS: Termination[] = [
-  'checkmate', 'stalemate', 'repetition', 'insufficient', 'fifty-moves', 'resign', 'agreement', 'abandoned', 'ongoing',
+  'checkmate', 'stalemate', 'repetition', 'insufficient', 'fifty-moves', 'resign', 'agreement', 'timeout', 'abandoned', 'ongoing',
 ];
 const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const MAX_MOVES = 1000;
@@ -116,6 +116,7 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     const code = cleanText(raw.roomCode, 8);
     if (name) game.opponentName = name;
     if (code) game.roomCode = code;
+    if (typeof raw.timeControl === 'string' && /^\d{1,2}\+\d{1,2}$/.test(raw.timeControl)) game.timeControl = raw.timeControl;
   }
   return game;
 }

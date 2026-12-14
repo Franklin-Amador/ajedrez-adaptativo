@@ -31,11 +31,30 @@ export interface RoomState {
   termination: string;
   drawOffer: Color | null;
   players: { w: NetPlayer | null; b: NetPlayer | null };
+  /** Milisegundos que le quedan a cada uno al enviar el estado; `running` = de quién corre. */
+  clock: { initialMs: number; incMs: number; w: number; b: number; running: Color | null } | null;
+  rematch: Color | null;
+  gameNo: number;
+}
+
+/** Control de tiempo al crear una sala. */
+export interface ClockSetting {
+  minutes: number;
+  inc: number;
+}
+
+/** Reloj tal como se muestra: lo que queda ahora, descontado en este dispositivo. */
+export interface ClockView {
+  w: number;
+  b: number;
+  running: Color | null;
 }
 
 export interface OnlineEvents {
   onChange: () => void;
   onError: (msg: string) => void;
+  /** Revancha aceptada: empieza otra partida en la misma sala. */
+  onRestart?: () => void;
 }
 
 /** Lo que la interfaz muestra sobre la conexión. */
@@ -45,16 +64,18 @@ export interface NetInfo {
   opponentName: string | null;
   opponentConnected: boolean;
   drawOffer: 'me' | 'them' | null;
+  rematch: 'me' | 'them' | null;
 }
 
 export type OnlineStart =
-  | { create: { name: string; color: Color | 'random' } }
+  | { create: { name: string; color: Color | 'random'; clock?: ClockSetting | null } }
   | { join: { code: string; name: string } }
   | { resume: GameRecord };
 
 type ServerMsg =
   | { t: 'joined'; code: string; color: Color; token: string }
   | { t: 'state'; state: RoomState }
+  | { t: 'rematch'; color: Color; gameNo: number }
   | { t: 'error'; msg: string; fatal?: boolean };
 
 /** Sin código, el servidor crea una sala nueva; con código, entra en esa. */
@@ -96,7 +117,7 @@ export function savedSeat(): NetSeat | null {
   }
 }
 
-const TERMINATIONS: Termination[] = ['checkmate', 'stalemate', 'repetition', 'insufficient', 'fifty-moves', 'resign', 'agreement'];
+const TERMINATIONS: Termination[] = ['checkmate', 'stalemate', 'repetition', 'insufficient', 'fifty-moves', 'resign', 'agreement', 'timeout'];
 
 export class OnlineGame implements PlayableGame {
   readonly chess = new Chess();
@@ -109,6 +130,9 @@ export class OnlineGame implements PlayableGame {
   private disposed = false;
   private retry = 0;
   private analyses: Promise<{ score?: Score; bestUci?: string }>[] = [];
+  /** Momento (reloj local) en que llegó el último estado, para descontar el reloj. */
+  private stateAt = 0;
+  private claimedAt = 0;
 
   private constructor(
     private engine: Engine,
@@ -156,7 +180,7 @@ export class OnlineGame implements PlayableGame {
       ws.onclose = () => {
         if (!settled) {
           settled = true;
-          reject(new Error('No se pudo conectar con el servidor de partidas. Revisa la conexión a internet.'));
+          reject(new Error('No se pudo conectar con el servidor de partidas. Revisa la conexión a internet o, si lo intentaste muchas veces seguidas, espera un minuto.'));
           return;
         }
         this.onClose();
@@ -164,24 +188,28 @@ export class OnlineGame implements PlayableGame {
     });
   }
 
+  private newRecord(color: Color, code: string): GameRecord {
+    return {
+      id: newId(),
+      schema: SCHEMA_VERSION,
+      startedAt: new Date().toISOString(),
+      mode: 'vs-human',
+      playerColor: color,
+      aiLevel: 0,
+      roomCode: code,
+      result: '*',
+      termination: 'ongoing',
+      pgn: '',
+      moves: [],
+    };
+  }
+
   private onJoined(msg: { code: string; color: Color; token: string }, start: OnlineStart) {
     if ('resume' in start) {
       this.record = start.resume;
       for (const m of this.record.moves) this.chess.move(m.san);
     } else {
-      this.record = {
-        id: newId(),
-        schema: SCHEMA_VERSION,
-        startedAt: new Date().toISOString(),
-        mode: 'vs-human',
-        playerColor: msg.color,
-        aiLevel: 0,
-        roomCode: msg.code,
-        result: '*',
-        termination: 'ongoing',
-        pgn: '',
-        moves: [],
-      };
+      this.record = this.newRecord(msg.color, msg.code);
     }
     this.seat = { gameId: this.record.id, code: msg.code, token: msg.token };
     localStorage.setItem(NET_KEY, JSON.stringify(this.seat));
@@ -192,6 +220,7 @@ export class OnlineGame implements PlayableGame {
   private onMessage(msg: ServerMsg) {
     if (this.disposed) return;
     if (msg.t === 'state') this.applyState(msg.state);
+    else if (msg.t === 'rematch') this.restart(msg.color);
     else if (msg.t === 'error') {
       this.pending = false;
       if (msg.fatal) this.lostRoom();
@@ -233,9 +262,29 @@ export class OnlineGame implements PlayableGame {
     this.dispose();
   }
 
+  /** Revancha: la partida anterior ya está guardada; empieza otra con el color nuevo. */
+  private restart(color: Color) {
+    const code = this.seat?.code ?? this.record.roomCode ?? '';
+    const opponent = this.record.opponentName;
+    this.chess.reset();
+    this.analyses = [];
+    this.state = null;
+    this.pending = false;
+    this.record = this.newRecord(color, code);
+    if (opponent) this.record.opponentName = opponent;
+    if (this.seat) {
+      this.seat = { ...this.seat, gameId: this.record.id };
+      localStorage.setItem(NET_KEY, JSON.stringify(this.seat));
+    }
+    this.events.onRestart?.();
+  }
+
   private applyState(st: RoomState) {
     this.state = st;
+    this.stateAt = performance.now();
     this.pending = false;
+    if (st.clock && !this.record.timeControl)
+      this.record.timeControl = `${Math.round(st.clock.initialMs / 60_000)}+${Math.round(st.clock.incMs / 1000)}`;
     const opp = st.players[this.playerColor === 'w' ? 'b' : 'w'];
     if (opp) this.record.opponentName = opp.name;
     // Añade las jugadas nuevas que trae el servidor.
@@ -269,7 +318,8 @@ export class OnlineGame implements PlayableGame {
 
   /** Encola el análisis de la posición anterior y posterior a la jugada i. */
   private analyseMove(i: number) {
-    const rec = this.record.moves[i];
+    const record = this.record; // tras una revancha, this.record ya es otra partida
+    const rec = record.moves[i];
     const at = (k: number, fen: string) => (this.analyses[k] ??= analysePosition(this.engine, fen));
     const before = at(i, rec.fenBefore);
     const nextFen = this.record.moves[i + 1]?.fenBefore ?? this.chess.fen();
@@ -280,7 +330,7 @@ export class OnlineGame implements PlayableGame {
     });
     void after.then(async (a) => {
       rec.evalAfter = a.score;
-      await this.persist();
+      await this.persist(record);
     });
   }
 
@@ -311,7 +361,24 @@ export class OnlineGame implements PlayableGame {
       opponentName: opp?.name ?? null,
       opponentConnected: !!opp?.connected,
       drawOffer: !st?.drawOffer ? null : st.drawOffer === this.playerColor ? 'me' : 'them',
+      rematch: !st?.rematch ? null : st.rematch === this.playerColor ? 'me' : 'them',
     };
+  }
+
+  /** Reloj descontado hasta ahora; null si la sala no tiene reloj. */
+  clock(): ClockView | null {
+    const c = this.state?.clock;
+    if (!c) return null;
+    const view = { w: c.w, b: c.b, running: this.isOver ? null : c.running };
+    if (view.running) {
+      view[view.running] = Math.max(0, view[view.running] - (performance.now() - this.stateAt));
+      // A cero: que el servidor lo compruebe (por si su alarma se retrasa).
+      if (view[view.running] === 0 && performance.now() - this.claimedAt > 2000) {
+        this.claimedAt = performance.now();
+        this.send({ t: 'claim-time' });
+      }
+    }
+    return view;
   }
 
   async start() {
@@ -354,6 +421,9 @@ export class OnlineGame implements PlayableGame {
   declineDraw() {
     this.send({ t: 'draw-decline' });
   }
+  offerRematch() {
+    this.send({ t: 'rematch' });
+  }
 
   async whenAnalysed() {
     await Promise.all(this.analyses);
@@ -394,8 +464,8 @@ export class OnlineGame implements PlayableGame {
     r.pgn = pgn;
   }
 
-  private persist() {
-    return saveGame(this.record).catch((e) => this.events.onError(`No se pudo guardar: ${String(e)}`));
+  private persist(record = this.record) {
+    return saveGame(record).catch((e) => this.events.onError(`No se pudo guardar: ${String(e)}`));
   }
 }
 

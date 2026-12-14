@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { Board, type BoardState } from './board';
 import { Engine } from './engine';
 import { Game, type PlayableGame } from './game';
-import { OnlineGame, savedSeat, type OnlineStart } from './online';
+import { OnlineGame, savedSeat, type ClockSetting, type OnlineStart } from './online';
 import { pieceIcon, pieceSvg, type PieceType } from './pieces';
 import { ACHIEVEMENTS, evaluate, markSeen, takeNew, type AchievementState } from './achievements';
 import { BANNERS, bannerSvg, effectiveBanner, loadBanner, saveBanner } from './banners';
@@ -113,6 +113,7 @@ const TERMINATION_TEXT: Record<string, string> = {
   'fifty-moves': 'por la regla de 50 jugadas',
   resign: 'por abandono',
   agreement: 'por acuerdo',
+  timeout: 'por tiempo',
 };
 
 // --- Preferencias ------------------------------------------------------------
@@ -123,6 +124,8 @@ interface Prefs {
   mode?: 'ai' | 'human';
   name?: string;
   showQuality?: boolean;
+  /** Reloj para crear salas: "5+3", o "" sin reloj. */
+  clock?: string;
 }
 
 function readPrefs(): Prefs {
@@ -135,6 +138,12 @@ function readPrefs(): Prefs {
 
 function writePrefs(patch: Prefs) {
   localStorage.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(), ...patch }));
+}
+
+/** "5+3" -> { minutes: 5, inc: 3 }; cualquier otra cosa, sin reloj. */
+function parseClock(v: string | undefined): ClockSetting | null {
+  const m = /^(\d{1,2})\+(\d{1,2})$/.exec(v ?? '');
+  return m ? { minutes: Number(m[1]), inc: Number(m[2]) } : null;
 }
 
 el.showQuality.checked = readPrefs().showQuality ?? true;
@@ -205,6 +214,41 @@ function render() {
   });
   renderStatus();
   renderMoves(moves, live || game.isOver);
+  renderClocks();
+}
+
+// --- Relojes de las partidas en red ---------------------------------------------
+
+function fmtClock(ms: number): string {
+  if (ms < 10_000) return `0:${(ms / 1000).toFixed(1).padStart(4, '0')}`;
+  const s = Math.ceil(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+}
+
+let clockTimer = 0;
+
+/** Pinta los dos relojes; mientras uno corre, se repinta cada décima. */
+function renderClocks() {
+  const og = review ? null : online();
+  const view = og?.clock() ?? null;
+  $('clocks').hidden = !view;
+  clearTimeout(clockTimer);
+  if (!og || !view) return;
+  const me = og.playerColor;
+  const them = me === 'w' ? 'b' : 'w';
+  const paint = (id: string, color: Color, name: string) => {
+    const box = $(id);
+    box.querySelector('.clock-name')!.textContent = name;
+    box.querySelector('.clock-time')!.textContent = fmtClock(view[color]);
+    box.classList.toggle('running', view.running === color);
+    box.classList.toggle('low', view[color] < 20_000);
+  };
+  paint('clock-them', them, og.net.opponentName ?? 'Rival');
+  paint('clock-me', me, 'Tú');
+  if (view.running) clockTimer = window.setTimeout(renderClocks, 100);
 }
 
 function renderStatus() {
@@ -235,7 +279,21 @@ function renderStatus() {
 }
 
 /** Avisos de la partida en red: rival desconectado y ofertas de tablas. */
+/** Botón de revancha del resumen: solo para la partida en red recién terminada. */
+function syncSummaryRematch() {
+  const og = online();
+  const net = og?.net;
+  const btn = $<HTMLButtonElement>('sm-rematch');
+  btn.hidden = !og || !net || !og.isOver || !net.opponentName || summaryRec?.id !== og.record.id;
+  if (btn.hidden || !net) return;
+  btn.textContent = net.rematch === 'me' ? 'Revancha pedida…' : net.rematch === 'them' ? 'Aceptar la revancha' : 'Pedir revancha';
+  btn.disabled = net.rematch === 'me' || !net.connected;
+}
+
+$('sm-rematch').addEventListener('click', () => online()?.offerRematch());
+
 function renderNetBar() {
+  syncSummaryRematch();
   const og = online();
   const net = og?.net;
   el.netActions.replaceChildren();
@@ -250,6 +308,19 @@ function renderNetBar() {
     share.textContent = 'Compartir enlace';
     share.onclick = () => void shareInvite(net.code, share);
     el.netActions.append(share);
+  } else if (og && net && og.isOver && net.opponentName) {
+    // Revancha en la misma sala, con los colores cambiados.
+    const rival = net.opponentName;
+    if (net.rematch === 'me') text = `Pediste la revancha; esperando a ${rival}.`;
+    else {
+      text = net.rematch === 'them' ? `${rival} quiere la revancha.` : '¿Otra partida con los colores cambiados?';
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.textContent = net.rematch === 'them' ? 'Aceptar la revancha' : 'Pedir revancha';
+      again.disabled = !net.connected;
+      again.onclick = () => og.offerRematch();
+      el.netActions.append(again);
+    }
   } else if (og && net && !og.isOver) {
     if (net.drawOffer === 'them') {
       text = `${net.opponentName ?? 'Tu rival'} ofrece tablas.`;
@@ -495,6 +566,7 @@ function openSummary(rec: GameRecord) {
   parts.push(section('Cómo mejorar', ul));
 
   el.summaryBody.replaceChildren(...parts);
+  syncSummaryRematch();
   if (!el.dlgSummary.open) el.dlgSummary.showModal();
 }
 
@@ -575,6 +647,14 @@ const gameEvents = {
   onError: (msg: string) => {
     el.status.textContent = msg;
   },
+  // Revancha: la misma sala, otra partida (con los colores cambiados).
+  onRestart: () => {
+    const og = online();
+    if (!og) return;
+    el.dlgSummary.close();
+    summaryShownFor = null;
+    setGame(og);
+  },
 };
 
 /** Pone una partida (de IA o en red) como la actual. */
@@ -649,6 +729,7 @@ function loadPrefs() {
   const p = readPrefs();
   if (p.level) el.level.value = String(p.level);
   if (p.name) el.netName.value = p.name;
+  $<HTMLSelectElement>('net-clock').value = p.clock ?? '';
   const mode = el.dlgNew.querySelector<HTMLInputElement>(`input[name=mode][value="${p.mode ?? 'ai'}"]`);
   if (mode) mode.checked = true;
   syncModeUi();
@@ -692,7 +773,8 @@ el.dlgNew.addEventListener('close', async () => {
   const choice = el.dlgNew.querySelector<HTMLInputElement>('input[name=color]:checked')!.value;
   const level = Number(el.level.value);
   const name = el.netName.value.trim();
-  writePrefs({ level, color: choice, mode: selectedMode(), name });
+  const clockPref = $<HTMLSelectElement>('net-clock').value;
+  writePrefs({ level, color: choice, mode: selectedMode(), name, clock: clockPref });
   if (action === 'start') {
     const playerColor: Color = choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (choice as Color);
     startGame({ playerColor, aiLevel: level });
@@ -702,7 +784,7 @@ el.dlgNew.addEventListener('close', async () => {
   const code = el.netCode.value.trim().toUpperCase();
   if (action === 'join' && !/^[A-Z0-9]{6}$/.test(code)) return openNewGame('Escribe el código de 6 caracteres que te pasaron.');
   const error = await startOnline(
-    action === 'create' ? { create: { name, color: choice as Color | 'random' } } : { join: { code, name } },
+    action === 'create' ? { create: { name, color: choice as Color | 'random', clock: parseClock(clockPref) } } : { join: { code, name } },
   );
   if (error) openNewGame(error);
   else {
@@ -1796,7 +1878,7 @@ async function acceptInvite(id: string) {
 /** Crea una sala y le manda el código al amigo. */
 async function inviteFriend(username: string) {
   frMsg('');
-  const error = await startOnline({ create: { name: cachedUser() ?? '', color: 'random' } });
+  const error = await startOnline({ create: { name: cachedUser() ?? '', color: 'random', clock: parseClock(readPrefs().clock) } });
   const code = online()?.net.code;
   if (error || !code) {
     frMsg(error ?? 'No se pudo crear la sala.', true);
