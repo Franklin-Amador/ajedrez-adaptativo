@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (llama de racha y práctica libre, sin publicar). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (llama de racha y práctica libre publicadas). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -34,12 +34,11 @@ trabajo.
 
 Pruebas: `npm test` (128, incluidas las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
-**Llama de racha y práctica libre hechas el 2026-12-14, sin publicar.**
-Probadas en local con dos cuentas: la llama en la lista de amigos, en el
-perfil propio y del amigo y en «Tus amigos hoy» (los tres niveles); la
-práctica con acierto, saltar y cambio de longitud. Para publicarlas hace
-falta, por este orden y con permiso: aplicar la migración `0005_racha` en
-remoto, `npm run deploy` y push. Hasta que un amigo vuelva a abrir la app con
+**Llama de racha y práctica libre publicadas el 2026-12-14** (migración
+`0005_racha` aplicada en remoto y versión `3d109462`). Probadas en local con
+dos cuentas: la llama en la lista de amigos, en el perfil propio y del amigo y
+en «Tus amigos hoy» (los tres niveles); la práctica con acierto, saltar y
+cambio de longitud. Falta probarlas en el teléfono. Hasta que un amigo vuelva a abrir la app con
 la versión nueva, su racha guardada vale 0 y no se le ve la llama.
 
 **Reto diario publicado el 2026-12-14** (migración `0004_reto` aplicada en
