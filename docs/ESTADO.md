@@ -32,7 +32,7 @@ trabajo.
 
 Pruebas: `npm test` (102, incluidas las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
-**Inicio con pestañas (2026-12-14, sin publicar)**: el menú de 8 botones pasa
+**Inicio con pestañas publicado el 2026-12-14** (versión `de7eab0e`): el menú de 8 botones pasa
 a una barra fija abajo con Jugar, Historial, Amigos y Tú (propuesta B de
 `docs/propuestas/inicio.html`). Historial y perfil dejan de ser diálogos y son
 pestañas; "‹ Inicio" vuelve desde la partida.
