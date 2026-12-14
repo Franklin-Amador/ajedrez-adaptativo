@@ -266,26 +266,51 @@ function fmtClock(ms: number): string {
 
 let clockTimer = 0;
 
+/** Color de las piezas de arriba y de abajo según la orientación del tablero. */
+const barColors = (): Record<'top' | 'bottom', Color> => ({ top: orientation === 'w' ? 'b' : 'w', bottom: orientation });
+
+/**
+ * Barras de jugador encima y debajo del tablero: avatar, nombre y color. Se
+ * pintan solo cuando cambian (el reloj repinta cada décima).
+ */
+function renderPlayers() {
+  const rec = review?.rec ?? game?.record;
+  if (!rec) return;
+  const opponent = online()?.net.opponentName ?? rec.opponentName;
+  for (const [pos, color] of Object.entries(barColors()) as ['top' | 'bottom', Color][]) {
+    const bar = $(`pbar-${pos}`);
+    const mine = color === rec.playerColor;
+    const human = rec.mode === 'vs-human';
+    const name = mine ? cachedUser() ?? 'Tú' : human ? opponent ?? 'Rival' : `IA nivel ${rec.aiLevel}`;
+    const sub = (color === 'w' ? 'blancas' : 'negras') + (!mine && !human && rec.aiExploit ? ' · te conoce' : '');
+    const avatar = mine ? effectiveAvatar(loadAvatar(), unlocked()) : `${human ? 'p' : 'n'}-${color}`;
+    const key = `${name}|${sub}|${avatar}`;
+    if (bar.dataset.key === key) continue;
+    bar.dataset.key = key;
+    bar.classList.toggle('me', mine);
+    bar.querySelector('.pl-name')!.textContent = name;
+    bar.querySelector('.pl-sub')!.textContent = sub;
+    const av = bar.querySelector<HTMLElement>('.pl-av')!;
+    av.classList.toggle('piece-av', !mine);
+    av.innerHTML = mine ? avatarSvg(avatar) : pieceIcon(human ? 'p' : 'n', color); // SVG generado aquí
+  }
+}
+
 /** Pinta los dos relojes; mientras uno corre, se repinta cada décima. */
 function renderClocks() {
+  renderPlayers();
   const g = review ? null : game;
   const view = g?.clock() ?? null;
-  $('clocks').hidden = !view;
   clearTimeout(clockTimer);
-  if (!g || !view) return;
-  const og = online();
-  const me = g.playerColor;
-  const them = me === 'w' ? 'b' : 'w';
-  const paint = (id: string, color: Color, name: string) => {
-    const box = $(id);
-    box.querySelector('.clock-name')!.textContent = name;
-    box.querySelector('.clock-time')!.textContent = fmtClock(view[color]);
-    box.classList.toggle('running', view.running === color);
-    box.classList.toggle('low', view[color] < 20_000);
-  };
-  paint('clock-them', them, og ? og.net.opponentName ?? 'Rival' : `IA nivel ${g.record.aiLevel}`);
-  paint('clock-me', me, 'Tú');
-  if (view.running) clockTimer = window.setTimeout(renderClocks, 100);
+  for (const [pos, color] of Object.entries(barColors()) as ['top' | 'bottom', Color][]) {
+    const bar = $(`pbar-${pos}`);
+    const time = bar.querySelector<HTMLElement>('.clock-time')!;
+    time.hidden = !view;
+    bar.classList.toggle('running', !!view && view.running === color);
+    bar.classList.toggle('low', !!view && view[color] < 20_000);
+    if (view) time.textContent = fmtClock(view[color]);
+  }
+  if (view?.running) clockTimer = window.setTimeout(renderClocks, 100);
 }
 
 function renderStatus() {
@@ -416,8 +441,11 @@ function renderMoves(moves: MoveRecord[], withQuality: boolean, current?: number
     }
     el.moves.appendChild(li);
   }
-  const cur = el.moves.querySelector('.current');
-  if (cur) cur.scrollIntoView({ block: 'nearest' });
+  const cur = el.moves.querySelector<HTMLElement>('.current');
+  // En el móvil la lista es una fila que se desliza; en pantallas anchas, una columna.
+  if (cur) el.moves.scrollLeft = cur.offsetLeft - el.moves.clientWidth / 2;
+  else el.moves.scrollLeft = el.moves.scrollWidth;
+  if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   else el.moves.scrollTop = el.moves.scrollHeight;
 }
 
@@ -1132,6 +1160,7 @@ function refreshHomeTab() {
 }
 
 for (const t of HOME_TABS) $(`tb-${t}`).addEventListener('click', () => showHomeTab(t));
+$('home-me').addEventListener('click', () => showHomeTab('me'));
 
 /** Datos del menú: partida en curso y resumen del historial. */
 async function renderHome() {
@@ -1303,6 +1332,12 @@ function paintMenuIcons() {
   document.querySelectorAll<HTMLElement>('.menu-icon, .tb-icon').forEach((icon) => {
     icon.innerHTML = pieceIcon(icon.dataset.piece as PieceType, 'w');
   });
+  paintHomeAvatar();
+}
+
+/** Tu avatar arriba a la derecha del inicio (lleva a la pestaña Tú). */
+function paintHomeAvatar() {
+  $('home-me').innerHTML = avatarSvg(effectiveAvatar(loadAvatar(), unlocked())); // SVG generado aquí
 }
 
 /** Mini tablero 4x4 con unas piezas, con el tema actual. */
@@ -1427,6 +1462,7 @@ async function runSync(): Promise<SyncResult | null> {
     if (r.bannerChanged) {
       bannerChoice = loadBanner();
       avatarChoice = loadAvatar();
+      paintHomeAvatar();
       if (onHome() && homeTab === 'me') void renderMyProfile();
     }
     await pushProfile(await myPublicProfile()).catch(() => undefined);
@@ -1798,6 +1834,7 @@ async function renderMyProfile() {
       btn.onclick = () => {
         avatarChoice = a.id;
         saveAvatar(a.id);
+        paintHomeAvatar();
         touchSettings();
         scheduleSync(500);
         void renderMyProfile();

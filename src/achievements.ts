@@ -6,6 +6,7 @@ import { reviewGame } from './review';
 import type { PieceType } from './pieces';
 import type { GameRecord } from './types';
 import { bestStreak, type DailyEntry } from './daily';
+import { timeCategory } from './clock';
 
 export interface Achievement {
   id: string;
@@ -39,6 +40,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'duelo', title: 'Duelo ganado', description: 'Gana a una persona.', icon: 'k' },
   { id: 'constancia', title: 'Constancia', description: 'Termina 10 partidas.', icon: 'b' },
   { id: 'dedicacion', title: 'Dedicación', description: 'Termina 50 partidas.', icon: 'q' },
+  { id: 'caos', title: 'Caos ordenado', description: 'Gana una partida de ajedrez 960.', icon: 'n' },
+  { id: 'bullet', title: 'Sangre fría', description: 'Gana una partida bullet (1+0 o 2+1).', icon: 'b' },
+  { id: 'golpe', title: 'Golpe rápido', description: 'Da jaque mate en 20 jugadas tuyas o menos.', icon: 'q' },
   { id: 'reto', title: 'Primer reto', description: 'Resuelve un reto diario.', icon: 'p' },
   { id: 'reto7', title: 'Semana redonda', description: 'Resuelve el reto diario 7 días seguidos.', icon: 'b' },
   { id: 'reto30', title: 'Un mes sin fallar', description: 'Resuelve el reto diario 30 días seguidos.', icon: 'q' },
@@ -85,6 +89,9 @@ export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> 
     duelo: flag(wins.some((g) => g.mode === 'vs-human')),
     constancia: count(finished.length, 10),
     dedicacion: count(finished.length, 50),
+    caos: flag(wins.some((g) => g.variant === '960')),
+    bullet: flag(wins.some((g) => timeCategory(g.timeControl) === 'Bullet')),
+    golpe: flag(wins.some((g) => g.termination === 'checkmate' && myMoves(g) <= 20)),
     reto: flag(Object.values(daily).some((d) => d.status === 'ok')),
     reto7: count(dailyBest, 7),
     reto30: count(dailyBest, 30),

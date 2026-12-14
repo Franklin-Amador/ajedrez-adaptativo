@@ -16,6 +16,7 @@
         <div class="home-hero">
           <img src="./icons/icon.svg" alt="" class="home-logo" width="56" height="56" />
           <h1 id="home-title">Ajedrez <span>Adaptativo</span></h1>
+          <button id="home-me" class="home-me" type="button" aria-label="Tu perfil"></button>
         </div>
         <p id="m-offline" class="offline-note" role="status" hidden>Sin conexión: puedes jugar contra la IA y repasar tu historial. Las partidas con personas necesitan internet.</p>
         <button id="m-continue" class="menu-item primary" type="button" hidden>
@@ -35,6 +36,7 @@
           <button id="dc-today" class="dc-link" type="button" hidden>Ver el reto de hoy y a tus amigos ›</button>
           <button id="dc-missed" class="dc-link" type="button" hidden></button>
         </section>
+        <div class="play-grid">
         <button id="m-ai" class="play-card main" type="button">
           <span class="menu-icon" data-piece="n"></span>
           <strong>Contra la IA</strong>
@@ -45,6 +47,7 @@
           <strong>Contra una persona</strong>
           <small id="m-human-info">Crea una sala o únete con un código</small>
         </button>
+        </div>
         <button id="m-install" class="menu-item" type="button" hidden>
           <span class="menu-icon" data-piece="r"></span>
           <span class="menu-text"><strong>Instalar la app</strong><small id="m-install-info">Aparece entre tus apps y funciona sin conexión</small></span>
@@ -141,12 +144,12 @@
     </header>
 
     <main class="layout">
-      <div id="board" class="board-wrap"></div>
+      <div class="board-col">
+        <div id="pbar-top" class="pbar"><span class="pl-av" aria-hidden="true"></span><span class="pl-who"><b class="pl-name"></b><small class="pl-sub"></small></span><strong class="clock-time" hidden></strong></div>
+        <div id="board" class="board-wrap"></div>
+        <div id="pbar-bottom" class="pbar"><span class="pl-av" aria-hidden="true"></span><span class="pl-who"><b class="pl-name"></b><small class="pl-sub"></small></span><strong class="clock-time" hidden></strong></div>
+      </div>
       <aside class="panel">
-        <div id="clocks" class="clocks" hidden>
-          <div id="clock-them" class="clock"><span class="clock-name"></span><strong class="clock-time"></strong></div>
-          <div id="clock-me" class="clock"><span class="clock-name">Tú</span><strong class="clock-time"></strong></div>
-        </div>
         <div class="status-row">
           <span id="turn-dot" class="dot" aria-hidden="true"></span>
           <p id="status" role="status">Cargando motor…</p>
@@ -198,11 +201,11 @@
         </div>
         <div id="game-actions" class="game-actions">
           <button id="btn-summary" type="button" hidden>Ver resumen</button>
-          <div class="actions">
-            <button id="btn-new" type="button">Nueva partida</button>
-            <button id="btn-flip" class="ghost" type="button" title="Girar tablero">Girar</button>
-            <button id="btn-draw" class="ghost" type="button" hidden>Tablas</button>
-            <button id="btn-resign" class="ghost danger" type="button">Rendirse</button>
+          <div class="tools">
+            <button id="btn-flip" class="ghost" type="button" title="Girar tablero"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M7 17l-3-3M7 17l3-3M17 20V7M17 7l-3 3M17 7l3 3"/></svg><span>Girar</span></button>
+            <button id="btn-draw" class="ghost" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h14M5 15h14"/></svg><span>Tablas</span></button>
+            <button id="btn-resign" class="ghost danger" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span>Rendirse</span></button>
+            <button id="btn-new" class="ghost" type="button" aria-label="Nueva partida"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>Nueva</span></button>
           </div>
           <label class="toggle">
             <input id="opt-quality" type="checkbox" checked />

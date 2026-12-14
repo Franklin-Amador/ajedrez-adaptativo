@@ -1,0 +1,268 @@
+<!doctype html>
+<!-- Propuestas para pulir la interfaz y logros nuevos (2026-12-14). El usuario
+     eligió el estilo A (Pulido) y los logros 1, 2 y 4. Maquetas, no la app: las piezas son las Geométricas de
+     src/pieces.ts y el tablero el Salvia por defecto. -->
+<html lang="es"><meta charset="utf-8"><title>Estilo y logros: propuestas</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b0e10;color:#ecebe4;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;margin:24px}
+h1{font-size:22px;margin:0 0 4px}
+h1.part{margin-top:46px;padding-top:24px;border-top:1px solid #26363c}
+.intro{color:#9fb0b3;font-size:13px;margin:0 0 26px;max-width:1000px;line-height:1.55}
+.opt{display:flex;gap:22px;align-items:flex-start;margin-bottom:46px;flex-wrap:wrap}
+.desc{width:260px}
+.desc h2{font-size:17px;margin:0 0 6px}.desc h2 span{color:#e0a458}
+.desc p{color:#9fb0b3;font-size:13px;line-height:1.5;margin:0 0 8px}
+.desc ul{color:#9fb0b3;font-size:12.5px;line-height:1.5;margin:0;padding-left:18px}
+.cap{font-size:11.5px;color:#9fb0b3;margin:0 0 6px;text-align:center}
+.phone{width:300px;height:640px;border-radius:32px;border:8px solid #000;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:hidden;padding:16px 14px 10px;display:flex;flex-direction:column;gap:12px}
+.scroll>*{flex:none}
+.tabbar{display:flex;justify-content:space-around;align-items:center;flex:none;height:62px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600}
+.tab svg{width:22px;height:22px}
+.board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;overflow:hidden}
+.board i{display:block;position:relative;aspect-ratio:1}
+.board svg{width:100%;height:100%;display:block}
+.piece path,.piece rect,.piece circle,.piece ellipse{stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
+.piece.l>*{fill:#fbf6ea;stroke:#2a2622}.piece.d>*{fill:#2b2b33;stroke:#f0e9da}
+.piece .detail{fill:none!important;stroke-width:2.6}
+.piece.l .eye{fill:#2a2622;stroke:none}.piece.d .eye{fill:#f0e9da;stroke:none}
+.ico svg{width:100%;height:100%;display:block}
+.av{border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.av svg{width:78%;height:78%}
+.row{display:flex;align-items:center;gap:10px}
+.week{display:flex;justify-content:space-between}
+.day{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px}
+.day i{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:700}
+.moves{display:flex;gap:6px;overflow:hidden;white-space:nowrap;font-size:12px}
+.moves span{padding:3px 8px;border-radius:999px}
+.tools{display:flex;gap:8px}
+.tools div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;padding:8px 0;font-weight:600}
+.tools svg{width:20px;height:20px}
+.player{display:flex;align-items:center;gap:9px}
+.player .who{display:flex;flex-direction:column;line-height:1.2;font-size:13px;font-weight:700}
+.player .who small{font-weight:400;font-size:11px}
+.player .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:17px;font-weight:700;padding:4px 10px}
+
+/* ===== A · Pulido: la misma paleta, con relieve y orden ===== */
+.A{background:#13191c;color:#ecebe4}
+.A .scroll{background:radial-gradient(120% 60% at 50% -10%,#1f3036 0%,#13191c 60%)}
+.A .hero{display:flex;align-items:center;justify-content:space-between}
+.A .hero b{font-size:21px;letter-spacing:-.01em}.A .hero b span{color:#e0a458;font-weight:500}
+.A .hero .me{width:34px;height:34px;background:#2f6b55;box-shadow:0 0 0 2px #13191c,0 0 0 3.5px #e0a458}
+.A .card{background:linear-gradient(180deg,#203038,#1a262b);border:1px solid #ffffff0d;box-shadow:0 1px 0 #ffffff10 inset,0 10px 24px #0006;border-radius:20px;padding:14px}
+.A .kick{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:#9fb0b3;font-weight:700}
+.A .day{color:#9fb0b3}.A .day i{border:2px solid #2c3d44;color:#9fb0b3}.A .day i.ok{background:#e0a458;border-color:#e0a458;color:#1b1408}.A .day i.today{border-color:#e0a458;border-style:dashed;color:#e0a458}
+.A .go{margin-top:10px;background:linear-gradient(180deg,#e9b46d,#d9964a);color:#1b1408;border-radius:14px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 6px 16px #e0a45833}
+.A .go b{display:block;font-size:14px}.A .go small{font-size:11px;color:#4a3415}
+.A .play{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.A .pc{border-radius:20px;padding:13px;min-height:132px;display:flex;flex-direction:column;justify-content:space-between}
+.A .pc.main{background:linear-gradient(160deg,#ecb978,#d68f45);color:#1b1408;box-shadow:0 10px 24px #e0a45833}
+.A .pc .ico{width:40px;height:40px;border-radius:12px;padding:3px;background:#6f8f88}
+.A .pc.main .ico{background:#f6d6a8}
+.A .pc b{font-size:15px}.A .pc small{display:block;font-size:11px;opacity:.75;margin-top:2px}
+.A .tabbar{background:#182226;border-top:1px solid #ffffff0a;margin:0 10px 10px;border-radius:20px;height:58px;box-shadow:0 8px 20px #0008}
+.A .tab{color:#7f9396}.A .tab.on{color:#e0a458}
+.A .tab.on svg{background:#e0a4581f;border-radius:8px;padding:2px;width:28px;height:28px}
+.A .board{border-radius:12px;box-shadow:0 14px 30px #000a,0 0 0 1px #ffffff12}
+.A .board i.l{background:#e6dcc6}.A .board i.d{background:#6f8f88}.A .board i.last{box-shadow:inset 0 0 0 99px #e0a45866}
+.A .player .clock{border-radius:10px;background:#26363c;color:#9fb0b3}.A .player .clock.run{background:#ecebe4;color:#13191c}
+.A .player .who small{color:#9fb0b3}
+.A .moves span{background:#1d2a2f;color:#9fb0b3}.A .moves span.cur{background:#e0a458;color:#1b1408}
+.A .tools div{background:#1d2a2f;border:1px solid #ffffff0a;border-radius:14px;color:#c8d1d1}
+.A .tools div.bad{color:#e08a7a}
+.A .topline{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#9fb0b3}
+.A .topline b{color:#ecebe4;font-size:14px}
+
+/* ===== B · Club: serif, latón y líneas finas ===== */
+.B{background:#15130f;color:#efe6d2;font-family:'Iowan Old Style','Palatino Linotype','Book Antiqua',Palatino,Georgia,serif}
+.B .scroll{background:#15130f}
+.B .hero{text-align:center;padding:4px 0 2px;border-bottom:1px solid #c9a35a55}
+.B .hero b{font-size:25px;font-weight:400;letter-spacing:.02em;font-style:italic}
+.B .hero small{display:block;font-size:9.5px;letter-spacing:.32em;text-transform:uppercase;color:#c9a35a;margin:4px 0 8px;font-family:system-ui,sans-serif}
+.B .card{border:1px solid #c9a35a66;border-radius:4px;padding:14px;position:relative;background:#1b1813}
+.B .card::before{content:"";position:absolute;inset:3px;border:1px solid #c9a35a22;border-radius:2px;pointer-events:none}
+.B .kick{font-family:system-ui,sans-serif;font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:#c9a35a}
+.B .day{color:#a89b80;font-family:system-ui,sans-serif}.B .day i{border:1px solid #4a4233;color:#a89b80;border-radius:2px;transform:rotate(45deg);width:20px;height:20px;margin:3px}.B .day i em{transform:rotate(-45deg);font-style:normal}
+.B .day i.ok{background:#c9a35a;border-color:#c9a35a;color:#15130f}.B .day i.today{border-color:#c9a35a;color:#c9a35a}
+.B .go{margin-top:12px;border-top:1px solid #c9a35a44;padding-top:10px;display:flex;justify-content:space-between;align-items:center}
+.B .go b{display:block;font-size:16px;font-weight:400}.B .go small{font-size:11px;color:#a89b80;font-family:system-ui,sans-serif}
+.B .go .arr{width:30px;height:30px;border:1px solid #c9a35a;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#c9a35a}
+.B .pc{border:1px solid #c9a35a66;border-radius:4px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.B .pc.main{background:#c9a35a;color:#15130f;border-color:#c9a35a}
+.B .pc .ico{width:38px;height:38px;flex:none}
+.B .pc b{font-size:17px;font-weight:400;display:block}.B .pc small{font-size:11px;font-family:system-ui,sans-serif;opacity:.75}
+.B .tabbar{border-top:1px solid #c9a35a55;background:#15130f;font-family:system-ui,sans-serif}
+.B .tab{color:#7d725d;letter-spacing:.08em;text-transform:uppercase;font-size:9px}.B .tab.on{color:#c9a35a}
+.B .board{border:6px solid #2a241a;outline:1px solid #c9a35a77;border-radius:2px}
+.B .board i.l{background:#e9dcbf}.B .board i.d{background:#8a7458}.B .board i.last{box-shadow:inset 0 0 0 99px #c9a35a77}
+.B .player .who{font-weight:400;font-size:15px}.B .player .who small{color:#a89b80;font-family:system-ui,sans-serif}
+.B .player .clock{font-family:system-ui,sans-serif;border:1px solid #4a4233;color:#a89b80;border-radius:2px}.B .player .clock.run{border-color:#c9a35a;color:#efe6d2}
+.B .moves{font-size:13px}.B .moves span{border-bottom:1px solid #4a4233;border-radius:0;padding:2px 4px;color:#a89b80}.B .moves span.cur{color:#efe6d2;border-color:#c9a35a}
+.B .tools{border-top:1px solid #c9a35a44;padding-top:8px}
+.B .tools div{color:#c9b892;font-family:system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;font-size:9.5px}
+.B .tools div.bad{color:#d98b6f}
+.B .topline{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#a89b80;font-family:system-ui,sans-serif}
+.B .topline b{color:#efe6d2;font-family:'Iowan Old Style','Palatino Linotype',Georgia,serif;font-weight:400;font-size:16px;font-style:italic}
+.B .av{border:1px solid #c9a35a}
+
+/* ===== C · Noche viva: cristal, brillos y degradados ===== */
+.C{background:#0d1117;color:#eef1f4}
+.C .scroll{background:radial-gradient(60% 40% at 15% 5%,#e0a45833,transparent 70%),radial-gradient(70% 45% at 100% 40%,#2fa39a33,transparent 70%),radial-gradient(60% 40% at 0% 100%,#7a5cff26,transparent 70%),#0d1117}
+.C .hero{display:flex;align-items:center;gap:10px}
+.C .hero b{font-size:22px;font-weight:800;background:linear-gradient(90deg,#fff,#f2c98a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.C .hero .me{margin-left:auto;width:34px;height:34px;background:#2f6b55}
+.C .card{background:#ffffff0d;border:1px solid #ffffff1c;backdrop-filter:blur(14px);border-radius:24px;padding:14px;box-shadow:0 1px 0 #ffffff22 inset}
+.C .kick{font-size:11px;color:#aab4bf;font-weight:600}
+.C .day{color:#8792a0}.C .day i{background:#ffffff0f;color:#8792a0}.C .day i.ok{background:linear-gradient(135deg,#f2c98a,#e07a5f);color:#1b1408;box-shadow:0 0 12px #e0a45877}.C .day i.today{box-shadow:inset 0 0 0 2px #f2c98a;color:#f2c98a}
+.C .go{margin-top:10px;border-radius:999px;padding:10px 10px 10px 16px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#f2c98a,#e0845f);color:#1b1408;box-shadow:0 8px 24px #e0845f55}
+.C .go b{display:block;font-size:14px}.C .go small{font-size:11px;color:#5a3415}
+.C .go .arr{width:30px;height:30px;border-radius:50%;background:#1b140822;display:flex;align-items:center;justify-content:center;font-weight:800}
+.C .pc{border-radius:24px;padding:14px;display:flex;align-items:center;gap:12px;background:#ffffff0d;border:1px solid #ffffff1c;backdrop-filter:blur(14px)}
+.C .pc.main{background:linear-gradient(135deg,#2fa39a55,#2fa39a1a);border-color:#5ef0e144}
+.C .pc .ico{width:44px;height:44px;border-radius:14px;padding:4px;background:linear-gradient(135deg,#6f8f88,#3d5a56);flex:none}
+.C .pc.main .ico{background:linear-gradient(135deg,#f2c98a,#e0845f)}
+.C .pc b{font-size:16px;display:block}.C .pc small{font-size:11px;color:#aab4bf}
+.C .tabbar{margin:0 14px 12px;border-radius:999px;height:56px;background:#ffffff12;border:1px solid #ffffff1c;backdrop-filter:blur(14px)}
+.C .tab{color:#8792a0}.C .tab.on{color:#1b1408;background:linear-gradient(90deg,#f2c98a,#e0845f);border-radius:999px;padding:6px 14px;flex-direction:row;gap:5px;font-size:11px}
+.C .tab.on svg{width:18px;height:18px}
+.C .board{border-radius:18px;box-shadow:0 0 0 1px #ffffff22,0 18px 40px #000c,0 0 40px #2fa39a22}
+.C .board i.l{background:#e6dcc6}.C .board i.d{background:#6f8f88}.C .board i.last{box-shadow:inset 0 0 0 99px #f2c98a77}
+.C .player{background:#ffffff0a;border:1px solid #ffffff14;border-radius:16px;padding:6px 6px 6px 8px}
+.C .player .who small{color:#aab4bf}
+.C .player .clock{border-radius:12px;background:#ffffff10;color:#aab4bf}.C .player .clock.run{background:linear-gradient(90deg,#f2c98a,#e0845f);color:#1b1408;box-shadow:0 0 14px #e0845f66}
+.C .moves span{background:#ffffff0d;color:#aab4bf}.C .moves span.cur{background:#f2c98a;color:#1b1408}
+.C .tools div{background:#ffffff0d;border:1px solid #ffffff1c;border-radius:16px;color:#dfe5ea}
+.C .tools div.bad{color:#ff9b85}
+.C .topline{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#aab4bf}
+.C .topline b{color:#fff;font-size:14px}
+
+/* Logros */
+.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;max-width:1000px}
+.ach{background:#1d2a2f;border-radius:14px;padding:12px;display:flex;gap:12px;align-items:flex-start}
+.ach .ico{width:44px;height:44px;border-radius:10px;background:#6f8f88;padding:3px;flex:none}
+.ach b{display:block;font-size:15px}.ach b span{color:#e0a458;font-size:12px;font-weight:700;margin-right:6px}
+.ach p{margin:3px 0 0;color:#9fb0b3;font-size:12.5px;line-height:1.45}
+.ach em{display:block;margin-top:5px;font-style:normal;font-size:11.5px;color:#e0a458}
+.ach.weak em{color:#e08a7a}
+</style>
+<body>
+<h1>Pulir la interfaz: tres estilos</h1>
+<p class="intro">Los tres arreglan lo mismo en la pantalla de partida, que es hoy lo más flojo: una barra
+para cada jugador con avatar, nombre y reloj encima y debajo del tablero; las jugadas en una fila que se
+desliza; y las acciones (girar, tablas, rendirse) como botones pequeños abajo, en lugar de tres botones
+grandes con «Nueva partida» en naranja a mitad de la partida. Lo que cambia entre A, B y C es la piel: colores, letra,
+bordes y sombras. Los tableros y piezas que elijas en Apariencia no cambian con ninguno.</p>
+
+<div class="opt" data-style="A">
+  <div class="desc">
+    <h2><span>A</span> · Pulido</h2>
+    <p>La misma paleta de ahora (verde azulado y ámbar), con relieve: tarjetas con un degradado suave y un
+    filo de luz arriba, sombras, botón principal con degradado, la barra de pestañas flotando, etiquetas
+    en versalitas y el tablero con sombra.</p>
+    <ul><li>Lo más seguro: casa con los avatares, banners y temas que ya hay.</li>
+    <li>Cambio sobre todo de CSS; poco riesgo.</li>
+    <li>Menos llamativo que C.</li></ul>
+  </div>
+  <div><p class="cap">Inicio</p><div class="phone A" data-screen="home"></div></div>
+  <div><p class="cap">Partida</p><div class="phone A" data-screen="game"></div></div>
+</div>
+
+<div class="opt" data-style="B">
+  <div class="desc">
+    <h2><span>B</span> · Club</h2>
+    <p>Aire de club de ajedrez clásico: letra con serifa en los títulos, fondo casi negro cálido, latón en
+    lugar de ámbar, bordes finos dobles en vez de tarjetas rellenas, rombos en la semana del reto y el
+    tablero con marco de madera oscura.</p>
+    <ul><li>El más personal y elegante.</li>
+    <li>Cambia la identidad de la app: el verde azulado desaparece y los banners y avatares actuales
+    (más planos y de color) pegan peor.</li>
+    <li>La letra con serifa depende del sistema: en Android sale una serifa genérica, no Palatino.</li></ul>
+  </div>
+  <div><p class="cap">Inicio</p><div class="phone B" data-screen="home"></div></div>
+  <div><p class="cap">Partida</p><div class="phone B" data-screen="game"></div></div>
+</div>
+
+<div class="opt" data-style="C">
+  <div class="desc">
+    <h2><span>C</span> · Noche viva</h2>
+    <p>Moderno y luminoso: fondo azul noche con brillos de color, tarjetas de cristal (translúcidas y
+    desenfocadas), degradados ámbar-coral en lo importante, todo muy redondeado y la pestaña activa como
+    una píldora.</p>
+    <ul><li>El que más «luce» a primera vista.</li>
+    <li>El desenfoque cuesta batería en teléfonos modestos (en tu Pixel 8 Pro va bien).</li>
+    <li>Riesgo de cansar: muchos brillos para una app en la que se piensa mucho rato.</li></ul>
+  </div>
+  <div><p class="cap">Inicio</p><div class="phone C" data-screen="home"></div></div>
+  <div><p class="cap">Partida</p><div class="phone C" data-screen="game"></div></div>
+</div>
+
+<h1 class="part">Logros nuevos: elige los que quieras</h1>
+<p class="intro">Hoy hay 21. Todos menos el 6 se calculan del historial, como los demás: valen para
+partidas ya jugadas, se sincronizan con la cuenta y no se pueden perder. Mi recomendación: 1, 2 y 4, que premian lo que acabas
+de estrenar (960 y reloj) y un mate rápido, que es un objetivo claro.</p>
+<div class="achs" id="achs"></div>
+
+<script>
+const BASE='<path d="M24 90h52a5 5 0 0 0 5-5v-1a5 5 0 0 0-5-5H24a5 5 0 0 0-5 5v1a5 5 0 0 0 5 5z"/>';
+const S={p:'<path d="M33 79 41 60h18l8 19z"/><rect x="37" y="55" width="26" height="7" rx="3"/><circle cx="50" cy="42" r="12"/>',
+r:'<path d="M31 79 35 42h30l4 37z"/><path d="M29 43V22h9v7h8v-7h8v7h8v-7h9v21z"/>',
+b:'<path d="M34 79 42 52h16l8 27z"/><rect x="38" y="48" width="24" height="7" rx="3"/><ellipse cx="50" cy="32" rx="13" ry="17"/><circle cx="50" cy="11" r="4"/><path class="detail" d="M44 26 56 38"/>',
+n:'<path d="M30 79 33 58 26 51 28 39 42 24 46 12 53 21C66 25 73 39 70 57L72 79z"/><path class="detail" d="M52 26C60 32 63 44 61 56"/><circle class="eye" cx="43" cy="34" r="3"/>',
+q:'<path d="M32 79 38 46h24l6 33z"/><path d="M35 46 28 24 40 34 50 17 60 34 72 24 65 46z"/><circle cx="28" cy="21" r="4"/><circle cx="50" cy="13" r="4"/><circle cx="72" cy="21" r="4"/>',
+k:'<path d="M30 79 36 44h28l6 35z"/><rect x="32" y="37" width="36" height="8" rx="3"/><path d="M37 37Q50 21 63 37z"/><path d="M46 6h8v8h7v7h-7v6h-8v-6h-7v-7h7z"/>'};
+const piece=(t,c)=>`<svg viewBox="0 0 100 100" class="piece ${c}">${BASE}${S[t]}</svg>`;
+const icon=(t,c='l')=>`<span class="ico">${piece(t,c)}</span>`;
+// Posición tras 1.e4 e5 2.Cf3 Cc6 3.Ab5 a6
+const FEN='r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R';
+function board(){let h='';FEN.split('/').forEach((row,r)=>{let f=0;for(const ch of row){if(/\d/.test(ch)){for(let i=0;i<+ch;i++){h+=sq(r,f++,'')}}else{h+=sq(r,f++,ch)}}});return `<div class="board">${h}</div>`;}
+function sq(r,f,ch){const light=(r+f)%2===0;const last=(r===2&&f===0)||(r===1&&f===0);const p=ch?piece(ch.toLowerCase(),ch===ch.toUpperCase()?'l':'d'):'';return `<i class="${light?'l':'d'}${last?' last':''}">${p}</i>`;}
+const TABI={jugar:'n',historial:'r',amigos:'p',tu:'k'};
+function tabbar(){return `<div class="tabbar">${[['Jugar','n',1],['Historial','r'],['Amigos','p'],['Tú','k']].map(([n,t,on])=>`<div class="tab${on?' on':''}">${piece(t,'l')}<span>${n}</span></div>`).join('')}</div>`;}
+const avatar=(bg,size,t='p')=>`<span class="av" style="background:${bg};width:${size}px;height:${size}px">${piece(t,'l')}</span>`;
+const week=()=>`<div class="week">${['L','M','X','J','V','S','D'].map((d,i)=>`<div class="day"><i class="${i<3?'ok':i===3?'today':''}"><em>${i<3?'✓':i===3?'?':''}</em></i>${d}</div>`).join('')}</div>`;
+const ICON={
+ flip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M7 17l-3-3M7 17l3-3M17 20V7M17 7l-3 3M17 7l3 3"/></svg>',
+ draw:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9h14M5 15h14"/></svg>',
+ flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
+ hist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>'};
+function home(style){
+  if(style==='B') return `<div class="scroll"><div class="hero"><b>Ajedrez Adaptativo</b><small>Club de una persona</small></div>
+   <div class="card"><div class="kick">Reto de hoy · racha 3</div><div style="height:10px"></div>${week()}
+   <div class="go"><div><b>Mate en 3</b><small>Juegan blancas</small></div><span class="arr">›</span></div></div>
+   <div class="pc main">${icon('n','d')}<div><b>Contra la IA</b><small>Nivel 3 · 5+3</small></div></div>
+   <div class="pc">${icon('p')}<div><b>Contra una persona</b><small>Crea una sala o únete con un código</small></div></div>
+   <div class="pc">${icon('q')}<div><b>Práctica libre</b><small>Mates en 1 a 4</small></div></div></div>${tabbar()}`;
+  if(style==='C') return `<div class="scroll"><div class="hero"><b>Ajedrez</b>${avatar('#2f6b55',34).replace('class="av"','class="av me"')}</div>
+   <div class="card"><div class="row" style="justify-content:space-between"><span class="kick">Reto de hoy</span><span class="kick" style="color:#f2c98a">🔥 3 días</span></div><div style="height:10px"></div>${week()}
+   <div class="go"><div><b>Resolver: mate en 3</b><small>Juegan blancas</small></div><span class="arr">›</span></div></div>
+   <div class="pc main">${icon('n')}<div><b>Contra la IA</b><small>Nivel 3 · 5+3 · análisis</small></div></div>
+   <div class="pc">${icon('p')}<div><b>Contra una persona</b><small>Sala o código</small></div></div></div>${tabbar()}`;
+  return `<div class="scroll"><div class="hero"><b>Ajedrez <span>Adaptativo</span></b>${avatar('#2f6b55',34).replace('class="av"','class="av me"')}</div>
+   <div class="card"><div class="row" style="justify-content:space-between"><span class="kick">Reto de hoy</span><span class="kick" style="color:#e0a458">Racha 3</span></div><div style="height:10px"></div>${week()}
+   <div class="go"><div><b>Resolver: mate en 3</b><small>Juegan blancas</small></div><span>›</span></div></div>
+   <div class="play"><div class="pc main">${icon('n')}<div><b>Contra la IA</b><small>Nivel 3 · 5+3</small></div></div>
+   <div class="pc card" style="padding:13px">${icon('p')}<div><b>Contra una persona</b><small>Sala o código</small></div></div></div></div>${tabbar()}`;
+}
+function game(style){
+  const top=`<div class="topline"><span>‹ Inicio</span><b>${style==='B'?'Partida':'IA · nivel 3'}</b><span>${style==='B'?'5+3':'⋯'}</span></div>`;
+  const opp=`<div class="player">${avatar('#3a3550',32,'n')}<div class="who">IA nivel 3<small>pensando…</small></div><span class="clock run">4:41</span></div>`;
+  const me=`<div class="player">${avatar('#2f6b55',32,'p')}<div class="who">Tú<small>blancas · 2 capturas</small></div><span class="clock">4:12</span></div>`;
+  const mv=`<div class="moves"><span>1. e4 e5</span><span>2. Cf3 Cc6</span><span>3. Ab5</span><span class="cur">a6</span></div>`;
+  const tools=`<div class="tools"><div>${ICON.flip}Girar</div><div>${ICON.hist}Jugadas</div><div>${ICON.draw}Tablas</div><div class="bad">${ICON.flag}Rendirse</div></div>`;
+  return `<div class="scroll" style="gap:10px">${top}${opp}${board()}${me}${mv}<div style="flex:1"></div>${tools}</div>`;
+}
+document.querySelectorAll('.phone').forEach(p=>{const st=p.classList[1];p.innerHTML=p.dataset.screen==='home'?home(st):game(st);});
+const A=[
+ ['n','Caos ordenado','Gana una partida de ajedrez 960.','Premia la variante nueva.'],
+ ['b','Sangre fría','Gana una partida bullet (1+0 o 2+1), contra la IA o una persona.','Premia el reloj nuevo; contra la IA de nivel bajo es fácil, a propósito: es una puerta de entrada.'],
+ ['r','Bandera ajena','Gana por tiempo.','Contra la IA casi nunca pasa (reparte bien su tiempo); en la práctica es un logro de salas.'],
+ ['q','Golpe rápido','Da jaque mate en 20 jugadas tuyas o menos.','Objetivo claro y distinto de los que hay.'],
+ ['k','Rey de la sala','Gana 5 partidas a personas (con barra de avance).','Sigue a «Duelo ganado»; depende de tener con quién jugar.'],
+ ['p','Entrenamiento','Resuelve 25 problemas de la práctica libre.','Ojo: la práctica solo se guarda en el dispositivo, así que este se pierde si borras los datos o cambias de teléfono.',true],
+];
+document.getElementById('achs').innerHTML=A.map(([t,n,d,why,weak],i)=>`<div class="ach${weak?' weak':''}">${icon(t)}<div><b><span>${i+1}</span>${n}</b><p>${d}</p><em>${why}</em></div></div>`).join('');
+</script>
+</body>
+</html>

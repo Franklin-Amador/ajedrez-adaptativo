@@ -28,6 +28,24 @@ describe('logros', () => {
     expect([s.mate.done, s.bicolor.done, s.tablas.done, s.social.done, s.duelo.done]).toEqual([true, true, true, true, false]);
   });
 
+  it('960, bullet y mate rápido', () => {
+    const moves = (n: number) => Array.from({ length: n * 2 }, (_, i) => ({ by: i % 2 ? 'engine' : 'player' }) as GameRecord['moves'][number]);
+    const none = state([
+      g({ variant: '960', result: '0-1' }),
+      g({ timeControl: '3+2' }),
+      g({ timeControl: '1+0', result: '1/2-1/2', termination: 'agreement' }),
+      g({ termination: 'checkmate', moves: moves(21) }),
+      g({ termination: 'resign', moves: moves(10) }),
+    ]);
+    expect([none.caos.done, none.bullet.done, none.golpe.done]).toEqual([false, false, false]);
+    const all = state([
+      g({ variant: '960', mode: 'vs-human', aiLevel: 0 }),
+      g({ timeControl: '2+1', playerColor: 'b', result: '0-1' }),
+      g({ termination: 'checkmate', moves: moves(20) }),
+    ]);
+    expect([all.caos.done, all.bullet.done, all.golpe.done]).toEqual([true, true, true]);
+  });
+
   it('las partidas sin terminar no cuentan', () => {
     const s = state([g({ result: '*', termination: 'abandoned' })]);
     expect(s.primera.done).toBe(false);

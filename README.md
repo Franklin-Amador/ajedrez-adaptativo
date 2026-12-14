@@ -233,7 +233,7 @@ en `0003_avatar.sql`).
   enlaces de invitación, reloj opcional y revancha.
 - IA que te conoce: elige jugadas igual de buenas que te llevan a tus puntos débiles.
 - Funciona sin conexión contra la IA (PWA instalable) e importa historiales.
-- 21 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
+- 24 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
 - Animaciones, sonidos sintetizados (se pueden silenciar) y confeti.
 - Cuentas opcionales con llave de acceso y copia en la nube.
 - Perfil con avatares y banners desbloqueables, y amigos: en línea, invitar a jugar y bloquear.

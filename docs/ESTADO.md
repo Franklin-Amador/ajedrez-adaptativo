@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (reloj contra la IA y ajedrez 960 publicados, versión `81a3bc9a`). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (interfaz pulida y 3 logros nuevos, en local y sin publicar). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -23,7 +23,8 @@ trabajo.
 | Multijugador | Red local (`npm run serve`) e internet (Durable Objects): salas de 6 caracteres, reconexión, tablas, enlaces de invitación, reloj con el servidor como autoridad (alarma del DO), revancha con colores cambiados, límite de 20 conexiones por minuto e IP |
 | Sin conexión | PWA instalable; el service worker precachea todo el build |
 | Historial | Estadísticas, exportar JSON/PGN, importar JSON validado |
-| Logros | 21, calculados del historial y del reto diario; algunos desbloquean temas |
+| Logros | 24, calculados del historial y del reto diario; algunos desbloquean temas |
+| Interfaz | Estilo «Pulido» (opción A de `docs/propuestas/estilo.html`): tarjetas con relieve, barra de pestañas flotante, tu avatar en el inicio; en la partida, una barra por jugador (avatar, nombre, reloj) encima y debajo del tablero, jugadas en una fila deslizable en el móvil y acciones con icono |
 | Apariencia | 8 tableros (Arce y Pizarra con textura) y 10 juegos de piezas: Geométricas, Fichas, Pincel, Origami, Ecuestre, Runas y recoloreos |
 | Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
@@ -33,7 +34,17 @@ trabajo.
 | Reloj y 960 | Ritmos bullet/blitz/rápida también contra la IA, que reparte su tiempo como una persona (R2 de `docs/propuestas/modos.html`); ajedrez 960 contra la IA y en salas, con el enroque en `shared/chess960.js` |
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 
-Pruebas: `npm test` (155, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (156, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+
+**Interfaz pulida y 3 logros nuevos, sin publicar** (2026-12-14, sin migración
+ni recursos nuevos). El usuario eligió el estilo A y los logros Caos ordenado
+(gana una partida 960), Sangre fría (gana una bullet) y Golpe rápido (mate en
+20 jugadas tuyas o menos); la lista de logros del Worker (`worker/social.js`)
+también los conoce, así que hace falta `npm run deploy` para que los amigos los
+vean. Probado en local con Vite en vista de móvil y de escritorio: inicio,
+partida con reloj 5+3 (reloj que corre resaltado, tablero girado con las
+barras siguiéndolo), rendirse, resumen, repaso, reto diario (sin barras) y
+pestaña Tú (24 logros).
 
 **Reloj contra la IA y ajedrez 960 publicados el 2026-12-14** (versión `81a3bc9a`, sin migración). El
 usuario eligió R2 (la IA gasta su tiempo como una persona), 960 completo (IA y
@@ -43,20 +54,20 @@ local: 960 a 1+0 contra la IA (enroque largo tocando rey y torre, derrota por
 tiempo, repaso desde la posición de salida); 5+3 normal (la IA tardó 3-4,5 s
 en la apertura y 15,6 s en una jugada del medio juego); sala 960 a 2+1 entre
 dos cuentas (enroque corto validado por el servidor, revancha en otra
-posición). Falta probarlo en el teléfono.
+posición). Probado en el teléfono el 2026-12-14 (punto 17).
 
 **Llama de racha y práctica libre publicadas el 2026-12-14** (migración
 `0005_racha` aplicada en remoto y versión `3d109462`). Probadas en local con
 dos cuentas: la llama en la lista de amigos, en el perfil propio y del amigo y
 en «Tus amigos hoy» (los tres niveles); la práctica con acierto, saltar y
-cambio de longitud. Falta probarlas en el teléfono. Hasta que un amigo vuelva a abrir la app con
+cambio de longitud. Probadas en el teléfono el 2026-12-14. Hasta que un amigo vuelva a abrir la app con
 la versión nueva, su racha guardada vale 0 y no se le ve la llama.
 
 **Reto diario publicado el 2026-12-14** (migración `0004_reto` aplicada en
 remoto y versión `8d83a817`; propuesta B de `docs/propuestas/reto.html`).
 Probado en local con dos cuentas: resolver con fallo y pista, rendirse, la
-marca de los amigos y los mates perdidos. Falta probarlo en el teléfono con
-dos cuentas reales. El primer reto es el del 2026-12-15 (el
+marca de los amigos y los mates perdidos. Probado en el teléfono con dos
+cuentas reales el 2026-12-14. El primer reto es el del 2026-12-15 (el
 índice 0); el 14 ya sale uno, el último de la lista.
 
 **Aviso de versión nueva publicado el 2026-12-14** (versión `0646cd9f`): `src/update.ts` pide
@@ -166,14 +177,16 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
 16. ~~Reloj contra la IA y ajedrez 960~~: hechos el 2026-12-14. Los otros
     modos de `docs/propuestas/modos.html` (con ventaja, desde una apertura,
     finales, a ciegas) quedan dibujados por si un día se quieren.
-17. **Probar en el teléfono lo publicado el 2026-12-14** (lo primero que
-    conviene hacer): reto diario y llama de racha con dos cuentas reales,
-    práctica libre, una partida corta con reloj contra la IA (1+0 o 2+1:
-    que se note que la IA espera y que se puede perder por tiempo) y una
-    sala 960 con otra persona, enrocando (rey sobre su torre) y pidiendo
-    revancha. Lo que falle, se arregla antes de seguir con lo demás.
+17. ~~Probar en el teléfono lo publicado el 2026-12-14~~: el usuario
+    confirmó el 2026-12-14 que funciona todo en la versión `81a3bc9a`: reto
+    diario y llama de racha con dos cuentas reales, práctica libre, reloj
+    contra la IA y sala 960 con otra persona (enroque y revancha).
 
-**Siguiente paso sugerido:** el 17; después, decidir entre el 5 (Workers
+18. **Publicar la interfaz pulida y los 3 logros** (`npm run deploy`, sin
+    migración; pedir permiso antes) y mirarla en el teléfono: sobre todo la
+    pantalla de partida en pantallas bajas y la barra de pestañas flotante.
+
+**Siguiente paso sugerido:** el 18; después, decidir entre el 5 (Workers
 Builds, rápido), el 11 (notificaciones push) y el 12 (correspondencia). El 13
 espera a tener partidas reales con la IA que te conoce.
 
