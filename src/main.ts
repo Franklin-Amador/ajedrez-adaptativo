@@ -63,7 +63,6 @@ const el = {
   moves: $<HTMLOListElement>('moves'),
   dlgNew: $<HTMLDialogElement>('dlg-new'),
   dlgPromo: $<HTMLDialogElement>('dlg-promo'),
-  dlgHistory: $<HTMLDialogElement>('dlg-history'),
   dlgSummary: $<HTMLDialogElement>('dlg-summary'),
   level: $<HTMLInputElement>('level'),
   levelOut: $<HTMLOutputElement>('level-out'),
@@ -849,10 +848,11 @@ function row(label: string, value: string) {
   return div;
 }
 
-async function openHistory() {
-  $('import-msg').hidden = true;
-  await renderHistory();
-  if (!el.dlgHistory.open) el.dlgHistory.showModal();
+/** El historial es una pestaña del inicio (también desde la partida). */
+function openHistory() {
+  if (review) exitReview();
+  showView('home');
+  showHomeTab('history');
 }
 
 async function renderHistory() {
@@ -903,10 +903,7 @@ async function renderHistory() {
       const inProgress = g.id === game?.record.id && !game.isOver;
       btn.disabled = inProgress || g.moves.length === 0;
       btn.title = inProgress ? 'Termina la partida para ver su resumen' : 'Ver resumen';
-      btn.onclick = () => {
-        el.dlgHistory.close();
-        openSummary(g);
-      };
+      btn.onclick = () => openSummary(g);
       li.appendChild(btn);
       return li;
     }),
@@ -944,8 +941,7 @@ importFile.addEventListener('change', async () => {
   }
 });
 
-$('btn-history').addEventListener('click', () => void openHistory());
-$('btn-close-history').addEventListener('click', () => el.dlgHistory.close());
+$('btn-history').addEventListener('click', openHistory);
 $('btn-export-json').addEventListener('click', () => void exportJson());
 $('btn-export-pgn').addEventListener('click', () => void exportPgn());
 
@@ -1008,17 +1004,56 @@ function openInvite(code: string) {
 // --- Menú principal ------------------------------------------------------------
 
 type View = 'home' | 'game';
+/** Pestañas del inicio (barra de abajo). */
+type HomeTab = 'play' | 'history' | 'friends' | 'me';
+const HOME_TABS: HomeTab[] = ['play', 'history', 'friends', 'me'];
+let homeTab: HomeTab = 'play';
+
+const onHome = () => document.body.classList.contains('view-home');
+/** La lista de amigos está a la vista: la consulta periódica va más deprisa. */
+const friendsVisible = () => onHome() && homeTab === 'friends';
 
 function showView(v: View) {
   document.body.classList.toggle('view-home', v === 'home');
   document.body.classList.toggle('view-game', v === 'game');
-  if (v === 'home') renderHome();
-  else render();
+  if (v === 'home') {
+    renderHome();
+    refreshHomeTab();
+  } else render();
+  poller.setFast(friendsVisible() || !!sentInvite);
   window.scrollTo(0, 0);
 }
 
+function showHomeTab(t: HomeTab) {
+  const changed = t !== homeTab;
+  homeTab = t;
+  for (const x of HOME_TABS) {
+    $(`tp-${x}`).hidden = x !== t;
+    $(`tb-${x}`).setAttribute('aria-selected', String(x === t));
+  }
+  if (changed) {
+    $('import-msg').hidden = true;
+    frMsg('');
+  }
+  refreshHomeTab();
+  if (t === 'friends') poller.kick();
+  poller.setFast(friendsVisible() || !!sentInvite);
+  if (changed) window.scrollTo(0, 0);
+}
+
+/** Vuelve a pintar la pestaña visible con los datos de ahora. */
+function refreshHomeTab() {
+  if (homeTab === 'history') void renderHistory();
+  else if (homeTab === 'friends') renderFriends();
+  else if (homeTab === 'me') void renderMyProfile();
+}
+
+for (const t of HOME_TABS) $(`tb-${t}`).addEventListener('click', () => showHomeTab(t));
+
 /** Datos del menú: partida en curso y resumen del historial. */
 async function renderHome() {
+  const prefs = readPrefs();
+  $('m-ai-info').textContent = `Nivel ${prefs.level ?? 3}${prefs.exploit ? ' · la que te conoce' : ''} · análisis de cada jugada`;
   const g = game;
   const ongoing = g && !g.isOver;
   const cont = $<HTMLButtonElement>('m-continue');
@@ -1046,7 +1081,6 @@ async function renderHome() {
 $('m-continue').addEventListener('click', () => showView('game'));
 $('m-ai').addEventListener('click', () => openNewGame(undefined, 'ai'));
 $('m-human').addEventListener('click', () => openNewGame(undefined, 'human'));
-$('m-history').addEventListener('click', () => void openHistory());
 $('btn-menu').addEventListener('click', () => {
   if (review) exitReview();
   showView('home');
@@ -1181,7 +1215,7 @@ function applyCurrentTheme() {
 }
 
 function paintMenuIcons() {
-  document.querySelectorAll<HTMLElement>('.menu-icon').forEach((icon) => {
+  document.querySelectorAll<HTMLElement>('.menu-icon, .tb-icon').forEach((icon) => {
     icon.innerHTML = pieceIcon(icon.dataset.piece as PieceType, 'w');
   });
 }
@@ -1308,7 +1342,7 @@ async function runSync(): Promise<SyncResult | null> {
     if (r.bannerChanged) {
       bannerChoice = loadBanner();
       avatarChoice = loadAvatar();
-      if (profileDlg.open) void renderMyProfile();
+      if (onHome() && homeTab === 'me') void renderMyProfile();
     }
     await pushProfile(await myPublicProfile()).catch(() => undefined);
     if (r.downloaded) {
@@ -1545,7 +1579,6 @@ window.addEventListener('online', () => scheduleSync(0));
 
 // --- Perfil -------------------------------------------------------------------
 
-const profileDlg = $<HTMLDialogElement>('dlg-profile');
 const friendDlg = $<HTMLDialogElement>('dlg-friend');
 let bannerChoice = loadBanner();
 let avatarChoice = loadAvatar();
@@ -1702,7 +1735,6 @@ async function renderMyProfile() {
 
 // --- Amigos -------------------------------------------------------------------
 
-let friendTab = false;
 /** Invitaciones que el usuario cerró con "Ahora no" (no se vuelven a mostrar). */
 const dismissedInvites = new Set<string>();
 
@@ -1881,8 +1913,8 @@ function friendsChanged() {
   badge.textContent = String(pending);
   badge.hidden = !pending;
   const info = $('m-profile-info');
-  if (!st) info.textContent = 'Tu banner, tus logros y tus amigos';
-  else {
+  info.hidden = !st;
+  if (st) {
     const on = st.friends.filter((f) => f.online).length;
     const parts = [st.friends.length ? `${on} de ${st.friends.length} ${st.friends.length === 1 ? 'amigo' : 'amigos'} en línea` : 'Sin amigos aún'];
     if (st.invites.length) parts.push(st.invites.length === 1 ? '1 invitación' : `${st.invites.length} invitaciones`);
@@ -1902,8 +1934,8 @@ function friendsChanged() {
   const inv = st?.invites.find((i) => !dismissedInvites.has(i.id));
   if (inv) showToast(`${inv.from} te invita a jugar.`, inv.id);
   else if (toastInvite && !st?.invites.some((i) => i.id === toastInvite)) hideToast();
-  poller.setFast((profileDlg.open && friendTab) || !!sentInvite);
-  if (profileDlg.open && friendTab) renderFriends();
+  poller.setFast(friendsVisible() || !!sentInvite);
+  if (friendsVisible()) renderFriends();
 }
 
 // Aviso flotante (popover: queda por encima de todo, también de los diálogos).
@@ -1988,7 +2020,6 @@ async function acceptInvite(id: string) {
   const error = await startOnline({ join: { code, name: cachedUser() ?? '' } });
   poller.kick();
   if (error) return showToast(error, null);
-  profileDlg.close();
   friendDlg.close();
   showView('game');
 }
@@ -2007,7 +2038,6 @@ async function inviteFriend(username: string) {
   } catch (e) {
     frMsg(`${errText(e)} La sala ${code} sigue abierta: puedes pasarle el código.`, true);
   }
-  profileDlg.close();
   friendDlg.close();
   showView('game');
   poller.kick();
@@ -2062,33 +2092,13 @@ async function openFriend(username: string) {
   );
 }
 
-function showTab(friends: boolean) {
-  friendTab = friends;
-  $('pf-tab-me').setAttribute('aria-selected', String(!friends));
-  $('pf-tab-friends').setAttribute('aria-selected', String(friends));
-  $('pf-me').hidden = friends;
-  $('pf-friends').hidden = !friends;
-  frMsg('');
-  if (friends) {
-    renderFriends();
-    poller.kick();
-  } else void renderMyProfile();
-  poller.setFast((profileDlg.open && friends) || !!sentInvite);
-}
-
+/** Perfil o amigos: pestañas del inicio. */
 function openProfile(friends = false) {
-  if (!profileDlg.open) profileDlg.showModal();
-  showTab(friends);
+  if (!onHome()) showView('home');
+  showHomeTab(friends ? 'friends' : 'me');
 }
 
-$('m-profile').addEventListener('click', () => openProfile((poller.state?.invites.length ?? 0) + (poller.state?.incoming.length ?? 0) > 0));
-$('pf-tab-me').addEventListener('click', () => showTab(false));
-$('pf-tab-friends').addEventListener('click', () => showTab(true));
-profileDlg.addEventListener('close', () => poller.setFast(!!sentInvite));
-$('fr-goaccount').addEventListener('click', () => {
-  profileDlg.close();
-  openAccount();
-});
+$('fr-goaccount').addEventListener('click', openAccount);
 $<HTMLFormElement>('fr-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const input = $<HTMLInputElement>('fr-name');

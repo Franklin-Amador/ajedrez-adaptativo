@@ -51,7 +51,7 @@ npm run deploy     # compila y publica en https://ajedrez-adaptativo.<tu-subdomi
 ```
 
 Con HTTPS la app ya se puede **instalar** en el teléfono. En Android, usa
-**Instalar la app** del menú principal (sale cuando Chrome la da por
+**Instalar la app** de la pestaña Jugar (sale cuando Chrome la da por
 instalable) o, en el menú de Chrome, **Instalar app**: así queda como app de
 verdad (en el cajón de apps y en Ajustes > Aplicaciones). "Añadir a pantalla
 de inicio → Crear acceso directo" solo deja un acceso directo con el logo de
@@ -116,9 +116,17 @@ fuerte que el nivel: juega más incómodo. Necesita 60 jugadas tuyas analizadas;
 hasta entonces juega como la normal. En el historial se compara tu precisión
 contra una y otra, para ver si de verdad te cuesta más.
 
+## Pantalla de inicio
+
+Barra de pestañas abajo, como una app: **Jugar** (continuar partida, contra la
+IA, contra una persona), **Historial** (partidas, estadísticas detalladas
+plegadas, importar y exportar), **Amigos** y **Tú** (tu perfil, logros,
+apariencia y cuenta). Durante una partida la barra se oculta y se vuelve con
+"‹ Inicio".
+
 ## Perfil y amigos
 
-En el menú, **Perfil y amigos**:
+En las pestañas **Tú** y **Amigos**:
 
 - **Perfil**: avatar, banner, nombre, estadísticas y logros. Hay 8 avatares
   (emblemas que mezclan una pieza con otra cosa, `src/avatars.ts`: 4 libres y

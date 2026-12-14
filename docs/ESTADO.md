@@ -32,6 +32,11 @@ trabajo.
 
 Pruebas: `npm test` (102, incluidas las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
+**Inicio con pestañas (2026-12-14, sin publicar)**: el menú de 8 botones pasa
+a una barra fija abajo con Jugar, Historial, Amigos y Tú (propuesta B de
+`docs/propuestas/inicio.html`). Historial y perfil dejan de ser diálogos y son
+pestañas; "‹ Inicio" vuelve desde la partida.
+
 **Perfil y amigos publicados el 2026-12-13** (migración `0002` aplicada en
 remoto y `npm run deploy`, versión `8acaa51d`). Sin recursos nuevos en
 Cloudflare: el límite de intentos reutiliza `AUTH_LIMIT`. Falta probarlos en el
@@ -150,7 +155,7 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
   "solo funcionan en la versión publicada". Para cuentas, usar `cf:dev`.
 - **App de verdad o acceso directo (Android):** si el icono lleva el logo
   de Chrome encima o la app no sale en Ajustes > Aplicaciones, es un acceso
-  directo. Se arregla borrándolo y usando "Instalar la app" del menú (o
+  directo. Se arregla borrándolo y usando "Instalar la app" de la pestaña Jugar (o
   "Instalar app" del menú de Chrome). El manifiesto ya cumple todo (`id`,
   iconos 192/512 y maskable, `standalone`, service worker); el navegador
   integrado no registra service workers ni en HTTPS, así que eso no se puede
