@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (reloj, revancha, límite de salas, IA que te conoce y avatares). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (reto diario, aún sin publicar). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -23,14 +23,23 @@ trabajo.
 | Multijugador | Red local (`npm run serve`) e internet (Durable Objects): salas de 6 caracteres, reconexión, tablas, enlaces de invitación, reloj con el servidor como autoridad (alarma del DO), revancha con colores cambiados, límite de 20 conexiones por minuto e IP |
 | Sin conexión | PWA instalable; el service worker precachea todo el build |
 | Historial | Estadísticas, exportar JSON/PGN, importar JSON validado |
-| Logros | 18, calculados del historial; algunos desbloquean temas |
+| Logros | 21, calculados del historial y del reto diario; algunos desbloquean temas |
 | Apariencia | 8 tableros (Arce y Pizarra con textura) y 10 juegos de piezas: Geométricas, Fichas, Pincel, Origami, Ecuestre, Runas y recoloreos |
 | Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
 | Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
 | Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
+| Reto diario | Un mate al día igual para todos (1500 de Lichess, CC0, en `public/puzzles.json`), semana y racha, 3 logros, resultado en D1 que ven los amigos, y tus mates perdidos comprobados con Stockfish |
 
-Pruebas: `npm test` (102, incluidas las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (121, incluidas las del reto diario y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+
+**Reto diario hecho el 2026-12-14, sin publicar** (propuesta B de
+`docs/propuestas/reto.html`). Probado en local con dos cuentas: resolver con
+fallo y pista, rendirse, la marca de los amigos y los mates perdidos. Para
+publicarlo hace falta, por este orden y con permiso: aplicar la migración
+`0004_reto` en remoto (`npx wrangler d1 migrations apply ajedrez-cuentas
+--remote`), `npm run deploy` y push. El primer reto es el del 2026-12-15 (el
+índice 0); el 14 ya sale uno, el último de la lista.
 
 **Aviso de versión nueva publicado el 2026-12-14** (versión `0646cd9f`): `src/update.ts` pide
 el `sw.js` al volver a la app y cada hora; cuando una versión nueva toma el
@@ -87,7 +96,7 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     - Web Push estándar con claves VAPID: la pública va en la app y la privada
       como secreto de Wrangler (`npx wrangler secret put`; es un recurso nuevo:
       pedir permiso antes).
-    - Migración `0004`: tabla de suscripciones (cuenta, endpoint, claves,
+    - Migración `0005`: tabla de suscripciones (cuenta, endpoint, claves,
       fecha), varias por cuenta (un teléfono y un PC), borradas al cerrar
       sesión, al borrar la cuenta o cuando el servicio de push diga que ya no
       vale.
@@ -129,6 +138,11 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
       revisar los rasgos de `featuresOf`.
     - Para analizarlo a fondo, exportar el JSON del historial y revisarlo en
       el PC.
+
+14. **Recompensa por racha del reto** (un avatar o banner que se gana con
+    la racha). Necesita maqueta y que el usuario elija antes de dibujarlo.
+15. **Práctica libre**: resolver más problemas de la colección fuera del reto
+    del día. Se dejó fuera de la primera versión.
 
 **Descartado por ahora** (y por qué):
 - *Emparejar con desconocidos por nivel*: con pocos jugadores no habría

@@ -131,6 +131,39 @@ plegadas, importar y exportar), **Amigos** y **Tú** (tu perfil, logros,
 apariencia y cuenta). Durante una partida la barra se oculta y se vuelve con
 "‹ Inicio".
 
+## Reto diario
+
+Un mate al día, **el mismo para todos**, en la pestaña Jugar: una tira con la
+semana (lunes a domingo), la racha y "Resolver: mate en N". Si algún amigo ya
+lo resolvió, la tarjeta lo dice.
+
+- **Los problemas** son 1500 mates en 1-4 de la
+  [colección pública de Lichess](https://database.lichess.org/#puzzles)
+  (dominio público, CC0), elegidos por popularidad y comprobados con chess.js.
+  Están en `public/puzzles.json` (152 KB, 67 KB comprimidos) y funcionan sin
+  conexión. El del día sale de la fecha local: días desde el 2026-12-15, módulo
+  el número de problemas. Por eso el archivo **solo puede crecer añadiendo al
+  final**; reordenarlo cambiaría el reto de todos.
+- **Al resolver**: una jugada mala avisa y cuenta un intento; la pista marca la
+  pieza que hay que mover y también cuenta. Vale cualquier mate en la última
+  jugada, aunque no sea el de la solución. Rendirse enseña la solución animada.
+- **Racha y logros**: la racha cuenta días resueltos seguidos (hoy, si ya está;
+  si no, hasta ayer). Logros *Primer reto*, *Semana redonda* (7 seguidos) y
+  *Un mes sin fallar* (30).
+- **Con cuenta**: el resultado del día se guarda en el servidor (migración
+  `0004_reto.sql`), así la racha se recupera en otro teléfono, y tus amigos
+  ven si lo resolviste y en cuántos intentos. Solo eso: no la jugada.
+- **Mates perdidos**: debajo del reto, las posiciones de tus partidas donde
+  tenías mate y jugaste otra cosa. Aquí cada jugada la comprueba Stockfish
+  (hay muchas formas de dar mate).
+
+Para regenerar los problemas (el archivo de Lichess pesa 311 MB y no va en el
+repositorio):
+
+```
+zstd -dc lichess_db_puzzle.csv.zst | node scripts/make_puzzles.mjs > public/puzzles.json
+```
+
 ## Perfil y amigos
 
 En las pestañas **Tú** y **Amigos**:
@@ -166,10 +199,11 @@ en `0003_avatar.sql`).
   enlaces de invitación, reloj opcional y revancha.
 - IA que te conoce: elige jugadas igual de buenas que te llevan a tus puntos débiles.
 - Funciona sin conexión contra la IA (PWA instalable) e importa historiales.
-- 18 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
+- 21 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
 - Animaciones, sonidos sintetizados (se pueden silenciar) y confeti.
 - Cuentas opcionales con llave de acceso y copia en la nube.
 - Perfil con avatares y banners desbloqueables, y amigos: en línea, invitar a jugar y bloquear.
+- Reto diario: un mate al día igual para todos, racha, amigos y tus mates perdidos.
 
 Qué falta y cómo seguir: [`docs/ESTADO.md`](docs/ESTADO.md).
 
@@ -199,20 +233,25 @@ src/
   banners.ts   banners del perfil (SVG por código)
   avatars.ts   avatares del perfil: emblemas (SVG por código)
   friends.ts   amigos: API y consulta periódica (presencia e invitaciones)
+  puzzle.ts    problemas de mate: comprobar jugadas, pista y mates perdidos
+  daily.ts     reto diario: fecha, resultados guardados, racha y semana
+  update.ts    aviso de versión nueva
 server/
   rooms.js     salas: lógica pura, valida jugadas con chess.js
   server.js    HTTP + WebSocket para la red local
 worker/
   index.js     Worker + Durable Object para jugar por internet
   accounts.js  API de cuentas y sincronización (/api/*)
-  social.js    API de perfil público, amigos, bloqueos e invitaciones
-migrations/    esquema de la base D1 (cuentas; perfiles y amigos)
+  social.js    API de perfil público, amigos, bloqueos, invitaciones y reto diario
+migrations/    esquema de la base D1 (cuentas; perfiles y amigos; reto diario)
 tests/api-helpers.js  D1 sobre node:sqlite y autenticador simulado para las pruebas de /api
 wrangler.jsonc configuración de Cloudflare
 public/
   engine/      Stockfish 19 lite single-thread (GPLv3)
   sw.js        service worker (sin conexión)
+  puzzles.json problemas del reto diario (Lichess, CC0)
 scripts/make_icons.py   genera los iconos PNG
+scripts/make_puzzles.mjs  elige los problemas del reto desde el CSV de Lichess
 ```
 
 ## Licencia
@@ -224,3 +263,7 @@ GPL-3.0-or-later (texto completo en [LICENSE](LICENSE)), por incluir Stockfish.
 [Stockfish](https://github.com/official-stockfish/Stockfish) de T. Romstad,
 M. Costalba, J. Kiiski, G. Linscott y colaboradores. Su código fuente está en
 esos repositorios. El diseño, las piezas y el resto del código son propios.
+
+`public/puzzles.json` son problemas de la
+[base de datos de problemas de Lichess](https://database.lichess.org/#puzzles),
+publicada como dominio público (CC0); la app lo indica bajo cada problema.

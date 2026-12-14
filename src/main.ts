@@ -2148,6 +2148,8 @@ interface PuzzleView {
   /** Solución en pantalla: se enseña esta posición en vez de la del intento. */
   show: { chess: Chess; last?: string } | null;
   fresh: AchievementState[];
+  /** Quedan otros mates perdidos por practicar. */
+  more: boolean;
 }
 
 let pz: PuzzleView | null = null;
@@ -2255,15 +2257,15 @@ async function openDaily() {
   startPuzzle(run, { kind: 'daily', day });
 }
 
-async function openMissed() {
-  const list = await pendingMissed();
+async function openMissed(skip?: string) {
+  const list = (await pendingMissed()).filter((m) => m.id !== skip);
   if (!list.length) return exitPuzzle(true);
   startPuzzle(new PuzzleRun(list[0], (fen) => engine.analyse(fen)), { kind: 'missed', missed: list[0] });
 }
 
 function startPuzzle(run: PuzzleRun, ctx: PuzzleCtx) {
   if (review) exitReview();
-  pz = { run, ctx, busy: false, msg: '', msgKind: 'info', hintSq: null, show: null, fresh: [] };
+  pz = { run, ctx, busy: false, msg: '', msgKind: 'info', hintSq: null, show: null, fresh: [], more: false };
   document.body.classList.add('puzzle-mode');
   showView('game');
 }
@@ -2332,7 +2334,8 @@ function renderPuzzle() {
   streakBox.hidden = !daily;
   if (daily) {
     const n = currentStreak(loadDaily(), ctx.day);
-    $('pz-streak-n').textContent = String(n);
+    $('pz-streak-n').textContent = n ? String(n) : '';
+    $('pz-streak-n').hidden = !n;
     $('pz-streak-text').textContent = n
       ? `${n === 1 ? 'día seguido' : 'días seguidos'}. Mañana, otro reto.`
       : 'Sin racha por ahora. Mañana, otro reto.';
@@ -2355,7 +2358,7 @@ function renderPuzzle() {
       }),
   );
   $<HTMLButtonElement>('pz-solution').disabled = !!p.show;
-  $('pz-next').hidden = daily;
+  $('pz-next').hidden = daily || !p.more;
 }
 
 async function puzzleMove(from: string, to: string) {
@@ -2411,7 +2414,11 @@ async function finishPuzzle(p: PuzzleView, solved: boolean) {
         .finally(() => poller.kick());
       scheduleSync(); // perfil público con los logros nuevos
     }
-  } else if (solved) markMissedDone(p.ctx.missed.id);
+  } else {
+    const id = p.ctx.missed.id;
+    if (solved) markMissedDone(id);
+    p.more = (await pendingMissed()).some((m) => m.id !== id);
+  }
   if (pz === p) render();
 }
 
@@ -2460,7 +2467,7 @@ $('pz-giveup').addEventListener('click', () => {
   if (pz && !pz.busy) void finishPuzzle(pz, false).then(() => void showSolution());
 });
 $('pz-solution').addEventListener('click', () => void showSolution());
-$('pz-next').addEventListener('click', () => void openMissed());
+$('pz-next').addEventListener('click', () => void openMissed(pz?.ctx.kind === 'missed' ? pz.ctx.missed.id : undefined));
 $('pz-close').addEventListener('click', () => exitPuzzle(true));
 
 // --- Arranque ----------------------------------------------------------------

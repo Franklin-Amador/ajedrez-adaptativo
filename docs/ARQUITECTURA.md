@@ -210,6 +210,28 @@ y cada mensaje cuenta como petición. Si las invitaciones lentas molestan, el
 siguiente paso barato es acortar el intervalo mientras se espera; el DO vale la
 pena si algún día hay chat o emparejamiento en vivo.
 
+## Reto diario (2026-12-14)
+
+**Mismo problema para todos, sin servidor.** El reto del día es
+`puzzles[díasDesde(2026-12-15) mod N]`, con la fecha local del dispositivo.
+No hace falta red ni que el servidor reparta nada, y dos amigos ven el mismo
+problema. Consecuencia: `public/puzzles.json` solo puede crecer por el final.
+Quien cambie de huso horario puede ver el reto un poco antes o después; el
+servidor acepta días hasta UTC+1 por eso.
+
+**Comprobar jugadas.** Los problemas de Lichess tienen una solución única por
+jugada ("only moves") hasta la última, donde vale cualquier mate: modo `line`.
+Los mates perdidos salen de tus partidas y no tienen solución escrita: modo
+`engine`, donde la primera jugada conocida siempre vale, la respuesta del
+rival es la mejor de Stockfish y cualquier otra jugada vale si el motor
+confirma mate en las jugadas que quedan.
+
+**Resultados.** En el dispositivo (`localStorage` `ajedrez.daily`, 400 días);
+un día terminado no se sobrescribe. Con cuenta, `POST /api/daily` sube los
+resultados de los últimos 14 días y devuelve los propios; resuelto gana a
+fallado. La consulta de amigos devuelve el último resultado de cada uno.
+Como el perfil, es **autodeclarado**: basta para un juego entre amigos.
+
 ## Riesgos y compensaciones
 
 - El motor *lite* es más débil que Stockfish completo, pero sigue siendo muy
