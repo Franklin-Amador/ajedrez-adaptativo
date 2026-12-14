@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- Propuesta de avatares (2026-12-14), pendiente de que el usuario elija.
+     Tres direcciones: A) una pieza a elegir, B) monograma sobre casillas
+     generado del nombre, C) emblemas ilustrados (algunos por logro).
+     Todo SVG por código, sin imágenes ni dependencias. -->
+<html lang="es"><meta charset="utf-8"><title>Avatares propuestos</title>
+<style>
+body{background:#11171a;color:#ecebe4;font-family:system-ui,sans-serif;margin:24px;max-width:1100px}
+h2{font-size:18px;margin:28px 0 4px}h2 span{color:#e0a458}
+p.d{color:#9aa3a0;font-size:13px;margin:0 0 12px;max-width:760px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.av{width:64px;height:64px;border-radius:50%;overflow:hidden;flex:none;border:3px solid #1b2226;background:#2b3338}
+.av svg{display:block;width:100%;height:100%}
+.cell{display:flex;flex-direction:column;align-items:center;gap:6px;width:84px;text-align:center}
+.cell b{font-size:12px;font-weight:500}.cell i{font-style:normal;font-size:11px;color:#9aa3a0}.cell i.lock{color:#e0a458}
+.card{background:#1b2226;border-radius:12px;overflow:hidden;width:300px}
+.card .ban{height:75px}
+.card .body{position:relative;padding:36px 14px 12px}
+.card .av{position:absolute;top:-32px;left:14px}
+.name{font-weight:500;font-size:15px;margin:0}.st{color:#9aa3a0;font-size:12px;margin:2px 0 0}
+.cards{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}
+</style>
+
+<h2><span>A</span> · Tu pieza</h2>
+<p class="d">Eliges pieza y color, dibujada con el juego de piezas que tengas puesto en Apariencia
+(aquí, las Geométricas). Lo más sencillo y lo más "de ajedrez"; poco personal: muchos jugadores
+acabarán con el mismo caballo.</p>
+<div class="row" id="a"></div>
+
+<h2><span>B</span> · Monograma en casillas</h2>
+<p class="d">Se genera solo a partir de tu nombre: inicial grande sobre un trozo de tablero girado,
+con un par de colores sacado del nombre. Cada persona tiene uno distinto sin elegir nada (se puede
+"tirar otra vez" para cambiar los colores). Es el que mejor distingue a tus amigos en la lista.</p>
+<div class="row" id="b"></div>
+
+<h2><span>C</span> · Emblemas</h2>
+<p class="d">Ocho ilustraciones propias que mezclan una pieza con otra cosa (peón que brota, torre
+faro, caballo cometa...). Cuatro libres y cuatro por logro, como los banners. Es la opción con
+más carácter y la que más trabajo de dibujo pide.</p>
+<div class="row" id="c"></div>
+
+<h2>Así quedan en la tarjeta del perfil</h2>
+<div class="cards" id="cards"></div>
+
+<script>
+const CREAM='#f6ead2',INK='#2a1f16';
+/* --- A: piezas geométricas sencillas (vista de la idea, no el juego real) */
+const P={
+  k:'<path d="M36 82q2-19 8-30h12q6 11 8 30z"/><path d="M37 49q0-18 13-21q13 3 13 21z"/><path d="M47 28v-7h-6v-6h6V8h6v7h6v6h-6v7z"/>',
+  q:'<path d="M32 82q3-20 10-30h16q7 10 10 30z"/><path d="M30 52l6-26 8 16 6-22 6 22 8-16 6 26z"/><circle cx="36" cy="24" r="4"/><circle cx="50" cy="18" r="4"/><circle cx="64" cy="24" r="4"/>',
+  r:'<path d="M34 82l3-30h26l3 30z"/><path d="M32 52V30h8v7h6v-7h8v7h6v-7h8v22z"/>',
+  b:'<path d="M36 82q3-20 9-28h10q6 8 9 28z"/><path d="M50 18q14 12 12 28q-2 9-12 9q-10 0-12-9q-2-16 12-28z"/><circle cx="50" cy="15" r="4"/>',
+  n:'<path d="M34 82q0-16 8-26l-8-4q-2-12 10-22l4-10 5 8q17 2 19 24q2 18-2 30z"/><circle cx="47" cy="34" r="2.6" fill="'+INK+'"/>',
+  p:'<path d="M36 82q3-18 9-24h10q6 6 9 24z"/><circle cx="50" cy="40" r="12"/>'
+};
+const piece=(t,light,bg)=>`<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${bg}"/><g transform="translate(9 9) scale(.82)" fill="${light?CREAM:'#2b2420'}" stroke="${light?INK:'#d8cbb0'}" stroke-width="3.5" stroke-linejoin="round">${P[t]}</g></svg>`;
+const A=[['k',1,'#6f8f88','Rey'],['q',0,'#e6dcc6','Dama'],['n',1,'#3a1f2e','Caballo'],['r',0,'#c48f5e','Torre'],['b',1,'#1f2a3a','Alfil'],['p',0,'#9fe1cb','Peón']];
+document.getElementById('a').innerHTML=A.map(([t,l,bg,n])=>`<div class="cell"><div class="av">${piece(t,l,bg)}</div><b>${n}</b><i>${l?'blancas':'negras'}</i></div>`).join('');
+
+/* --- B: monograma sobre casillas, colores derivados del nombre */
+const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const PAIRS=[['#2f6b55','#5dcaa5'],['#5a2e22','#d9875a'],['#1f2a3a','#6f8f88'],['#3a1f2e','#b65d7e'],['#3f4843','#a7b3ac'],['#14324a','#4f8fbf'],['#4a3b12','#d4a640'],['#2b2d33','#8d90a0']];
+function mono(name,roll=0){const h=hash(name+'#'+roll);const [d,l]=PAIRS[h%PAIRS.length];const ang=[-18,-10,12,20][(h>>>4)%4];
+  let sq='';for(let r=0;r<6;r++)for(let c=0;c<6;c++)sq+=`<rect x="${c*25-25}" y="${r*25-25}" width="25" height="25" fill="${(r+c)%2?d:l}"/>`;
+  const ch=[...name.trim()][0].toUpperCase();
+  return `<svg viewBox="0 0 100 100"><g transform="rotate(${ang} 50 50)" opacity=".9">${sq}</g><circle cx="50" cy="50" r="31" fill="${d}" opacity=".88"/><text x="50" y="51" text-anchor="middle" dominant-baseline="central" font-family="Georgia,serif" font-size="40" font-weight="700" fill="${CREAM}">${ch}</text></svg>`}
+const NAMES=['franklin','ana','beto','zoe_22','mateo','lucía'];
+document.getElementById('b').innerHTML=NAMES.map(n=>`<div class="cell"><div class="av">${mono(n)}</div><b>${n}</b><i>automático</i></div>`).join('')
+ +`<div class="cell"><div class="av">${mono('franklin',1)}</div><b>franklin</b><i>otra tirada</i></div>`;
+
+/* --- C: emblemas */
+const E={
+brote:{n:'Peón que brota',u:null,bg:'#2f6b55',d:`<path d="M36 84q3-18 9-24h10q6 6 9 24z" fill="${CREAM}"/><circle cx="50" cy="44" r="11" fill="${CREAM}"/><path d="M50 33q-2-10 6-17q10-3 14 2q-6 9-20 15z" fill="#9fe1cb"/><path d="M50 33q0-8-9-12q-7 1-8 6q7 6 17 6z" fill="#5dcaa5"/>`},
+faro:{n:'Torre faro',u:null,bg:'#1f2a3a',d:`<circle cx="50" cy="38" r="30" fill="#e0a458" opacity=".12"/><circle cx="50" cy="38" r="20" fill="#e0a458" opacity=".14"/>${[-62,-38,-14,14,38,62].map(a=>`<path d="M50 38L${50+Math.sin(a*Math.PI/180)*46} ${38-Math.cos(a*Math.PI/180)*46}" stroke="#e0a458" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`).join('')}<path d="M38 84l3-36h18l3 36z" fill="${CREAM}"/><path d="M36 48V30h6v5h5v-5h6v5h5v-5h6v18z" fill="${CREAM}"/><rect x="45" y="56" width="10" height="7" rx="2" fill="#e0a458"/><path d="M41 70h18" stroke="#1f2a3a" stroke-width="3"/>`},
+cometa:{n:'Caballo cometa',u:null,bg:'#141a2e',d:`<path d="M10 74L44 52M14 84L46 62M6 62L40 46" stroke="#e0a458" stroke-width="3" stroke-linecap="round" opacity=".7"/><g transform="translate(14 4) scale(.84)" fill="${CREAM}">${P.n.replace('fill="'+INK+'"','fill="#141a2e"')}</g><circle cx="80" cy="18" r="2" fill="${CREAM}"/><circle cx="20" cy="22" r="1.5" fill="${CREAM}"/>`},
+luna:{n:'Alfil luna',u:null,bg:'#3a3550',d:`<circle cx="50" cy="50" r="40" fill="#4a4466"/><path d="M38 86q3-20 8-28h8q5 8 8 28z" fill="${CREAM}"/><path d="M50 16q15 12 13 29q-2 10-13 10q-11 0-13-10q-2-17 13-29z" fill="${CREAM}"/><path d="M56 26a10 10 0 1 0 2 16a8 8 0 1 1-2-16z" fill="#3a3550"/>`},
+flor:{n:'Dama en flor',u:'Partida limpia',bg:'#6b2f45',d:`${[0,1,2,3,4].map(i=>`<ellipse cx="50" cy="30" rx="7" ry="15" fill="#e8a0b4" transform="rotate(${-60+i*30} 50 52)"/>`).join('')}<path d="M34 86q3-20 10-30h12q7 10 10 30z" fill="${CREAM}"/><circle cx="50" cy="50" r="8" fill="#d4a640"/>`},
+cumbre:{n:'Rey de la cumbre',u:'Jaque mate',bg:'#5d6a64',d:`<path d="M2 88L34 46L48 62L64 36L98 88z" fill="#3f4843"/><path d="M64 36L72 48L66 46L60 52L56 48z" fill="${CREAM}"/><path d="M61 26v-6h-5v-5h5V9h6v6h5v5h-5v6z" fill="#d4a640"/>`},
+arena:{n:'Reloj de arena',u:'En racha',bg:'#a8553a',d:`<rect x="28" y="14" width="44" height="7" rx="3" fill="${CREAM}"/><rect x="28" y="79" width="44" height="7" rx="3" fill="${CREAM}"/><path d="M33 21h34q0 18-14 29q14 11 14 29H33q0-18 14-29q-14-11-14-29z" fill="none" stroke="${CREAM}" stroke-width="4" stroke-linejoin="round"/><path d="M40 30h20q-3 9-10 14q-7-5-10-14z" fill="#f2c98a"/><path d="M50 52v14M38 76q12-12 24 0z" stroke="#f2c98a" stroke-width="3" fill="#f2c98a"/>`},
+escudo:{n:'Escudo de casillas',u:'Domador de máquinas',bg:'#2b2d33',d:`<clipPath id="sh"><path d="M50 12L82 22V48Q82 74 50 88Q18 74 18 48V22z"/></clipPath><g clip-path="url(#sh)">${Array.from({length:36},(_,k)=>`<rect x="${18+(k%6)*11}" y="${12+Math.floor(k/6)*13}" width="11" height="13" fill="${(k%6+Math.floor(k/6))%2?'#e6dcc6':'#6f8f88'}"/>`).join('')}</g><path d="M50 12L82 22V48Q82 74 50 88Q18 74 18 48V22z" fill="none" stroke="#e0a458" stroke-width="4"/>`}
+};
+const emblem=k=>`<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${E[k].bg}"/>${E[k].d}</svg>`;
+document.getElementById('c').innerHTML=Object.keys(E).map(k=>`<div class="cell"><div class="av">${emblem(k)}</div><b>${E[k].n}</b><i class="${E[k].u?'lock':''}">${E[k].u?'Logro: '+E[k].u:'Libre'}</i></div>`).join('');
+
+/* --- Tarjetas: un banner sencillo de fondo (Aurora simplificada) */
+const ban=`<svg class="ban" viewBox="0 0 600 150" preserveAspectRatio="xMidYMid slice" width="100%"><rect width="600" height="150" fill="#0f1d24"/><path d="M0 60C120 20 240 90 360 50S560 30 600 55V90C480 70 380 100 260 82S80 70 0 90z" fill="#1d9e75" opacity=".55"/><path d="M0 128L80 118L170 126L260 112L360 124L470 114L600 122V150H0z" fill="#0a1419"/></svg>`;
+const card=(av,label)=>`<div class="card">${ban}<div class="body"><div class="av">${av}</div><p class="name">franklin</p><p class="st">${label}</p></div></div>`;
+document.getElementById('cards').innerHTML=card(piece('n',1,'#3a1f2e'),'A · Tu pieza (caballo blanco)')+card(mono('franklin'),'B · Monograma automático')+card(emblem('cometa'),'C · Emblema Caballo cometa');
+</script>
+</html>

@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-13 (perfil y amigos). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-14 (reloj, revancha, límite de salas e IA que te conoce). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -11,14 +11,16 @@ trabajo.
   rama `main`).
 - **Cloudflare:** Worker `ajedrez-adaptativo`, Durable Object `ChessRoom`
   (salas), base D1 `ajedrez-cuentas` (cuentas y copia de partidas) y un límite
-  de intentos `AUTH_LIMIT` (20 por minuto e IP en registro e inicio de sesión).
+  de intentos `AUTH_LIMIT` (20 por minuto e IP en registro e inicio de sesión;
+  con contadores propios, también en amigos y al abrir conexiones con salas).
 
 ## Hecho
 
 | Área | Qué hay |
 |---|---|
 | Juego | IA de 8 niveles (Stockfish 19 lite en el dispositivo), análisis por jugada, resumen con consejos, repaso |
-| Multijugador | Red local (`npm run serve`) e internet (Durable Objects): salas de 6 caracteres, reconexión, tablas, enlaces de invitación |
+| IA que te conoce | Fase 2b: perfil de tus errores (medias suavizadas por rasgo y por posición de apertura) y, entre las 4 mejores líneas, la jugada igual de sana (≤ 30 cp peor) que te deja donde fallas; comparación de precisión en el historial |
+| Multijugador | Red local (`npm run serve`) e internet (Durable Objects): salas de 6 caracteres, reconexión, tablas, enlaces de invitación, reloj con el servidor como autoridad (alarma del DO), revancha con colores cambiados, límite de 20 conexiones por minuto e IP |
 | Sin conexión | PWA instalable; el service worker precachea todo el build |
 | Historial | Estadísticas, exportar JSON/PGN, importar JSON validado |
 | Logros | 18, calculados del historial; algunos desbloquean temas |
@@ -28,7 +30,7 @@ trabajo.
 | Perfil | Banner (8: 3 libres, 5 por logro), avatar pieza, estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
 | Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
 
-Pruebas: `npm test` (82, incluidas las de cuentas y amigos de punta a punta).
+Pruebas: `npm test` (101, incluidas las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
 **Perfil y amigos publicados el 2026-12-13** (migración `0002` aplicada en
 remoto y `npm run deploy`, versión `8acaa51d`). Sin recursos nuevos en
@@ -49,8 +51,14 @@ teléfono con dos cuentas reales.
 5. **Decidir Workers Builds**: publicar solo al hacer push a `main`
    (compilación `npm test && npx vite build`, despliegue `npx wrangler deploy`).
    Lo configura el usuario en el panel de Cloudflare; aún sin decidir.
-6. Más adelante: IA que explota el perfil del jugador (fase 2b), reloj y
-   revancha en partidas en red, límite de intentos en las salas.
+6. ~~IA que explota el perfil (2b), reloj y revancha, límite en las salas~~:
+   hechos el 2026-12-14 en local (commits sin publicar todavía). Falta
+   publicarlos (`npm run deploy`, sin migración nueva) y probar el reloj en el
+   teléfono. La 2b hay que medirla con partidas reales: si tras unas cuantas
+   la precisión contra ella no baja frente a la normal, subir el margen o
+   el peso del perfil en `src/exploit.ts`.
+7. Elegir avatar: propuestas en `docs/propuestas/avatares.html`, pendiente de
+   que el usuario elija.
 
 ## Reglas de trabajo con el usuario
 
@@ -73,6 +81,13 @@ teléfono con dos cuentas reales.
   puerto (`npx wrangler dev --port 8790`).
 - **Vite (`npm run dev`, puerto 5173) no tiene `/api`**: las cuentas allí dicen
   "solo funcionan en la versión publicada". Para cuentas, usar `cf:dev`.
+- **Probar el reloj sin esperar:** en la consola de la página, abrir dos
+  WebSocket a `/ws` con `{t:'create', clock:{minutes:1,inc:0}}` y `join`; los
+  sockets de prueba necesitan mandar `ping` cada pocos segundos o `wrangler dev`
+  los corta. La bandera cae a los 60 s por la alarma del Durable Object.
+- **Probar la IA que te conoce:** necesita 60 jugadas analizadas. Se pueden
+  meter partidas falsas en IndexedDB (`ajedrez-adaptativo`/`games`) desde la
+  consola y borrarlas después (ids `fake-*`).
 - **El navegador integrado** no registra service workers en http local, no
   muestra `confirm()` (responde Cancelar) ni la ventana de llaves de acceso.
   Para probar cuentas ahí se inyectó un autenticador falso en la página

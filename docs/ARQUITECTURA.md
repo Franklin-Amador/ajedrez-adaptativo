@@ -69,7 +69,26 @@ millones de partidas por nivel de ELO). Sí alcanza para modelos estadísticos.
   disponibles, rey enrocado o no, etc.
 - Tiempo: jugadas rápidas con mucha pérdida = impulsividad; dónde te atascas.
 
-**2b. IA que explota el perfil (la parte interesante)**
+**2b. IA que explota el perfil (hecha el 2026-12-14, `src/exploit.ts`)**
+
+Lo que se hizo, más modesto que la idea de abajo y a propósito:
+- *Perfil*: lo que pierdes por jugada (cp, acotado a 400) por rasgo de la
+  posición (fase, cuántas jugadas legales, jaque, 3+ capturas, damas en el
+  tablero) y por posición de apertura ya jugada (hasta la jugada 24). Medias
+  suavizadas hacia tu media general (k = 15 por rasgo, 3 por posición), porque
+  con cientos de jugadas no hay datos para más.
+- *Elección*: el motor ya pide al nivel su jugada con `MultiPV 4` (Stockfish
+  con Skill Level bajo usa al menos 4 líneas por dentro, así que no cuesta
+  más). Entre esas líneas, solo las que no son más de 30 cp peores que la
+  jugada normal del nivel; de ellas, la que maximiza evaluación + pérdida
+  esperada tuya en la posición siguiente. Si el nivel eligió una jugada fuera
+  de la lista (un error a propósito), se respeta: no se vuelve más fuerte.
+- *Medida*: el historial compara tu precisión contra la IA normal y contra
+  esta. Sin datos reales todavía; si no se nota, subir el margen o el peso.
+- Se descartó por ahora el árbol "minimax con modelo del oponente" a varias
+  jugadas: con este volumen de datos el modelo de tu respuesta es ruido.
+
+La idea original:
 - *Libro anti-jugador*: en la apertura la IA elige las líneas donde
   históricamente pierdes más centipeones o te desvías antes.
 - *Búsqueda con modelo del oponente*: en lugar de minimax puro (asume que
@@ -95,8 +114,8 @@ validación de jugadas en el servidor, reconexión con un token secreto,
 abandono y tablas de mutuo acuerdo. La lógica de salas (`server/rooms.js`) no
 sabe nada de la red, para poder llevarla a un servidor en la nube sin
 reescribirla. Las partidas contra personas se registran y se analizan en el
-dispositivo, pero sin marcas en vivo (serían una ayuda injusta). Falta: reloj,
-revancha y emparejamiento.
+dispositivo, pero sin marcas en vivo (serían una ayuda injusta). Falta:
+emparejamiento.
 
 **Estado (3b publicada el 2026-12-10 en https://ajedrez-adaptativo.joelamador55.workers.dev):** `worker/index.js` enruta
 `/ws?room=CÓDIGO` al Durable Object de esa sala (`idFromName`), que usa la
@@ -105,7 +124,22 @@ sala en su almacenamiento SQLite tras cada cambio. Ambos servidores comparten
 `applyMessage` de `server/rooms.js`. Códigos de 6 caracteres (≈10⁹
 combinaciones) y cada conexión solo puede tocar la sala de su URL. Latido
 `ping`/`pong` de texto, respondido por Cloudflare sin despertar la sala.
-Pendiente: límite de intentos por IP, reloj, revancha y emparejamiento.
+Pendiente: emparejamiento.
+
+**Reloj, revancha y límite (2026-12-14):** el reloj vive en `server/rooms.js`
+(`remaining`, `turnStartedAt`): arranca tras la primera jugada de las blancas,
+descuenta al jugar, suma el incremento y una jugada que llega tarde pierde por
+tiempo. Para que la bandera caiga aunque nadie mueva, el Durable Object pone
+su alarma en el momento en que se acaba el tiempo (la misma alarma que limpia
+salas viejas, con la fecha más cercana); en red local, un temporizador de
+500 ms. El cliente cuenta hacia atrás desde el último estado y, si llega a 0
+antes que la alarma, manda `claim-time` (el servidor lo comprueba con su
+propio reloj). Perder por tiempo es tablas si al rival solo le queda el rey, o
+rey y una pieza menor (aproximación de "no puede dar mate"). La revancha
+reutiliza la sala: con las dos peticiones, cambia los colores (los tokens
+siguen valiendo) y avisa a cada conexión de su color nuevo; cada partida se
+guarda aparte en el historial. `/ws` tiene límite de 20 conexiones por minuto
+e IP (`AUTH_LIMIT` con clave `rooms:`), para que no se puedan probar códigos.
 
 - **3a. Red local (para probar):** un servidor pequeño de WebSockets (Node o
   Python) en el PC; los dispositivos del mismo Wi-Fi se conectan, crean una

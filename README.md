@@ -54,6 +54,16 @@ Con HTTPS la app ya se puede **instalar** en el teléfono. Para invitar a
 alguien, crea una sala y pulsa **Compartir enlace**: al abrirlo, entra directo
 al diálogo con el código puesto.
 
+**Reloj y revancha** (en red local y por internet): quien crea la sala elige
+el reloj (sin reloj, o de 3+2 a 30+0). Manda el servidor: el reloj arranca con
+la primera jugada de las blancas, suma el incremento al jugar y, si se te acaba
+el tiempo, pierdes aunque no muevas (tablas si a tu rival solo le queda el rey,
+o rey y una pieza menor). Al terminar, **Pedir revancha**: si los dos la
+piden, la misma sala vuelve a empezar con los colores cambiados.
+
+Abrir conexiones con las salas tiene un límite de 20 por minuto e IP en
+Cloudflare, para que nadie pueda probar códigos de sala a lo bruto.
+
 ## Cuentas (opcionales)
 
 Con una cuenta, las partidas terminadas, los logros vistos y la apariencia se
@@ -89,6 +99,17 @@ La base `ajedrez-cuentas` ya existe en Cloudflare (su id está en
 npx wrangler d1 migrations apply ajedrez-cuentas --remote
 ```
 
+## IA que te conoce
+
+En **Contra la IA** hay una casilla: **IA que te conoce**. Con tus partidas
+analizadas calcula dónde sueles perder centipeones (por fase, por tipo de
+posición y por las posiciones de apertura que ya jugaste) y, entre las
+4 mejores jugadas del motor, cambia la del nivel por otra **igual de sana**
+(como mucho 30 centipeones peor) que te deje donde sueles fallar. No juega más
+fuerte que el nivel: juega más incómodo. Necesita 60 jugadas tuyas analizadas;
+hasta entonces juega como la normal. En el historial se compara tu precisión
+contra una y otra, para ver si de verdad te cuesta más.
+
 ## Perfil y amigos
 
 En el menú, **Perfil y amigos**:
@@ -118,8 +139,9 @@ Las tablas nuevas están en `migrations/0002_perfiles_amigos.sql`.
   jugada. La partida se reanuda si se cierra la app.
 - Historial con estadísticas y exportación a JSON/PGN.
 - Análisis: marcas de calidad, resumen final con explicación de errores y repaso.
-- Partidas contra personas en red local o por internet, con reconexión, tablas
-  y enlaces de invitación.
+- Partidas contra personas en red local o por internet, con reconexión, tablas,
+  enlaces de invitación, reloj opcional y revancha.
+- IA que te conoce: elige jugadas igual de buenas que te llevan a tus puntos débiles.
 - Funciona sin conexión contra la IA (PWA instalable) e importa historiales.
 - 18 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
 - Animaciones, sonidos sintetizados (se pueden silenciar) y confeti.
@@ -142,7 +164,8 @@ src/
   score.ts     evaluaciones y clasificación de jugadas
   review.ts    resumen de la partida y consejos
   tactics.ts   por qué una jugada fue un error (patrones tácticos)
-  online.ts    partida contra una persona (cliente WebSocket)
+  online.ts    partida contra una persona (cliente WebSocket, reloj y revancha)
+  exploit.ts   IA que te conoce: perfil de tus errores y elección de jugada
   importer.ts  validación de partidas importadas (y de las que bajan de la nube)
   achievements.ts  logros calculados a partir del historial
   themes.ts    tableros y juegos de piezas
