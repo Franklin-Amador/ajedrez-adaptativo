@@ -32,7 +32,7 @@ trabajo.
 
 Pruebas: `npm test` (102, incluidas las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
-**Aviso de versión nueva (2026-12-14, sin publicar)**: `src/update.ts` pide
+**Aviso de versión nueva publicado el 2026-12-14** (versión `0646cd9f`): `src/update.ts` pide
 el `sw.js` al volver a la app y cada hora; cuando una versión nueva toma el
 control, el inicio muestra "Hay una versión nueva · Actualizar". Probado con
 Chrome sin ventana y dos compilaciones servidas en local.
