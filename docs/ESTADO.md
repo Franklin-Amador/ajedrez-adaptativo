@@ -68,7 +68,7 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
    20 conexiones por minuto e IP, con el mismo `AUTH_LIMIT` y clave `rooms:`.
 9. ~~Avatares~~: publicados el 2026-12-14. El usuario eligió los emblemas
    (opción C de `docs/propuestas/avatares.html`): 4 libres y 4 por logro.
-   Migración `0003_avatar` aplicada en remoto, versión `f61a0431`.
+   Migración `0003_avatar` aplicada en remoto, versión `f61a0431`. El botón "Instalar la app" y los atajos del icono, en la versión `4bb0f662`.
 10. ~~Probar en el teléfono con otra persona~~: el usuario confirmó el
     2026-12-14 que jugar entre dos teléfonos funciona (reloj, revancha e
     invitaciones incluidos en la versión `f61a0431`).
