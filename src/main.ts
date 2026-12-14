@@ -1353,7 +1353,7 @@ async function runSync(): Promise<SyncResult | null> {
     if (r.downloaded) {
       await refreshAchievements();
       void renderHome();
-      if ($<HTMLDialogElement>('dlg-history').open) await renderHistory();
+      if (onHome() && homeTab === 'history') await renderHistory();
     }
     return r;
   } catch (e) {
