@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-20 (avisos de invitación con la app cerrada y partidas de dos en el mismo teléfono publicados, versión `97526fb3`). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-20 (adaptación a pantallas, mundos, rediseños y 6 logros de 960 publicados, versión `a97912d3`). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -198,16 +198,15 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     (publicadas el 2026-12-20): que el lado girado se lea y se toque bien,
     y que la pantalla no se apague mientras alguien piensa.
 
-20. **Publicar los mundos nuevos y los 6 logros de 960** (hechos en local el
-    2026-12-20: Abismo, Cosmos, Jardín, Vitral y Volcán), más el rediseño de
-    seis juegos de piezas (Bosque, Templo de jade, Tesoro, Robots de neón,
-    Runas y Origami) y de cinco tableros. El Worker lleva la lista de logros,
-    así que app y Worker se publican juntos; no hay migraciones.
-21. **Publicar la adaptación a pantallas** (hecha en local el 2026-12-20): la
+20. **Mirar en el teléfono los mundos, los rediseños y los logros de 960**
+    (publicados el 2026-12-20, versión `a97912d3`): cinco mundos (Abismo,
+    Cosmos, Jardín, Vitral y Volcán), seis juegos de piezas y cinco tableros
+    rediseñados. Los puntos de jugada posible son ahora más visibles.
+21. **Mirar la adaptación a pantallas** (publicada en la misma versión): la
     partida cabe entera, sin desplazarse, de 320×568 a 1920×1080 y con el
     teléfono tumbado; el inicio usa dos columnas en el ordenador.
 
-**Siguiente paso sugerido:** mirar en el teléfono el 11, el 18 y el 19; después, el 12 (correspondencia, que ya puede avisar de «te toca») o el 5
+**Siguiente paso sugerido:** mirar en el teléfono el 11, el 18, el 19, el 20 y el 21; después, el 12 (correspondencia, que ya puede avisar de «te toca») o el 5
 (Workers Builds). El 13
 espera a tener partidas reales con la IA que te conoce.
 
