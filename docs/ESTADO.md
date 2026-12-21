@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-20 (avisos de invitación con la app cerrada y partidas de dos en el mismo teléfono, en local y **sin publicar**; en línea sigue la versión `9ce8bfa5`). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-20 (avisos de invitación con la app cerrada y partidas de dos en el mismo teléfono publicados, versión `97526fb3`). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -30,19 +30,18 @@ trabajo.
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
 | Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
 | Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
-| Avisos | Sin publicar: notificación cuando un amigo te invita, con la app cerrada; se activa en Amigos (Web Push, `worker/push.js`) |
-| Dos en un teléfono | Sin publicar: opción B de `docs/propuestas/dos-jugadores.html`, un panel por jugador y el de arriba girado; nombres, reloj, 960, tablas y deshacer con permiso del otro, revancha; no cuenta como partida tuya |
+| Avisos | Notificación cuando un amigo te invita, con la app cerrada; se activa en Amigos (Web Push, `worker/push.js`) |
+| Dos en un teléfono | Opción B de `docs/propuestas/dos-jugadores.html`, un panel por jugador y el de arriba girado; nombres, reloj, 960, tablas y deshacer con permiso del otro, revancha; no cuenta como partida tuya |
 | Reto diario | Un mate al día igual para todos (1500 de Lichess, CC0, en `public/puzzles.json`), semana y racha, 3 logros, resultado en D1 que ven los amigos, y tus mates perdidos comprobados con Stockfish |
 | Reloj y 960 | Ritmos bullet/blitz/rápida también contra la IA, que reparte su tiempo como una persona (R2 de `docs/propuestas/modos.html`); ajedrez 960 contra la IA y en salas, con el enroque en `shared/chess960.js` |
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 
 Pruebas: `npm test` (185, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
-**Avisos de invitación con la app cerrada, sin publicar** (2026-12-20). Para
-publicarlos, en este orden y con permiso del usuario:
-1. `npx wrangler d1 migrations apply ajedrez-cuentas --remote` (la `0006`);
-2. `node scripts/vapid.mjs | npx wrangler secret put VAPID_KEY` (secreto nuevo);
-3. `npm run deploy`.
+**Avisos de invitación con la app cerrada publicados el 2026-12-20** (versión
+`97526fb3`, migración `0006_avisos` aplicada en remoto y secreto nuevo
+`VAPID_KEY`). En línea, `/api/push/key` da la llave pública y sin sesión las
+demás rutas responden 401.
 
 Probado en local con Chrome de verdad y dos cuentas: activar, cerrar la app,
 invitar, recibir la notificación por el servicio de Google con el nombre de
@@ -52,8 +51,8 @@ sesión. Falta probarlo en el Pixel y, si se puede, en un iPhone.
 Va también un arreglo: el service worker guardaba en caché las respuestas de
 `/api/` (partidas de la nube, perfil de un amigo) hasta la siguiente versión.
 
-**Dos en el mismo teléfono, sin publicar** (2026-12-20). Solo cambia la app: no
-necesita migración ni recursos, sale con el mismo `npm run deploy`. Probado en
+**Dos en el mismo teléfono, publicado el 2026-12-20** (misma versión, sin
+migración ni recursos). Probado en
 Chrome con tamaño de móvil (412 y 360 px) y de escritorio: partida hasta el
 mate, tablas rechazadas, deshacer, recargar y seguir, coronar desde arriba,
 rendirse, revancha, 960 girando el tablero, resumen de los dos, repaso,
@@ -146,8 +145,8 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
 10. ~~Probar en el teléfono con otra persona~~: el usuario confirmó el
     2026-12-14 que jugar entre dos teléfonos funciona (reloj, revancha e
     invitaciones incluidos en la versión `f61a0431`).
-11. **Publicar los avisos de invitación con la app cerrada** (hechos en local
-    el 2026-12-20; pasos arriba) y probarlos en el Pixel 8 Pro: activarlos en
+11. **Probar en el Pixel 8 Pro los avisos de invitación con la app cerrada**
+    (publicados el 2026-12-20): activarlos en
     Amigos, cerrar la app y que otra persona invite. En iPhone solo funcionan
     con la app instalada (iOS 16.4+). Diseño en `docs/ARQUITECTURA.md`.
 12. **Partidas por correspondencia (asíncronas).** Cada uno juega cuando
@@ -195,12 +194,11 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
 18. **Mirar en el teléfono la interfaz pulida** (publicada el 2026-12-14,
     versión `9ce8bfa5`): sobre todo que la pantalla de partida quepa entera y
     la barra de pestañas flotante.
-19. **Publicar y probar en la mesa las partidas de dos en el mismo teléfono**
-    (hechas en local el 2026-12-20): que el lado girado se lea y se toque bien,
+19. **Probar en la mesa las partidas de dos en el mismo teléfono**
+    (publicadas el 2026-12-20): que el lado girado se lea y se toque bien,
     y que la pantalla no se apague mientras alguien piensa.
 
-**Siguiente paso sugerido:** publicar el 11 y el 19 juntos y mirar en el teléfono
-el 11, el 18 y el 19; después, el 12 (correspondencia, que ya puede avisar de «te toca») o el 5
+**Siguiente paso sugerido:** mirar en el teléfono el 11, el 18 y el 19; después, el 12 (correspondencia, que ya puede avisar de «te toca») o el 5
 (Workers Builds). El 13
 espera a tener partidas reales con la IA que te conoce.
 
