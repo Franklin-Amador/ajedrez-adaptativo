@@ -75,8 +75,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   padding: 0 0.5rem 0.75rem;
 }
 .board-col {
-  width: min(100%, calc(100dvh - 19rem));
-  min-width: 260px;
+  width: min(100%, calc(100dvh - 23rem));
+  min-width: 230px;
   max-width: 720px;
   display: flex;
   flex-direction: column;
@@ -136,7 +136,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
   font-variant-numeric: tabular-nums;
   font-size: 0.95rem;
 }
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 500px) {
   .moves {
     display: flex; gap: 0.35rem; padding: 0.1rem 0; background: none; max-height: none;
     overflow-x: auto; overflow-y: hidden; scrollbar-width: none; counter-reset: mv;
@@ -196,7 +196,7 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .stat { background: var(--card); box-shadow: var(--card-shadow); border: 1px solid var(--line); border-radius: 14px; padding: 0.5rem 0.7rem; display: flex; flex-direction: column; gap: 0.15rem; }
 .stat span { color: var(--muted); font-size: 0.8rem; }
 .game-list { margin: 0; padding: 0; list-style: none; max-height: 30dvh; overflow-y: auto; font-size: 0.9rem; }
-.game-list li { padding: 0.4rem 0; border-bottom: 1px solid var(--surface-2); }
+.game-list li { padding: 0.1rem 0; border-bottom: 1px solid var(--surface-2); }
 
 /* --- Calidad de las jugadas */
 :root {
@@ -272,7 +272,7 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .moment.blunder { border-color: var(--q-blunder); }
 .moment.inaccuracy { border-color: var(--q-inaccuracy); }
 .tips { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.4rem; line-height: 1.4; }
-.game-row { width: 100%; text-align: left; background: none; color: var(--text); font-weight: 400; padding: 0.4rem 0; min-height: 0; border-radius: 0; }
+.game-row { width: 100%; text-align: left; background: none; color: var(--text); font-weight: 400; padding: 0.4rem 0; min-height: 44px; border-radius: 0; }
 .game-row:not(:disabled):hover { color: var(--accent); }
 .game-row:disabled { opacity: 0.6; }
 .accuracy { margin: 0; color: var(--muted); font-size: 0.9rem; }
@@ -679,3 +679,64 @@ body:has(.update-bar:not([hidden])) .home { padding-bottom: calc(11rem + env(saf
 #where-field[hidden], #color-field[hidden] { display: none; }
 /* Resumen de una partida local: de quién se ve */
 .sum-side { border: 0; margin: 0; padding: 0; }
+
+/* --- Adaptación a pantallas fuera de lo normal ------------------------------- */
+/* Botones de la partida en una línea: icono y texto lado a lado. */
+@media (max-height: 700px) and (max-width: 899px), (max-height: 500px) {
+  .topbar { padding: 0.25rem 0.5rem; }
+  .board-col { width: min(100%, calc(100dvh - 21rem)); }
+  .tools button { flex-direction: row; gap: 0.35rem; min-height: 44px; padding: 0.3rem 0.25rem; }
+  .tools button svg { width: 17px; height: 17px; flex: none; }
+  body:not(.puzzle-mode) .panel #meta { display: none; }
+  .local-mode .layout { padding-top: 0.25rem; }
+  .local-foot button { min-height: 40px; padding: 0.3rem 1rem; }
+  .local-mode .board-col { width: min(100%, calc(100dvh - 19.75rem)); }
+}
+/* Muy estrecho: el nombre y el reloj caben sin empujar. */
+@media (max-width: 359px) {
+  .side-btn { gap: 0.25rem; font-size: 0.75rem; }
+  .side-btn svg { width: 15px; height: 15px; }
+  .side-clock { font-size: 1.7rem; }
+}
+/* Teléfono tumbado: el tablero ocupa todo el alto y lo demás va a su derecha. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .view-game .topbar {
+    position: absolute; z-index: 1; top: calc(0.4rem + env(safe-area-inset-top)); right: calc(0.75rem + env(safe-area-inset-right));
+    left: calc(100dvh + 0.5rem + env(safe-area-inset-left)); padding: 0;
+  }
+  .topbar h1 { display: none; }
+  .layout, .local-mode .layout {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: 0.75rem; row-gap: 0.4rem; align-items: stretch; justify-content: stretch;
+    height: 100dvh; padding: 3.4rem 0.75rem 0.4rem 0.4rem;
+  }
+  .local-mode .layout { padding-top: 0.4rem; }
+  .board-col { display: contents; }
+  .board-wrap { grid-column: 1; grid-row: 1 / 4; width: calc(100dvh - 0.8rem); height: calc(100dvh - 0.8rem); margin-top: -3rem; }
+  .local-mode .board-wrap { margin-top: 0; }
+  #pbar-top, #side-top { grid-column: 2; grid-row: 1; }
+  #pbar-bottom, #side-bottom { grid-column: 2; grid-row: 3; }
+  .panel, .local-foot { grid-column: 2; grid-row: 2; }
+  .panel {
+    width: 100%; max-height: none; min-height: 0; overflow-y: auto; padding: 0.1rem 0;
+    background: none; border: 0; box-shadow: none; border-radius: 0; gap: 0.4rem;
+  }
+  .puzzle-mode .panel { grid-row: 1 / 4; }
+  .side { gap: 0.4rem; padding: 0.5rem; }
+  .side-clock { font-size: 1.8rem; }
+  .moves { flex: none; }
+  .toggle { font-size: 0.85rem; }
+}
+/* Ordenador y tableta tumbada: el inicio usa el ancho en dos columnas. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .home { width: min(100%, 62rem); }
+  #tp-history, #tp-friends { width: min(100%, 42rem); margin: 0 auto; }
+  #tp-play:not([hidden]), #pf-me { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: stretch; }
+  #tp-play > *, #pf-me > * { grid-column: 1 / -1; min-width: 0; }
+  #tp-play > .daily-card { grid-column: 1; justify-content: space-between; }
+  #tp-play > .play-grid { grid-column: 2; }
+  #pf-me > #pf-card { grid-column: 1; grid-row: 1; }
+  #pf-me > #pf-stats { grid-column: 1; grid-row: 2; align-self: start; }
+  #pf-me > .home-menu { grid-column: 2; grid-row: 1 / 3; justify-content: space-between; }
+  #pf-me > .home-menu .menu-item { flex: 1; }
+}

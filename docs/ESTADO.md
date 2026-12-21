@@ -198,6 +198,12 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     (publicadas el 2026-12-20): que el lado girado se lea y se toque bien,
     y que la pantalla no se apague mientras alguien piensa.
 
+20. **Mundos nuevos y logros de 960** (propuesta del 2026-12-20 en
+    `docs/propuestas/exoticos.html`; el usuario elige).
+21. **Publicar la adaptación a pantallas** (hecha en local el 2026-12-20): la
+    partida cabe entera, sin desplazarse, de 320×568 a 1920×1080 y con el
+    teléfono tumbado; el inicio usa dos columnas en el ordenador.
+
 **Siguiente paso sugerido:** mirar en el teléfono el 11, el 18 y el 19; después, el 12 (correspondencia, que ya puede avisar de «te toca») o el 5
 (Workers Builds). El 13
 espera a tener partidas reales con la IA que te conoce.
