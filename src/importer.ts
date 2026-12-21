@@ -7,6 +7,8 @@ import { Chess } from 'chess.js';
 import { createChess } from '../shared/chess960.js';
 import { SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Result, type Score, type Termination } from './types';
 
+const MODES: GameRecord['mode'][] = ['vs-ai', 'vs-human', 'local'];
+const EVENT = { 'vs-ai': 'Partida contra la IA', 'vs-human': 'Partida en red', local: 'Partida en el mismo teléfono' };
 const RESULTS: Result[] = ['1-0', '0-1', '1/2-1/2', '*'];
 const TERMINATIONS: Termination[] = [
   'checkmate', 'stalemate', 'repetition', 'insufficient', 'fifty-moves', 'resign', 'agreement', 'timeout', 'abandoned', 'ongoing',
@@ -46,12 +48,13 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
   if (!isObj(raw)) return null;
   const id = cleanText(raw.id, 64);
   const startedAt = isoDate(raw.startedAt);
-  const mode = raw.mode === 'vs-human' ? 'vs-human' : raw.mode === 'vs-ai' ? 'vs-ai' : null;
+  const mode = MODES.find((m) => m === raw.mode);
   if (!id || !startedAt || !mode || !isColor(raw.playerColor) || !Array.isArray(raw.moves) || raw.moves.length > MAX_MOVES) return null;
   let result = RESULTS.includes(raw.result as Result) ? (raw.result as Result) : null;
   let termination = TERMINATIONS.includes(raw.termination as Termination) ? (raw.termination as Termination) : null;
   if (!result || !termination) return null;
   const level = typeof raw.aiLevel === 'number' && Number.isInteger(raw.aiLevel) ? raw.aiLevel : -1;
+  if (mode === 'local' && raw.playerColor !== 'w') return null;
   if (mode === 'vs-ai' ? level < 1 || level > 8 : level !== 0) return null;
 
   // Ajedrez 960: la partida se rehace desde su posición de salida (una FEN válida).
@@ -82,7 +85,7 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     const rec: MoveRecord = {
       ply: i + 1,
       color,
-      by: mine ? 'player' : mode === 'vs-ai' ? 'engine' : 'opponent',
+      by: mode === 'local' ? 'local' : mine ? 'player' : mode === 'vs-ai' ? 'engine' : 'opponent',
       san: mv.san,
       uci: mv.from + mv.to + (mv.promotion ?? ''),
       fenBefore,
@@ -105,7 +108,7 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     termination = 'checkmate';
   }
 
-  chess.setHeader('Event', mode === 'vs-ai' ? 'Partida contra la IA' : 'Partida en red');
+  chess.setHeader('Event', EVENT[mode]);
   chess.setHeader('Date', startedAt.slice(0, 10).replace(/-/g, '.'));
   chess.setHeader('Result', result);
   const pgn = chess.pgn();
@@ -135,6 +138,12 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     const code = cleanText(raw.roomCode, 8);
     if (name) game.opponentName = name;
     if (code) game.roomCode = code;
+  }
+  if (mode === 'local') {
+    const white = cleanText(raw.whiteName, 24);
+    const black = cleanText(raw.blackName, 24);
+    if (white) game.whiteName = white;
+    if (black) game.blackName = black;
   }
   return game;
 }

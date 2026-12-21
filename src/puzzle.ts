@@ -195,7 +195,7 @@ export function missedMates(games: GameRecord[]): MissedMate[] {
     g.moves.forEach((m, i) => {
       if (m.by !== 'player' || !m.evalBefore?.mate || !m.bestUci) return;
       const mine = m.color === 'w' ? m.evalBefore.mate : -m.evalBefore.mate;
-      if (mine <= 0 || mine > MAX_MISSED_MATE || m.uci === m.bestUci) return;
+      if (mine <= 0 || mine > MAX_MISSED_MATE || m.uci === m.bestUci || m.san.endsWith('#')) return;
       const after = m.evalAfter?.mate;
       if (after !== undefined && (m.color === 'w' ? after : -after) > 0) return; // seguía habiendo mate
       out.push({

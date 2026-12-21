@@ -301,6 +301,22 @@ salida van en `GameRecord.variant` y `startFen`, y en el PGN (`Variant`,
 `SetUp`, `FEN`). En salas, la posición la elige el servidor con
 `crypto.getRandomValues` y la manda en el estado; nunca la 518 (la normal).
 
+## Dos en el mismo teléfono (2026-12-20)
+
+`src/local.ts` es una tercera `PlayableGame` (junto a la IA y las salas), sin
+servidor. Se guarda con `mode: 'local'` y sus jugadas con `by: 'local'`.
+
+- **No es una partida tuya.** Podrías llevar tú los dos colores, así que
+  `isOwnGame` (`src/types.ts`) la deja fuera de estadísticas, logros y nube. La
+  IA que te conoce y los mates perdidos ya la ignoran porque solo miran
+  `by: 'player'`. `playerColor` vale 'w' por el formato, pero no significa nada.
+- **Deshacer** vuelve al turno de quien lo pide (una jugada, o dos si ya le
+  contestaron) y devuelve el tiempo de lo deshecho.
+- **Acuerdos.** Tablas y deshacer se preguntan en el panel del otro; si alguien
+  mueve, la pregunta caduca (`src/local-view.ts`).
+- El resumen y el repaso valen para los dos: `reviewGame(partida, bando)`.
+- Mientras se juega se pide que no se apague la pantalla (Wake Lock).
+
 ## Riesgos y compensaciones
 
 - El motor *lite* es más débil que Stockfish completo, pero sigue siendo muy

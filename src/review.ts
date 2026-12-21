@@ -6,7 +6,7 @@ import { Chess } from 'chess.js';
 import { classify, cpFor, isContested, moveAccuracy, QUALITY_ORDER, winDrop, winPct, type MoveQuality } from './score';
 import { phaseOf, speedOf, type Phase } from './stats';
 import { explainMove, TACTIC_LABEL, type TacticKind } from './tactics';
-import type { GameRecord, MoveRecord } from './types';
+import type { Color, GameRecord, MoveRecord } from './types';
 
 export interface Moment {
   /** Índice en record.moves. */
@@ -71,21 +71,22 @@ function moment(rec: GameRecord, i: number, quality: MoveQuality): Moment {
   };
 }
 
-/** Cómo llamar al rival en los textos. */
-export function rivalName(rec: GameRecord): string {
+/** Cómo llamar al rival en los textos. `me`: el bando que se repasa. */
+export function rivalName(rec: GameRecord, me: Color = rec.playerColor): string {
+  if (rec.mode === 'local') return (me === 'w' ? rec.blackName : rec.whiteName) ?? 'tu rival';
   return rec.mode === 'vs-human' ? rec.opponentName ?? 'tu rival' : 'la IA';
 }
 
 const fmtMove = (mo: Moment, color: 'w' | 'b') => `${mo.moveNumber}${color === 'w' ? '.' : '...'} ${mo.san}`;
 
-export function reviewGame(rec: GameRecord): GameReview {
-  const me = rec.playerColor;
+/** Repaso desde un bando: el tuyo, o el que se pida en una partida local. */
+export function reviewGame(rec: GameRecord, me: Color = rec.playerColor): GameReview {
   const counts = Object.fromEntries(QUALITY_ORDER.map((q) => [q, 0])) as Record<MoveQuality, number>;
   const classified: Classified[] = [];
   let playerMoves = 0;
 
   rec.moves.forEach((m, i) => {
-    if (m.by !== 'player') return;
+    if (m.color !== me) return;
     playerMoves++;
     const q = classify(m);
     if (!q) return;
@@ -110,7 +111,7 @@ export function reviewGame(rec: GameRecord): GameReview {
   const accuracy = contested.length
     ? Math.round(contested.reduce((acc, c) => acc + (moveAccuracy(c.m) ?? 100), 0) / contested.length)
     : null;
-  return { playerMoves, analysed: classified.length, accuracy, contested: contested.length, counts, curve, worst, brilliant, tips: buildTips(rec, classified) };
+  return { playerMoves, analysed: classified.length, accuracy, contested: contested.length, counts, curve, worst, brilliant, tips: buildTips(rec, classified, me) };
 }
 
 interface Classified {
@@ -120,14 +121,16 @@ interface Classified {
   drop: number;
 }
 
-function buildTips(rec: GameRecord, classified: Classified[]): string[] {
+function buildTips(rec: GameRecord, classified: Classified[], me: Color): string[] {
   const tips: string[] = [];
-  const me = rec.playerColor;
+  const rival = rivalName(rec, me);
+  const vsAi = rec.mode === 'vs-ai';
   if (classified.length < 3) return ['Partida demasiado corta para sacar conclusiones.'];
 
   // 1. Mates que se escaparon.
+  // Dar mate no cuenta: la posición final se guarda como cp ±10000, sin "mate en N".
   const missedMate = classified.find(
-    (c) => (c.m.evalBefore?.mate ?? 0) * (me === 'w' ? 1 : -1) > 0 && !((c.m.evalAfter?.mate ?? 0) * (me === 'w' ? 1 : -1) > 0),
+    (c) => !c.m.san.endsWith('#') && (c.m.evalBefore?.mate ?? 0) * (me === 'w' ? 1 : -1) > 0 && !((c.m.evalAfter?.mate ?? 0) * (me === 'w' ? 1 : -1) > 0),
   );
   if (missedMate) {
     const best = uciToSan(missedMate.m.fenBefore, missedMate.m.bestUci);
@@ -145,7 +148,7 @@ function buildTips(rec: GameRecord, classified: Classified[]): string[] {
       (fastBad.length === bad.length
         ? `Tus ${bad.length} errores fueron jugadas de menos de 5 s. `
         : `${fastBad.length} de tus ${bad.length} errores fueron jugadas de menos de 5 s. `) +
-        `Antes de mover, pregúntate qué amenaza la última jugada de ${rivalName(rec) === 'la IA' ? 'la IA' : 'tu rival'}.`,
+        `Antes de mover, pregúntate qué amenaza la última jugada de ${vsAi ? 'la IA' : 'tu rival'}.`,
     );
   }
 
@@ -166,8 +169,8 @@ function buildTips(rec: GameRecord, classified: Classified[]): string[] {
   if (!tactics.size && (punished.length >= 2 || (punished.length === 1 && bad.length === 1))) {
     tips.push(
       punished.length === 1
-        ? `Tras ${punished[0].m.san}, ${rivalName(rec)} capturó con ${rec.moves[punished[0].i + 1].san}. Antes de soltar la pieza, comprueba qué queda sin defensa.`
-        : `En ${punished.length} ocasiones ${rivalName(rec)} capturó material justo después de tu error. Antes de soltar la pieza, comprueba qué queda sin defensa.`,
+        ? `Tras ${punished[0].m.san}, ${rival} capturó con ${rec.moves[punished[0].i + 1].san}. Antes de soltar la pieza, comprueba qué queda sin defensa.`
+        : `En ${punished.length} ocasiones ${rival} capturó material justo después de tu error. Antes de soltar la pieza, comprueba qué queda sin defensa.`,
     );
   }
 
@@ -199,12 +202,12 @@ function buildTips(rec: GameRecord, classified: Classified[]): string[] {
     if (lost && !bad.length) {
       tips.push(
         `No hubo un error que decidiera la partida: la fuiste perdiendo poco a poco, con ${small} imprecisiones. ` +
-          'Contra este nivel eso basta; prueba a bajar uno y fíjate en los momentos clave.',
+          (vsAi ? 'Contra este nivel eso basta; prueba a bajar uno y fíjate en los momentos clave.' : 'Fíjate en los momentos clave.'),
       );
     } else if (bad.length) {
       tips.push('Sin un patrón claro esta vez: revisa los momentos clave.');
     } else {
-      tips.push('Partida limpia, sin errores serios. Prueba a subir un nivel.');
+      tips.push(`Partida limpia, sin errores serios.${vsAi ? ' Prueba a subir un nivel.' : ''}`);
     }
   }
   return tips.slice(0, 4);

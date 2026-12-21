@@ -84,6 +84,15 @@ la partida decidida, más cuanto más opciones hay, y se apura cuando le queda
 poco (`src/clock.ts`). La jugada la sigue marcando el nivel; solo cambia cuándo
 la hace. A cualquiera de los dos se le puede acabar el tiempo.
 
+## Dos en el mismo teléfono
+
+En «Contra una persona» → «En este teléfono». Con el móvil en la mesa, las
+piezas negras y el panel de arriba van girados para quien está enfrente. Si uno
+ofrece tablas o quiere deshacer, la pregunta le sale al otro en su lado. Hay
+una casilla para girar el tablero en cada turno, si preferís pasaros el
+teléfono. Con nombres, reloj, 960, revancha y resumen de los dos; no cuenta
+para tus estadísticas, logros ni la IA que te conoce, y no se sube a la nube.
+
 ## Ajedrez 960
 
 Contra la IA y en salas con amigos: las piezas de atrás empiezan en una de
@@ -237,6 +246,7 @@ en `0003_avatar.sql`).
 - Análisis: marcas de calidad, resumen final con explicación de errores y repaso.
 - Partidas contra personas en red local o por internet, con reconexión, tablas,
   enlaces de invitación, reloj opcional y revancha.
+- Dos personas en el mismo teléfono, cada una con su panel, sin conexión ni cuenta.
 - IA que te conoce: elige jugadas igual de buenas que te llevan a tus puntos débiles.
 - Funciona sin conexión contra la IA (PWA instalable) e importa historiales.
 - 24 logros; 8 tableros y 10 juegos de piezas, algunos desbloqueables.
@@ -263,6 +273,8 @@ src/
   score.ts     evaluaciones y clasificación de jugadas
   review.ts    resumen de la partida y consejos
   tactics.ts   por qué una jugada fue un error (patrones tácticos)
+  local.ts     partida de dos en el mismo teléfono
+  local-view.ts  sus dos paneles, uno a cada lado del tablero
   online.ts    partida contra una persona (cliente WebSocket, reloj y revancha)
   exploit.ts   IA que te conoce: perfil de tus errores y elección de jugada
   importer.ts  validación de partidas importadas (y de las que bajan de la nube)

@@ -4,7 +4,7 @@
 
 import { reviewGame } from './review';
 import type { PieceType } from './pieces';
-import type { GameRecord } from './types';
+import { isOwnGame, type GameRecord } from './types';
 import { bestStreak, type DailyEntry } from './daily';
 import { timeCategory } from './clock';
 
@@ -54,7 +54,7 @@ const LOSING_CP = -300;
 
 /** Estado de todos los logros a partir del historial. */
 export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> = {}): AchievementState[] {
-  const finished = games.filter((g) => g.result !== '*').sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const finished = games.filter((g) => g.result !== '*' && isOwnGame(g)).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const wins = finished.filter(won);
   const aiWins = wins.filter((g) => g.mode === 'vs-ai');
   const reviews = finished.map((g) => ({ g, rv: reviewGame(g) }));

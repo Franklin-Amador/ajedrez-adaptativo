@@ -5,6 +5,8 @@ import { Engine } from './engine';
 import { Game, type PlayableGame } from './game';
 import { createChess, random960, STANDARD_ID, startFen960 } from '../shared/chess960.js';
 import { TIME_GROUPS } from './clock';
+import { LocalGame, localOutcome, rematchOptions, sideName as localName, type LocalOptions } from './local';
+import { LocalView } from './local-view';
 import { OnlineGame, savedSeat, type ClockSetting, type OnlineStart } from './online';
 import { pieceIcon, pieceSvg, type PieceType } from './pieces';
 import { ACHIEVEMENTS, evaluate, markSeen, takeNew, type AchievementState } from './achievements';
@@ -114,6 +116,8 @@ const board = new Board($('board'), onBoardMove);
 let game: PlayableGame | null = null;
 /** La partida actual si es en red. */
 const online = () => (game instanceof OnlineGame ? game : null);
+/** La partida actual si es de dos en este teléfono. */
+const local = () => (game instanceof LocalGame ? game : null);
 /** Invitación enviada a un amigo para la sala en la que esperas. */
 let sentInvite: { id: string; to: string; code: string } | null = null;
 let orientation: Color = 'w';
@@ -150,6 +154,13 @@ interface Prefs {
   /** Variante contra la IA y al crear salas: '960' o '' (normal). */
   variant?: string;
   netVariant?: string;
+  /** Contra una persona: en línea o en este teléfono, y lo de esta última. */
+  where?: 'online' | 'local';
+  localWhite?: string;
+  localBlack?: string;
+  localClock?: string;
+  localVariant?: string;
+  localFlip?: boolean;
 }
 
 function readPrefs(): Prefs {
@@ -198,8 +209,11 @@ function checkSquare(c: Chess): string | undefined {
   return c.inCheck() ? c.findPiece({ type: 'k', color: c.turn() })[0] : undefined;
 }
 
+/** ¿Se juzga esta jugada? Las tuyas y, en este teléfono, las de los dos. */
+const judged = (m: MoveRecord | undefined) => m?.by === 'player' || m?.by === 'local';
+
 function badgeFor(m: MoveRecord | undefined): BoardState['badge'] {
-  if (!m || m.by !== 'player') return undefined;
+  if (!m || !judged(m)) return undefined;
   const q = classify(m);
   if (!q) return undefined;
   return { square: m.uci.slice(2, 4), symbol: QUALITY_INFO[q].symbol, kind: q };
@@ -222,6 +236,7 @@ function soundForNewMove() {
 }
 
 function render() {
+  document.body.classList.toggle('local-mode', !!local() && !review && !pz);
   if (pz) return renderPuzzle();
   if (review) return renderReview();
   soundForNewMove();
@@ -231,6 +246,8 @@ function render() {
     board.render({ squares: Array.from({ length: 8 }, () => Array(8).fill(null)), orientation, movable: null });
     return;
   }
+  const lg = local();
+  if (lg) return renderLocal(lg);
   const c = game.chess;
   const moves = game.record.moves;
   const last = moves.at(-1);
@@ -253,6 +270,73 @@ function render() {
   renderMoves(moves, live || game.isOver);
   renderClocks();
 }
+
+// --- Dos en este teléfono -------------------------------------------------------
+
+/** Girar el tablero en cada turno (si no, el lado de arriba va girado). */
+let localFlip = false;
+let flipTimer = 0;
+const localView = new LocalView($('side-top'), $('side-bottom'), {
+  changed: () => render(),
+  rematch: () => {
+    const lg = local();
+    if (lg?.isOver) startLocal(rematchOptions(lg.record, startFen960Random()));
+  },
+  summary: () => local() && openSummary(local()!.record),
+  newGame: () => openNewGame(),
+});
+
+function renderLocal(lg: LocalGame) {
+  const turn = lg.chess.turn();
+  clearTimeout(flipTimer);
+  if (localFlip && !lg.isOver && orientation !== turn) {
+    // Primero se ve la jugada y luego da la vuelta.
+    flipTimer = window.setTimeout(() => {
+      orientation = turn;
+      render();
+    }, lg.record.moves.length ? 450 : 0);
+  }
+  const last = lg.record.moves.at(-1);
+  board.render({
+    squares: boardSquares(lg.chess),
+    orientation,
+    rotated: localFlip ? undefined : orientation === 'w' ? 'b' : 'w',
+    lastMove: last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined,
+    check: checkSquare(lg.chess),
+    movable: lg.movable(),
+  });
+  localView.render(lg, orientation, !localFlip, TERMINATION_TEXT[lg.record.termination] ?? '');
+  renderClocks();
+}
+
+const localMsg = (text: string) => ($('local-msg').textContent = text);
+$('local-back').addEventListener('click', () => showView('home'));
+
+function startLocal(opts: LocalOptions | { resume: GameRecord }) {
+  dropSentInvite();
+  game?.dispose();
+  el.dlgSummary.close();
+  localFlip = readPrefs().localFlip ?? false;
+  localMsg('');
+  setGame(new LocalGame(engine, { onChange: gameEvents.onChange, onError: localMsg }, opts));
+}
+
+/**
+ * Con el teléfono en la mesa nadie toca la pantalla mientras piensa: se pide
+ * que no se apague. El navegador lo suelta al salir; se vuelve a pedir al volver.
+ */
+let wakeLock: WakeLockSentinel | null = null;
+async function syncWakeLock() {
+  const lg = local();
+  const want = !!lg && !lg.isOver && !document.hidden && document.body.classList.contains('view-game');
+  if (!want) {
+    void wakeLock?.release().catch(() => undefined);
+    wakeLock = null;
+  } else if ((!wakeLock || wakeLock.released) && 'wakeLock' in navigator) {
+    wakeLock = await navigator.wakeLock.request('screen').catch(() => null); // sin batería o sin permiso: da igual
+  }
+}
+document.addEventListener('visibilitychange', () => void syncWakeLock());
 
 // --- Relojes de las partidas en red ---------------------------------------------
 
@@ -278,11 +362,12 @@ function renderPlayers() {
   const rec = review?.rec ?? game?.record;
   if (!rec) return;
   const opponent = online()?.net.opponentName ?? rec.opponentName;
+  const isLocal = rec.mode === 'local';
   for (const [pos, color] of Object.entries(barColors()) as ['top' | 'bottom', Color][]) {
     const bar = $(`pbar-${pos}`);
-    const mine = color === rec.playerColor;
-    const human = rec.mode === 'vs-human';
-    const name = mine ? cachedUser() ?? 'Tú' : human ? opponent ?? 'Rival' : `IA nivel ${rec.aiLevel}`;
+    const mine = !isLocal && color === rec.playerColor;
+    const human = rec.mode !== 'vs-ai';
+    const name = isLocal ? localName(rec, color) : mine ? cachedUser() ?? 'Tú' : human ? opponent ?? 'Rival' : `IA nivel ${rec.aiLevel}`;
     const sub = (color === 'w' ? 'blancas' : 'negras') + (!mine && !human && rec.aiExploit ? ' · te conoce' : '');
     const avatar = mine ? effectiveAvatar(loadAvatar(), unlocked()) : `${human ? 'p' : 'n'}-${color}`;
     const key = `${name}|${sub}|${avatar}`;
@@ -303,6 +388,7 @@ function renderClocks() {
   const g = review ? null : game;
   const view = g?.clock() ?? null;
   clearTimeout(clockTimer);
+  if (g && g === local()) localView.renderClocks(view, fmtClock);
   for (const [pos, color] of Object.entries(barColors()) as ['top' | 'bottom', Color][]) {
     const bar = $(`pbar-${pos}`);
     const time = bar.querySelector<HTMLElement>('.clock-time')!;
@@ -315,7 +401,7 @@ function renderClocks() {
 }
 
 function renderStatus() {
-  if (!game || review) return;
+  if (!game || review || local()) return; // la local lo dice en sus dos paneles
   const r = game.record;
   el.turnDot.className = `dot ${game.chess.turn() === 'w' ? 'w' : 'b'}`;
   const color = r.playerColor === 'w' ? 'blancas' : 'negras';
@@ -347,13 +433,23 @@ function syncSummaryRematch() {
   const og = online();
   const net = og?.net;
   const btn = $<HTMLButtonElement>('sm-rematch');
+  const lg = local();
+  if (lg?.isOver && summaryRec?.id === lg.record.id) {
+    btn.hidden = btn.disabled = false;
+    btn.textContent = 'Revancha';
+    return;
+  }
   btn.hidden = !og || !net || !og.isOver || !net.opponentName || summaryRec?.id !== og.record.id;
   if (btn.hidden || !net) return;
   btn.textContent = net.rematch === 'me' ? 'Revancha pedida…' : net.rematch === 'them' ? 'Aceptar la revancha' : 'Pedir revancha';
   btn.disabled = net.rematch === 'me' || !net.connected;
 }
 
-$('sm-rematch').addEventListener('click', () => online()?.offerRematch());
+$('sm-rematch').addEventListener('click', () => {
+  const lg = local();
+  if (lg?.isOver) startLocal(rematchOptions(lg.record, startFen960Random()));
+  else online()?.offerRematch();
+});
 
 function renderNetBar() {
   syncSummaryRematch();
@@ -409,6 +505,7 @@ function renderNetBar() {
 
 function resultText(r: GameRecord): string {
   if (r.result === '*') return r.termination === 'abandoned' ? 'Partida abandonada' : 'Partida sin terminar';
+  if (r.mode === 'local') return `${localOutcome(r)} ${TERMINATION_TEXT[r.termination] ?? ''}`.trim();
   const won = (r.result === '1-0' && r.playerColor === 'w') || (r.result === '0-1' && r.playerColor === 'b');
   const head = r.result === '1/2-1/2' ? 'Tablas' : won ? 'Ganaste' : r.mode === 'vs-human' ? `Ganó ${r.opponentName ?? 'tu rival'}` : 'Ganó la IA';
   return `${head} ${TERMINATION_TEXT[r.termination] ?? ''}`.trim();
@@ -425,7 +522,7 @@ function renderMoves(moves: MoveRecord[], withQuality: boolean, current?: number
       const span = document.createElement('span');
       span.textContent = m.san;
       if (m.by === 'player') span.classList.add('mine');
-      const q = withQuality && m.by === 'player' ? classify(m) : undefined;
+      const q = withQuality && judged(m) ? classify(m) : undefined;
       if (q && q !== 'good') {
         const sym = document.createElement('b');
         sym.className = `q ${q}`;
@@ -492,7 +589,7 @@ function renderReview() {
   el.meta.textContent = resultText(rec);
   el.reviewPos.textContent = `${index} / ${rec.moves.length}`;
   el.reviewNote.textContent = m ? describeMove(m) : 'Posición inicial';
-  const q = m && m.by === 'player' ? classify(m) : undefined;
+  const q = m && judged(m) ? classify(m) : undefined;
   const why = q === 'mistake' || q === 'blunder' || q === 'inaccuracy' ? explainMove(rec.moves, index - 1)?.text : undefined;
   el.reviewWhy.textContent = why ?? '';
   el.reviewWhy.hidden = !why;
@@ -501,7 +598,7 @@ function renderReview() {
 
 function describeMove(m: MoveRecord): string {
   const num = `${Math.ceil(m.ply / 2)}${m.color === 'w' ? '.' : '...'} ${m.san}`;
-  if (m.by !== 'player') return `${num} (IA)`;
+  if (!judged(m)) return m.by === 'engine' ? `${num} (IA)` : `${num} (tu rival)`;
   const q = classify(m);
   if (!q) return `${num} · sin analizar`;
   let text = `${num} · ${QUALITY_INFO[q].label}`;
@@ -549,18 +646,18 @@ function chartSvg(rv: GameReview, rival: string): string {
   );
 }
 
-function momentButton(mo: Moment, rec: GameRecord): HTMLButtonElement {
+function momentButton(mo: Moment, rec: GameRecord, me: Color): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `moment ${mo.quality}`;
   const head = document.createElement('strong');
-  head.textContent = `${fmtMove(mo, rec.playerColor)} ${QUALITY_INFO[mo.quality].symbol}`;
+  head.textContent = `${fmtMove(mo, me)} ${QUALITY_INFO[mo.quality].symbol}`;
   const body = document.createElement('span');
   const parts: string[] = [];
   if (mo.quality === 'brilliant') parts.push('sacrificio que aguanta la posición');
   else {
     if (mo.bestSan) parts.push(`mejor era ${mo.bestSan}`);
-    if (mo.replySan) parts.push(`${rivalName(rec)} respondió ${mo.replySan}`);
+    if (mo.replySan) parts.push(`${rivalName(rec, me)} respondió ${mo.replySan}`);
     parts.push(`tu probabilidad de ganar pasó de ${Math.round(mo.winBefore)} % a ${Math.round(mo.winAfter)} %`);
     if (mo.timeMs < 5000) parts.push(`en ${(mo.timeMs / 1000).toFixed(1)} s`);
   }
@@ -586,14 +683,34 @@ function section(title: string, ...children: Node[]) {
   return s;
 }
 
-function openSummary(rec: GameRecord) {
+/** En una partida local, el resumen se ve desde un bando u otro. */
+function sidePicker(rec: GameRecord, me: Color): HTMLElement {
+  const set = document.createElement('fieldset');
+  set.className = 'segmented sum-side';
+  for (const c of ['w', 'b'] as Color[]) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'sum-side';
+    input.checked = c === me;
+    input.onchange = () => openSummary(rec, c);
+    const span = document.createElement('span');
+    span.textContent = localName(rec, c);
+    label.append(input, span);
+    set.append(label);
+  }
+  return set;
+}
+
+function openSummary(rec: GameRecord, me: Color = rec.playerColor) {
   summaryRec = rec;
-  const rv = reviewGame(rec);
+  const rv = reviewGame(rec, me);
   el.summaryTitle.textContent = resultText(rec);
   const parts: Node[] = [];
+  if (rec.mode === 'local') parts.push(sidePicker(rec, me));
 
   const chart = document.createElement('div');
-  chart.innerHTML = chartSvg(rv, rivalName(rec)); // SVG generado aquí; el nombre del rival no entra
+  chart.innerHTML = chartSvg(rv, rivalName(rec, me) === 'la IA' ? 'la IA' : 'tu rival'); // SVG generado aquí; el nombre del rival no entra
   parts.push(chart);
 
   const chips = document.createElement('div');
@@ -629,8 +746,8 @@ function openSummary(rec: GameRecord) {
   }
   parts.push(chips);
 
-  if (rv.brilliant.length) parts.push(section('Jugadas brillantes', ...rv.brilliant.map((m) => momentButton(m, rec))));
-  if (rv.worst.length) parts.push(section('Momentos clave', ...rv.worst.map((m) => momentButton(m, rec))));
+  if (rv.brilliant.length) parts.push(section('Jugadas brillantes', ...rv.brilliant.map((m) => momentButton(m, rec, me))));
+  if (rv.worst.length) parts.push(section('Momentos clave', ...rv.worst.map((m) => momentButton(m, rec, me))));
 
   const ul = document.createElement('ul');
   ul.className = 'tips';
@@ -667,12 +784,21 @@ async function maybeShowSummary() {
   summaryShownFor = g.record.id;
   const r = g.record;
   const won = (r.result === '1-0' && r.playerColor === 'w') || (r.result === '0-1' && r.playerColor === 'b');
-  if (r.result !== '*') play(r.result === '1/2-1/2' ? 'draw' : won ? 'win' : 'lose');
-  if (won) confetti();
+  const party = won || (r.mode === 'local' && r.result !== '1/2-1/2'); // en este teléfono siempre gana alguien
+  if (r.result !== '*') play(r.result === '1/2-1/2' ? 'draw' : party ? 'win' : 'lose');
+  if (party) confetti();
+  if (r.mode === 'local') {
+    void syncWakeLock();
+    localMsg('Analizando la partida…');
+  }
   el.status.textContent = `${resultText(g.record)} · analizando…`;
   await g.whenAnalysed();
-  scheduleSync();
   if (game !== g) return;
+  if (r.mode === 'local') {
+    localMsg('');
+    return openSummary(r); // no cuenta para logros ni se sube a la nube
+  }
+  scheduleSync();
   renderStatus();
   openSummary(g.record);
   const fresh = await refreshAchievements();
@@ -690,7 +816,10 @@ async function onBoardMove(from: string, to: string) {
   if (!game) return;
   let promotion: string | undefined;
   if (game.needsPromotion(from, to)) {
-    promotion = await askPromotion(game.playerColor);
+    const color = game.chess.turn();
+    // Quien corona enfrente ve la pregunta derecha desde su lado.
+    el.dlgPromo.classList.toggle('rot', !!local() && !localFlip && color !== orientation);
+    promotion = await askPromotion(color);
     if (!promotion) return render();
   }
   await game.playerMove(from, to, promotion);
@@ -734,7 +863,7 @@ const gameEvents = {
   },
 };
 
-/** Pone una partida (de IA o en red) como la actual. */
+/** Pone una partida (de IA, en red o local) como la actual. */
 function setGame(g: PlayableGame) {
   game = g;
   review = null;
@@ -744,6 +873,7 @@ function setGame(g: PlayableGame) {
   localStorage.setItem(CURRENT_KEY, g.record.id);
   render();
   void g.start();
+  void syncWakeLock();
 }
 
 /** Conecta a una sala. Devuelve el error, si lo hubo. */
@@ -822,6 +952,9 @@ function fillClockOptions(human: boolean, value: string) {
   if (sel.value !== value) sel.value = '';
 }
 
+const selectedWhere = (): 'online' | 'local' =>
+  el.dlgNew.querySelector<HTMLInputElement>('input[name=where]:checked')?.value === 'local' ? 'local' : 'online';
+
 function selectedVariant(): '' | '960' {
   return el.dlgNew.querySelector<HTMLInputElement>('input[name=variant]:checked')?.value === '960' ? '960' : '';
 }
@@ -832,20 +965,26 @@ function syncVariantUi() {
 
 function syncModeUi() {
   const human = selectedMode() === 'human';
+  const here = human && selectedWhere() === 'local';
+  const net = human && !here;
   const p = readPrefs();
-  fillClockOptions(human, (human ? p.clock : p.aiClock) ?? '');
-  $('clock-label').textContent = human ? 'Reloj (cuenta el de quien crea la sala)' : 'Reloj';
-  const variant = (human ? p.netVariant : p.variant) === '960' ? '960' : '';
+  fillClockOptions(human, (here ? p.localClock : human ? p.clock : p.aiClock) ?? '');
+  $('clock-label').textContent = net ? 'Reloj (cuenta el de quien crea la sala)' : 'Reloj';
+  const variant = (here ? p.localVariant : human ? p.netVariant : p.variant) === '960' ? '960' : '';
   el.dlgNew.querySelector<HTMLInputElement>(`input[name=variant][value="${variant}"]`)!.checked = true;
   syncVariantUi();
   $('ai-options').hidden = human;
-  $('human-options').hidden = !human;
+  $('where-field').hidden = !human;
+  $('color-field').hidden = here;
+  $('human-options').hidden = !net;
+  $('local-options').hidden = !here;
   $('btn-start-ai').hidden = human;
-  $('btn-create').hidden = !human;
-  $('btn-join').hidden = !human;
+  $('btn-start-local').hidden = !here;
+  $('btn-create').hidden = !net;
+  $('btn-join').hidden = !net;
 }
 
-el.dlgNew.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', syncModeUi));
+el.dlgNew.querySelectorAll('input[name=mode], input[name=where]').forEach((r) => r.addEventListener('change', syncModeUi));
 el.dlgNew.querySelectorAll('input[name=variant]').forEach((r) => r.addEventListener('change', syncVariantUi));
 
 function loadPrefs() {
@@ -860,6 +999,13 @@ function loadPrefs() {
         : `Aún no te conoce: necesita ${MIN_PROFILE_MOVES} jugadas tuyas analizadas y tiene ${n}. Hasta entonces juega como la IA normal.`;
   });
   if (p.name) el.netName.value = p.name;
+  $<HTMLInputElement>('local-white').value = p.localWhite ?? '';
+  $<HTMLInputElement>('local-black').value = p.localBlack ?? '';
+  $<HTMLInputElement>('opt-local-flip').checked = p.localFlip ?? false;
+  // Sin conexión solo se puede jugar en este teléfono.
+  const offline = !navigator.onLine;
+  el.dlgNew.querySelector<HTMLInputElement>('input[name=where][value=online]')!.disabled = offline;
+  el.dlgNew.querySelector<HTMLInputElement>(`input[name=where][value=${offline ? 'local' : p.where ?? 'online'}]`)!.checked = true;
   const mode = el.dlgNew.querySelector<HTMLInputElement>(`input[name=mode][value="${p.mode ?? 'ai'}"]`);
   if (mode) mode.checked = true;
   syncModeUi();
@@ -899,7 +1045,7 @@ function openNewGame(error?: string, mode?: 'ai' | 'human') {
 
 el.dlgNew.addEventListener('close', async () => {
   const action = el.dlgNew.returnValue;
-  if (action !== 'start' && action !== 'create' && action !== 'join') return;
+  if (action !== 'start' && action !== 'local' && action !== 'create' && action !== 'join') return;
   const choice = el.dlgNew.querySelector<HTMLInputElement>('input[name=color]:checked')!.value;
   const level = Number(el.level.value);
   const name = el.netName.value.trim();
@@ -907,6 +1053,22 @@ el.dlgNew.addEventListener('close', async () => {
   const variant = selectedVariant();
   const exploit = $<HTMLInputElement>('opt-exploit').checked;
   writePrefs({ level, color: choice, mode: selectedMode(), name, exploit });
+  if (action === 'local') {
+    const whiteName = $<HTMLInputElement>('local-white').value.trim();
+    const blackName = $<HTMLInputElement>('local-black').value.trim();
+    writePrefs({
+      where: 'local',
+      localWhite: whiteName,
+      localBlack: blackName,
+      localClock: clockPref,
+      localVariant: variant,
+      localFlip: $<HTMLInputElement>('opt-local-flip').checked,
+    });
+    startLocal({ whiteName, blackName, timeControl: clockPref || undefined, startFen960: variant === '960' ? startFen960Random() : undefined });
+    showView('game');
+    return;
+  }
+  if (selectedMode() === 'human') writePrefs({ where: 'online' });
   if (action === 'start') {
     writePrefs({ aiClock: clockPref, variant });
     const playerColor: Color = choice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : (choice as Color);
@@ -930,6 +1092,13 @@ el.dlgNew.addEventListener('close', async () => {
   }
 });
 
+// Enter en un campo pulsaría «Cancelar», que es el primer botón del formulario.
+for (const id of ['local-white', 'local-black'])
+  $(id).addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    $(id === 'local-white' ? 'local-black' : 'btn-start-local').focus();
+  });
 $('btn-new').addEventListener('click', () => openNewGame());
 el.draw.addEventListener('click', () => {
   const og = online();
@@ -1007,7 +1176,8 @@ async function renderHistory() {
         : g.termination === 'abandoned' ? 'abandonada'
         : 'sin terminar';
       const rival = g.mode === 'vs-human' ? `vs ${g.opponentName ?? 'persona'}` : `nivel ${g.aiLevel}`;
-      btn.textContent = `${date} · ${g.playerColor === 'w' ? 'Blancas' : 'Negras'} · ${rival}${gameTags(g)} · ${Math.ceil(g.moves.length / 2)} jug. · ${result}`;
+      const who = g.mode === 'local' ? `En este teléfono: ${localName(g, 'w')} – ${localName(g, 'b')}` : `${g.playerColor === 'w' ? 'Blancas' : 'Negras'} · ${rival}`;
+      btn.textContent = `${date} · ${who}${gameTags(g)} · ${Math.ceil(g.moves.length / 2)} jug. · ${result}`;
       const inProgress = g.id === game?.record.id && !game.isOver;
       btn.disabled = inProgress || g.moves.length === 0;
       btn.title = inProgress ? 'Termina la partida para ver su resumen' : 'Ver resumen';
@@ -1131,6 +1301,7 @@ function showView(v: View) {
     renderHome();
     refreshHomeTab();
   } else render();
+  void syncWakeLock();
   syncUpdateBar();
   poller.setFast(friendsVisible() || !!sentInvite);
   window.scrollTo(0, 0);
@@ -1178,7 +1349,8 @@ async function renderHome() {
   if (g && ongoing) {
     const r = g.record;
     const net = online()?.net;
-    const rival = net ? `contra ${net.opponentName ?? 'tu rival'} · sala ${net.code}` : `contra la IA, nivel ${r.aiLevel}`;
+    const rival = r.mode === 'local' ? `En este teléfono: ${localName(r, 'w')} – ${localName(r, 'b')}`
+      : net ? `contra ${net.opponentName ?? 'tu rival'} · sala ${net.code}` : `contra la IA, nivel ${r.aiLevel}`;
     const n = Math.ceil(r.moves.length / 2);
     $('m-continue-info').textContent = `${rival}${gameTags(r)} · ${n === 0 ? 'sin empezar' : `${n} ${n === 1 ? 'jugada' : 'jugadas'}`}`;
   }
@@ -1207,8 +1379,7 @@ $('btn-menu').addEventListener('click', () => {
 function renderConnectivity() {
   const offline = !navigator.onLine;
   $('m-offline').hidden = !offline;
-  $<HTMLButtonElement>('m-human').disabled = offline;
-  $('m-human-info').textContent = offline ? 'Necesita conexión a internet' : 'Crea una sala o únete con un código';
+  $('m-human-info').textContent = offline ? 'Sin conexión: solo en este teléfono' : 'En línea o en este mismo teléfono';
 }
 window.addEventListener('online', renderConnectivity);
 window.addEventListener('offline', renderConnectivity);
@@ -2780,7 +2951,8 @@ async function boot() {
     }
   } else if (resume && resume.result === '*' && resume.termination === 'ongoing') {
     try {
-      await startGame({ resume });
+      if (resume.mode === 'local') startLocal({ resume });
+      else await startGame({ resume });
       resumed = true;
     } catch (err) {
       // Registro ilegible: no bloquear la app; se queda en el historial.

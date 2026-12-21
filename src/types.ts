@@ -17,8 +17,11 @@ export interface Score {
 export interface MoveRecord {
   ply: number; // 1 = primera jugada de las blancas
   color: Color;
-  /** Quién la jugó: tú, la IA o una persona (partidas en red). */
-  by: 'player' | 'engine' | 'opponent';
+  /**
+   * Quién la jugó: tú, la IA o una persona (partidas en red). 'local': uno de
+   * los dos del mismo teléfono; no se sabe si eras tú, así que no cuenta.
+   */
+  by: 'player' | 'engine' | 'opponent' | 'local';
   san: string;
   uci: string;
   fenBefore: string;
@@ -53,8 +56,13 @@ export interface GameRecord {
   schema: number;
   startedAt: string; // ISO
   endedAt?: string;
-  mode: 'vs-ai' | 'vs-human';
+  /** 'local': dos personas en el mismo teléfono. */
+  mode: 'vs-ai' | 'vs-human' | 'local';
+  /** Tu color ('w' en las partidas locales, donde no eres ninguno). */
   playerColor: Color;
+  /** Nombres en las partidas locales, si se pusieron. */
+  whiteName?: string;
+  blackName?: string;
   /** Nivel de la IA (0 en partidas contra personas). */
   aiLevel: number;
   /** IA que te conoce: busca las posiciones donde sueles fallar (fase 2b). */
@@ -74,3 +82,9 @@ export interface GameRecord {
   pgn: string;
   moves: MoveRecord[];
 }
+
+/**
+ * ¿Es una partida tuya, que cuenta para estadísticas, logros y la nube? Las
+ * de dos en el mismo teléfono no: jugando contra ti mismo saldría cualquier logro.
+ */
+export const isOwnGame = (g: Pick<GameRecord, 'mode'>) => g.mode !== 'local';

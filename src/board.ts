@@ -18,6 +18,8 @@ export interface BoardState {
   orientation: Color;
   lastMove?: [string, string];
   check?: string;
+  /** Bando que se dibuja girado 180°, para quien está sentado enfrente. */
+  rotated?: Color;
   /** Marca de calidad sobre una casilla (por ejemplo "??" en tu última jugada). */
   badge?: { square: string; symbol: string; kind: string };
   /** Jugadas permitidas ahora (origen -> destinos); null = no se puede mover. */
@@ -123,7 +125,7 @@ export class Board {
     // Un arrastre a medias deja la pieza fuera de su sitio: hay que redibujar.
     if (this.cancelDrag()) this.piecesKey = '';
     this.drawMarks();
-    const key = state.orientation + JSON.stringify(state.squares);
+    const key = this.keyOf(state);
     const moved = key !== this.piecesKey;
     if (moved) this.drawPieces();
     this.drawHints();
@@ -153,7 +155,7 @@ export class Board {
       ghost.setAttribute('class', 'pc captured');
       for (const [k, v] of [['x', x], ['y', y], ['width', 100], ['height', 100]]) ghost.setAttribute(String(k), String(v));
       ghost.setAttribute('viewBox', '0 0 100 100');
-      ghost.innerHTML = pieceSvg(captured.type, captured.color);
+      ghost.innerHTML = this.piece(captured);
       this.layerPieces.prepend(ghost);
       ghost.addEventListener('animationend', () => ghost.remove());
     }
@@ -225,16 +227,25 @@ export class Board {
     this.layerMarks.innerHTML = html;
   }
 
+  private keyOf(s: BoardState) {
+    return s.orientation + (s.rotated ?? '') + JSON.stringify(s.squares);
+  }
+
+  private piece(p: BoardPiece): string {
+    const svg = pieceSvg(p.type, p.color);
+    return p.color === this.state!.rotated ? `<g transform="rotate(180 50 50)">${svg}</g>` : svg;
+  }
+
   private drawPieces() {
     const s = this.state!;
-    this.piecesKey = s.orientation + JSON.stringify(s.squares);
+    this.piecesKey = this.keyOf(s);
     let html = '';
     s.squares.forEach((row, ri) =>
       row.forEach((p, fi) => {
         if (!p) return;
         const sq = FILES[fi] + (8 - ri);
         const [x, y] = this.xy(sq, s.orientation);
-        html += `<svg class="pc" data-sq="${sq}" x="${x}" y="${y}" width="100" height="100" viewBox="0 0 100 100">${pieceSvg(p.type, p.color)}</svg>`;
+        html += `<svg class="pc" data-sq="${sq}" x="${x}" y="${y}" width="100" height="100" viewBox="0 0 100 100">${this.piece(p)}</svg>`;
       }),
     );
     this.layerPieces.innerHTML = html;

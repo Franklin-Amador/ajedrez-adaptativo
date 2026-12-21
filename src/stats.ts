@@ -3,7 +3,7 @@
 
 import { classify, cpLoss, isContested, moveAccuracy, type MoveQuality } from './score';
 import { explainMove, type TacticKind } from './tactics';
-import type { GameRecord, MoveRecord } from './types';
+import { isOwnGame, type GameRecord, type MoveRecord } from './types';
 
 export type Phase = 'apertura' | 'medio' | 'final';
 export type Speed = 'rapida' | 'normal' | 'lenta';
@@ -73,7 +73,9 @@ function top(counts: Map<string, number>, n = 5): [string, number][] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
-export function computeStats(games: GameRecord[]): PlayerStats {
+/** Tus estadísticas; las partidas de dos en el mismo teléfono no cuentan. */
+export function computeStats(all: GameRecord[]): PlayerStats {
+  const games = all.filter(isOwnGame);
   const s: PlayerStats = {
     games: games.length,
     wins: 0,

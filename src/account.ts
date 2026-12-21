@@ -10,7 +10,7 @@ import { loadTheme, saveTheme, type ThemeChoice } from './themes';
 import { AVATARS, loadAvatar, saveAvatar } from './avatars';
 import { BANNERS, loadBanner, saveBanner } from './banners';
 import { addDays, dayKey, finishedResults, mergeRemote, type DailyResult } from './daily';
-import type { GameRecord } from './types';
+import { isOwnGame, type GameRecord } from './types';
 
 const ACCOUNT_KEY = 'ajedrez.account';
 const REVS_KEY = 'ajedrez.syncRevs';
@@ -177,7 +177,8 @@ async function doSync(): Promise<SyncResult> {
   // Huella local de cada partida cuando se subió o bajó por última vez:
   // si cambia (por ejemplo, tras analizarla), se vuelve a subir.
   const revs = readRevs();
-  const local = (await allGames()).filter((g) => g.result !== '*');
+  // Las de dos en el mismo teléfono se quedan en él: no son del historial de la cuenta.
+  const local = (await allGames()).filter((g) => g.result !== '*' && isOwnGame(g));
   const localIds = new Set(local.map((g) => g.id));
 
   const toUpload: GameRecord[] = [];

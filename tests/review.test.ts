@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classify, isSacrifice } from '../src/score';
 import { reviewGame, uciToSan } from '../src/review';
+import { missedMates } from '../src/puzzle';
 import type { GameRecord, MoveRecord } from '../src/types';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -81,5 +82,28 @@ describe('resumen de la partida', () => {
     expect(reviewGame(rec([mv({ evalBefore: { cp: 0 }, evalAfter: { cp: 0 } })])).tips).toEqual([
       'Partida demasiado corta para sacar conclusiones.',
     ]);
+  });
+});
+
+describe('dar mate no es dejarlo escapar', () => {
+  // La partida acabada se guarda como cp ±10000, sin "mate en N".
+  const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
+  const mate = mv({ ply: 7, san: 'Qxf7#', uci: 'h5f7', fenBefore: FEN, bestUci: 'h5f7', evalBefore: { mate: 1 }, evalAfter: { cp: 10000 } });
+  const quiet = (ply: number) => mv({ ply, evalBefore: { cp: 20 }, evalAfter: { cp: 20 }, bestUci: 'e2e4' });
+  const game = (last: MoveRecord): GameRecord => ({
+    id: 'm', schema: 1, startedAt: '', mode: 'vs-ai', playerColor: 'w', aiLevel: 3,
+    result: '1-0', termination: 'checkmate', pgn: '', moves: [quiet(1), quiet(3), quiet(5), last],
+  });
+
+  it('ni en los consejos ni en los mates perdidos', () => {
+    expect(reviewGame(game(mate)).tips.join(' ')).not.toContain('se escapó');
+    // Otro mate distinto del que proponía el motor también vale.
+    expect(missedMates([game({ ...mate, bestUci: 'c4f7' })])).toEqual([]);
+  });
+
+  it('y si de verdad se escapó, se dice', () => {
+    const missed = { ...mate, san: 'Qf3', uci: 'h5f3', evalAfter: { cp: 30 } };
+    expect(reviewGame(game(missed)).tips.join(' ')).toContain('se escapó');
+    expect(missedMates([game(missed)])).toHaveLength(1);
   });
 });

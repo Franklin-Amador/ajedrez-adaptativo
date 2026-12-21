@@ -56,6 +56,17 @@ export function cannotMate(chess: Chess, color: Color): boolean {
   return pieces.length === 0 || (pieces.length === 1 && (pieces[0]!.type === 'n' || pieces[0]!.type === 'b'));
 }
 
+/** Final que marca el tablero (mate o tablas de reglamento), o null si se sigue jugando. */
+export function boardEnd(c: Chess): { result: Result; termination: Termination } | null {
+  if (c.isCheckmate()) return { result: c.turn() === 'w' ? '0-1' : '1-0', termination: 'checkmate' };
+  const draw = (termination: Termination) => ({ result: '1/2-1/2' as const, termination });
+  if (c.isStalemate()) return draw('stalemate');
+  if (c.isThreefoldRepetition()) return draw('repetition');
+  if (c.isInsufficientMaterial()) return draw('insufficient');
+  if (c.isDraw()) return draw('fifty-moves');
+  return null;
+}
+
 /** Casillas a las que puede ir cada pieza. En 960 el rey también va a g/c para enrocar. */
 export function movableMap(chess: Chess): Map<string, string[]> {
   const map = new Map<string, string[]>();
@@ -67,7 +78,7 @@ export function movableMap(chess: Chess): Map<string, string[]> {
   return map;
 }
 
-/** Lo que la interfaz necesita de una partida, sea contra la IA o en red. */
+/** Lo que la interfaz necesita de una partida, sea contra la IA, en red o en el mismo teléfono. */
 export interface PlayableGame {
   readonly chess: Chess;
   readonly record: GameRecord;
@@ -366,18 +377,8 @@ export class Game implements PlayableGame {
   }
 
   private checkEnd() {
-    const c = this.chess;
-    let result: Result = '*';
-    let termination: Termination = 'ongoing';
-    if (c.isCheckmate()) {
-      result = c.turn() === 'w' ? '0-1' : '1-0';
-      termination = 'checkmate';
-    } else if (c.isStalemate()) termination = 'stalemate';
-    else if (c.isThreefoldRepetition()) termination = 'repetition';
-    else if (c.isInsufficientMaterial()) termination = 'insufficient';
-    else if (c.isDraw()) termination = 'fifty-moves';
-    if (termination !== 'ongoing' && result === '*') result = '1/2-1/2';
-    if (result !== '*') this.finish(result, termination);
+    const end = boardEnd(this.chess);
+    if (end) this.finish(end.result, end.termination);
   }
 
   resign() {

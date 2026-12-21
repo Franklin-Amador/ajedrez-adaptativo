@@ -183,6 +183,7 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 }
 .segmented input:checked + span { border-color: var(--accent); }
 .segmented input:focus-visible + span { outline: 2px solid var(--accent); }
+.segmented input:disabled + span { opacity: 0.4; }
 .level { display: flex; flex-direction: column; gap: 0.5rem; }
 .ai-options { display: flex; flex-direction: column; gap: 0.6rem; }
 .ai-options[hidden] { display: none; }
@@ -639,3 +640,42 @@ body:has(.update-bar:not([hidden])) .home { padding-bottom: calc(11rem + env(saf
 .pz-mates button { flex: 1; min-height: 44px; padding: 0.35rem 0.2rem; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 0.82rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
 .pz-mates button small { font-weight: 400; font-size: 0.72rem; opacity: 0.85; }
 .pz-mates button.on { background: var(--accent); color: #1b1408; }
+
+/* --- Dos en el mismo teléfono: un panel a cada lado del tablero ------------- */
+.side, .local-foot { display: none; }
+.local-mode .side { display: flex; }
+.local-mode .local-foot { display: flex; }
+.local-mode .topbar, .local-mode .panel, .local-mode .pbar { display: none; }
+.local-mode .layout { justify-content: center; align-items: center; padding-top: 0.5rem; }
+.local-mode .board-col { width: min(100%, calc(100dvh - 21rem)); }
+.side {
+  flex-direction: column; gap: 0.6rem; padding: 0.6rem; border-radius: 18px;
+  background: var(--card); border: 1.5px solid var(--line);
+}
+.side.turn { border-color: var(--accent); background: linear-gradient(180deg, #2b373b, #1f2c31); }
+.side.rot, .rot > .sheet { transform: rotate(180deg); }
+.side-head { display: flex; align-items: center; gap: 0.6rem; min-height: 40px; }
+.side .pl-name { font-size: 1.05rem; }
+.side .pl-sub { font-size: 0.8rem; }
+.side.turn .pl-sub { color: var(--accent); font-weight: 700; }
+.side-clock { margin-left: auto; font-size: 2.1rem; line-height: 1.1; font-variant-numeric: tabular-nums; color: #7f9094; }
+.side-clock[hidden] { display: none; }
+.side.turn .side-clock { color: var(--text); }
+.side.low .side-clock { color: var(--danger); }
+.side-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.45rem; min-height: 46px; }
+.side-actions.asking { grid-template-columns: 1fr auto auto; align-items: center; }
+.side-actions p { margin: 0; font-weight: 600; font-size: 0.95rem; line-height: 1.2; }
+.side-btn {
+  display: flex; align-items: center; justify-content: center; gap: 0.35rem;
+  min-height: 46px; padding: 0.4rem 0.25rem; font-size: 0.82rem; border-radius: 14px;
+  background: var(--card); box-shadow: var(--card-shadow); border: 1px solid var(--line); color: #c8d1d1;
+}
+.side-btn svg { width: 17px; height: 17px; flex: none; }
+.side-btn.danger { color: #e08a7a; }
+.side-btn.main { background: var(--primary); color: #1b1410; border-color: transparent; }
+.local-foot { align-items: center; justify-content: center; gap: 0.75rem; }
+.local-foot p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.local-foot p:empty { display: none; }
+#where-field[hidden], #color-field[hidden] { display: none; }
+/* Resumen de una partida local: de quién se ve */
+.sum-side { border: 0; margin: 0; padding: 0; }

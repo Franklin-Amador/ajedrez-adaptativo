@@ -18,7 +18,7 @@
           <h1 id="home-title">Ajedrez <span>Adaptativo</span></h1>
           <button id="home-me" class="home-me" type="button" aria-label="Tu perfil"></button>
         </div>
-        <p id="m-offline" class="offline-note" role="status" hidden>Sin conexión: puedes jugar contra la IA y repasar tu historial. Las partidas con personas necesitan internet.</p>
+        <p id="m-offline" class="offline-note" role="status" hidden>Sin conexión: puedes jugar contra la IA o con alguien en este teléfono, y repasar tu historial. Las salas en línea necesitan internet.</p>
         <button id="m-continue" class="menu-item primary" type="button" hidden>
           <span class="menu-icon" data-piece="k"></span>
           <span class="menu-text"><strong>Continuar partida</strong><small id="m-continue-info"></small></span>
@@ -45,7 +45,7 @@
         <button id="m-human" class="play-card" type="button">
           <span class="menu-icon" data-piece="p"></span>
           <strong>Contra una persona</strong>
-          <small id="m-human-info">Crea una sala o únete con un código</small>
+          <small id="m-human-info">En línea o en este mismo teléfono</small>
         </button>
         </div>
         <button id="m-install" class="menu-item" type="button" hidden>
@@ -149,9 +149,12 @@
 
     <main class="layout">
       <div class="board-col">
+        <section id="side-top" class="side" aria-label="Jugador de arriba"></section>
         <div id="pbar-top" class="pbar"><span class="pl-av" aria-hidden="true"></span><span class="pl-who"><b class="pl-name"></b><small class="pl-sub"></small></span><strong class="clock-time" hidden></strong></div>
         <div id="board" class="board-wrap"></div>
         <div id="pbar-bottom" class="pbar"><span class="pl-av" aria-hidden="true"></span><span class="pl-who"><b class="pl-name"></b><small class="pl-sub"></small></span><strong class="clock-time" hidden></strong></div>
+        <section id="side-bottom" class="side" aria-label="Jugador de abajo"></section>
+        <div class="local-foot"><button id="local-back" class="ghost" type="button">‹ Inicio</button><p id="local-msg" role="status"></p></div>
       </div>
       <aside class="panel">
         <div class="status-row">
@@ -227,7 +230,12 @@
           <label><input type="radio" name="mode" value="ai" checked /><span>La IA</span></label>
           <label><input type="radio" name="mode" value="human" /><span>Una persona</span></label>
         </fieldset>
-        <fieldset class="segmented">
+        <fieldset id="where-field" class="segmented" hidden>
+          <legend>Dónde</legend>
+          <label><input type="radio" name="where" value="online" checked /><span>En línea</span></label>
+          <label><input type="radio" name="where" value="local" /><span>En este teléfono</span></label>
+        </fieldset>
+        <fieldset id="color-field" class="segmented">
           <legend>Juegas con</legend>
           <label><input type="radio" name="color" value="w" checked /><span>Blancas</span></label>
           <label><input type="radio" name="color" value="random" /><span>Al azar</span></label>
@@ -256,10 +264,20 @@
           <label class="field"><span>Código de sala, si vas a unirte</span><input id="net-code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABC234" /></label>
           <p class="hint">Crea una sala y pasa el código a tu rival, o escribe el que te pasaron. El color, la variante y el reloj solo cuentan al crear.</p>
         </div>
+        <div id="local-options" class="human-options" hidden>
+          <label class="field"><span>Blancas (abajo)</span><input id="local-white" maxlength="24" autocomplete="off" placeholder="Nombre, si quieres" /></label>
+          <label class="field"><span>Negras (enfrente)</span><input id="local-black" maxlength="24" autocomplete="off" placeholder="Nombre, si quieres" /></label>
+          <label class="toggle">
+            <input id="opt-local-flip" type="checkbox" />
+            <span>Girar el tablero en cada turno, para pasaros el teléfono</span>
+          </label>
+          <p class="hint">Poned el teléfono en la mesa, entre los dos. No cuenta para tus estadísticas ni tus logros, y funciona sin conexión.</p>
+        </div>
         <p id="net-error" class="net-error" role="alert" hidden></p>
         <div class="actions">
           <button value="cancel" class="ghost" type="submit" formnovalidate>Cancelar</button>
           <button id="btn-start-ai" value="start" type="submit">Empezar</button>
+          <button id="btn-start-local" value="local" type="submit" hidden>Empezar</button>
           <button id="btn-create" value="create" type="submit" hidden>Crear sala</button>
           <button id="btn-join" value="join" class="ghost" type="submit" hidden>Unirse</button>
         </div>
