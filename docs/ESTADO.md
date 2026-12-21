@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-20 (adaptación a pantallas, mundos, rediseños y 6 logros de 960 publicados, versión `a97912d3`). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-21 (IA ajustada con partidas reales publicada, versión `048a312d`). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -165,7 +165,8 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     - Con el punto 11, notificación "te toca"; sin él, solo se ve al abrir
       la app. Por eso conviene hacer el 11 primero.
     - Sin marcas de calidad mientras dura (sería ayuda), igual que en red.
-13. **IA ajustada con partidas reales** (en local el 2026-12-21, sin publicar):
+13. **IA ajustada con partidas reales** (publicada el 2026-12-21, versión
+    `048a312d`):
     niveles 1-8 repartidos de nuevo con cuatro fáciles, la IA que te conoce ya
     no juega por encima de su nivel y mira las amenazas (ver
     `docs/ARQUITECTURA.md`, «Ajuste con datos reales»). Falta comprobar con
