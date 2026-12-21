@@ -74,17 +74,43 @@ millones de partidas por nivel de ELO). Sí alcanza para modelos estadísticos.
 Lo que se hizo, más modesto que la idea de abajo y a propósito:
 - *Perfil*: lo que pierdes por jugada (cp, acotado a 400) por rasgo de la
   posición (fase, cuántas jugadas legales, jaque, 3+ capturas, damas en el
-  tablero) y por posición de apertura ya jugada (hasta la jugada 24). Medias
+  tablero y, desde el 2026-12-21, las amenazas: piezas atacadas, piezas en
+  peligro, si puedes ganar algo y cuánto acosan a tu rey) y por posición de apertura ya jugada (hasta la jugada 24). Medias
   suavizadas hacia tu media general (k = 15 por rasgo, 3 por posición), porque
   con cientos de jugadas no hay datos para más.
 - *Elección*: el motor ya pide al nivel su jugada con `MultiPV 4` (Stockfish
   con Skill Level bajo usa al menos 4 líneas por dentro, así que no cuesta
-  más). Entre esas líneas, solo las que no son más de 30 cp peores que la
-  jugada normal del nivel; de ellas, la que maximiza evaluación + pérdida
-  esperada tuya en la posición siguiente. Si el nivel eligió una jugada fuera
+  más; en los niveles fáciles se valoran todas). Entre esas líneas, solo las
+  que valen lo mismo que la jugada normal del nivel (±20 cp); de ellas, la que
+  maximiza tu pérdida esperada en la posición siguiente. Si el nivel eligió una jugada fuera
   de la lista (un error a propósito), se respeta: no se vuelve más fuerte.
 - *Medida*: el historial compara tu precisión contra la IA normal y contra
-  esta. Sin datos reales todavía; si no se nota, subir el margen o el peso.
+  esta, solo con partidas de la IA actual (`aiRev` 2).
+
+**Ajuste con datos reales (2026-12-21)**, con 15 partidas del usuario (412
+jugadas suyas) y unas 1700 partidas del motor contra sí mismo, imitando el orden
+de la app (análisis y luego jugada). Lo que se encontró:
+- *La que te conoce hacía trampa.* Sumaba la evaluación al elegir, así que
+  cambiaba los errores a propósito del nivel por la mejor jugada: +313 Elo en
+  el nivel 3 y +398 en el 1 (60 partidas cada uno). Ahora solo cambia entre
+  jugadas que valen lo mismo: +20 en el nivel 3 (70 partidas, IC 95 % de -58 a
+  100), y sin diferencia clara en el 2, 5 y 6 (unas 35 cada uno).
+- *La memoria del motor soplaba.* El análisis a fondo de cada posición quedaba
+  en la tabla hash y la jugada del nivel lo aprovechaba: +140 Elo en el nivel 1
+  y +95 en el 3. `Engine.play` la borra antes (`ucinewgame`).
+- *El nivel 1 era demasiado fuerte* para un principiante, y los saltos,
+  desiguales. Skill Level no baja más, así que los niveles 1-4 valoran todas las
+  jugadas a profundidad 4 y eligen al azar según lo que pierde cada una
+  (`spread`). Diferencias medidas entre niveles seguidos: 446, 345, 382, 487,
+  446, 492 y 552 Elo (de 25 a 70 partidas cada una: ± 150-200). Son Elo de
+  motor contra motor: sirven para comparar niveles, no como Elo de persona.
+- *El perfil casi no acertaba.* Prediciendo cada partida sin haberla visto, la
+  correlación con tus fallos era 0,12. Con las amenazas sube a 0,32 (IC 95 % de
+  0,23 a 0,39). Con dos o más piezas en peligro el usuario pierde 222 cp por
+  jugada; con ninguna, 90. En puntos de probabilidad de ganar la mejora es
+  menor y no concluyente (0,24 a 0,26).
+- *Pendiente de saber*: si contra una persona incomoda de verdad. Eso solo lo
+  dirán partidas nuevas.
 - Se descartó por ahora el árbol "minimax con modelo del oponente" a varias
   jugadas: con este volumen de datos el modelo de tu respuesta es ruido.
 

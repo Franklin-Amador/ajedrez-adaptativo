@@ -144,11 +144,11 @@ npx wrangler d1 migrations apply ajedrez-cuentas --remote
 ## IA que te conoce
 
 En **Contra la IA** hay una casilla: **IA que te conoce**. Con tus partidas
-analizadas calcula dónde sueles perder centipeones (por fase, por tipo de
-posición y por las posiciones de apertura que ya jugaste) y, entre las
-4 mejores jugadas del motor, cambia la del nivel por otra **igual de sana**
-(como mucho 30 centipeones peor) que te deje donde sueles fallar. No juega más
-fuerte que el nivel: juega más incómodo. Necesita 60 jugadas tuyas analizadas;
+analizadas calcula dónde sueles perder centipeones (por fase, por las amenazas
+que tienes encima, por tipo de posición y por las aperturas que ya jugaste) y
+cambia la jugada del nivel por otra que **vale lo mismo** (20 centipeones arriba
+o abajo) y te deja donde sueles fallar. No juega más fuerte que el nivel: juega
+más incómodo. Mira tus 1500 jugadas más recientes. Necesita 60 jugadas tuyas analizadas;
 hasta entonces juega como la normal. En el historial se compara tu precisión
 contra una y otra, para ver si de verdad te cuesta más.
 

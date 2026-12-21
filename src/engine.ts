@@ -3,7 +3,7 @@
 // Todas las peticiones se encolan: el motor solo hace una cosa a la vez.
 
 import type { Color, Score } from './types';
-import { fromUci } from './score';
+import { cpFor, fromUci } from './score';
 
 export interface SearchResult {
   bestUci: string;
@@ -13,25 +13,47 @@ export interface SearchResult {
 }
 
 interface LevelSpec {
-  skill: number; // "Skill Level" de Stockfish, 0-20
   movetime: number; // ms
   depth: number;
+  /** "Skill Level" de Stockfish, 0-20: se equivoca a propósito. */
+  skill?: number;
+  /**
+   * Niveles fáciles, por debajo de lo que baja Skill Level: se valoran todas
+   * las jugadas y se elige con un azar que castiga cada una según lo que
+   * pierde. Cuanto mayor (en cp), más errores.
+   */
+  spread?: number;
 }
 
-/** Niveles 1-8 de la IA "normal" (en la fase 2 se sumará la explotación). */
+/**
+ * Niveles 1-8, repartidos con torneos entre ellos (2026-12-21): cada uno gana
+ * al anterior más o menos lo mismo (ver docs/ARQUITECTURA.md).
+ */
 export const LEVELS: LevelSpec[] = [
-  { skill: 0, movetime: 80, depth: 2 },
-  { skill: 3, movetime: 120, depth: 4 },
+  { spread: 200, movetime: 500, depth: 4 },
+  { spread: 140, movetime: 500, depth: 4 },
+  { spread: 95, movetime: 500, depth: 4 },
+  { spread: 55, movetime: 500, depth: 4 },
   { skill: 6, movetime: 200, depth: 6 },
-  { skill: 9, movetime: 300, depth: 8 },
-  { skill: 12, movetime: 400, depth: 10 },
+  { skill: 10, movetime: 350, depth: 9 },
   { skill: 15, movetime: 600, depth: 12 },
-  { skill: 18, movetime: 800, depth: 14 },
   { skill: 20, movetime: 1200, depth: 18 },
 ];
 
 /** Análisis a fuerza completa, usado para registrar evaluaciones. */
 const ANALYSIS = { depth: 11, movetime: 700 };
+/** Líneas que se piden en los niveles fáciles: casi siempre, todas. */
+const ALL_MOVES = 60;
+/** Una dama colgada y un mate en contra se castigan igual (cp). */
+const WORST = 1000;
+
+/** Elige una línea al azar: la mejor es la más probable, y las malas, según `spread`. */
+export function pickLoose(lines: { uci: string; score: Score }[], side: Color, spread: number, random = Math.random): string | undefined {
+  const top = Math.max(...lines.map((l) => cpFor(l.score, side)));
+  const weights = lines.map((l) => Math.exp(-Math.min(top - cpFor(l.score, side), WORST) / spread));
+  let r = random() * weights.reduce((a, b) => a + b, 0);
+  return (lines.find((_, i) => (r -= weights[i]) < 0) ?? lines[lines.length - 1])?.uci;
+}
 
 export class Engine {
   private worker: Worker;
@@ -86,10 +108,11 @@ export class Engine {
     });
   }
 
-  private search(fen: string, skill: number, go: string, multiPv = 1): Promise<SearchResult> {
+  private search(fen: string, skill: number, go: string, multiPv = 1, fresh = false): Promise<SearchResult> {
     return this.enqueue(async () => {
       const side = fen.split(' ')[1] as Color;
       const lines = new Map<number, { uci: string; score: Score }>();
+      if (fresh) this.send('ucinewgame');
       this.send(`setoption name Skill Level value ${skill}`);
       this.send(`setoption name MultiPV value ${multiPv}`);
       // Ajedrez 960: enroque con letras de columna ("HAha") y en UCI "rey a su torre".
@@ -116,10 +139,17 @@ export class Engine {
   /**
    * Jugada de la IA con la fuerza del nivel (1-8). Con `lines`, devuelve
    * también las mejores líneas de la misma búsqueda (para la IA que te conoce).
+   *
+   * Se borra antes la memoria del motor: guarda el análisis a fondo de esa
+   * misma posición y le soplaría la respuesta (unos 100 Elo de más).
    */
-  play(fen: string, level: number, lines = 1): Promise<SearchResult> {
+  async play(fen: string, level: number, lines = 1): Promise<SearchResult> {
     const spec = LEVELS[Math.min(Math.max(level, 1), LEVELS.length) - 1];
-    return this.search(fen, spec.skill, `go depth ${spec.depth} movetime ${spec.movetime}`, lines);
+    const go = `go depth ${spec.depth} movetime ${spec.movetime}`;
+    if (!spec.spread) return this.search(fen, spec.skill ?? 20, go, lines, true);
+    const found = await this.search(fen, 20, go, ALL_MOVES, true);
+    const uci = pickLoose(found.lines ?? [], fen.split(' ')[1] as Color, spec.spread);
+    return { ...found, bestUci: uci ?? found.bestUci };
   }
 
   /** Evaluación objetiva de una posición (para el registro y el ML). */

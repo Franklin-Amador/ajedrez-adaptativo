@@ -8,7 +8,7 @@ import { aiThinkMs, parseTimeControl, remainingMs, type TimeControl } from './cl
 import { Engine } from './engine';
 import { chooseMove, type PlayerProfile } from './exploit';
 import { saveGame } from './storage';
-import { SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Result, type Score, type Termination } from './types';
+import { AI_REV, SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Result, type Score, type Termination } from './types';
 
 export interface GameEvents {
   onChange: () => void;
@@ -151,6 +151,7 @@ export class Game implements PlayableGame {
         mode: 'vs-ai',
         playerColor: opts.playerColor,
         aiLevel: opts.aiLevel,
+        aiRev: AI_REV,
         ...(opts.exploit ? { aiExploit: true } : {}),
         ...(parseTimeControl(opts.timeControl) ? { timeControl: opts.timeControl } : {}),
         ...(opts.startFen960 ? { variant: '960' as const, startFen: opts.startFen960 } : {}),

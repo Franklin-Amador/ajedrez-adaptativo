@@ -3,6 +3,8 @@
 // exportación JSON). Si cambia, sube SCHEMA_VERSION.
 
 export const SCHEMA_VERSION = 1;
+/** Versión de la IA de las partidas nuevas (ver GameRecord.aiRev). */
+export const AI_REV = 2;
 
 export type Color = 'w' | 'b';
 
@@ -67,6 +69,11 @@ export interface GameRecord {
   aiLevel: number;
   /** IA que te conoce: busca las posiciones donde sueles fallar (fase 2b). */
   aiExploit?: boolean;
+  /**
+   * Versión de la IA. Sin él, la de antes del 2026-12-21, que jugaba por encima
+   * de su nivel: no se compara con la de ahora.
+   */
+  aiRev?: number;
   /** Nombre del rival en partidas contra personas. */
   opponentName?: string;
   /** Código de la sala en partidas contra personas. */

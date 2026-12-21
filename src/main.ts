@@ -56,7 +56,7 @@ import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score
 import { computeStats } from './stats';
 import { explainMove, TACTIC_LABEL } from './tactics';
 import { allGames, exportJson, exportPgn, getGame, importGames, saveGame } from './storage';
-import { buildProfile, MIN_PROFILE_MOVES, type PlayerProfile } from './exploit';
+import { buildProfile, MIN_PROFILE_MOVES, profileMoves, type PlayerProfile } from './exploit';
 import { MAX_IMPORT_BYTES, parseImport } from './importer';
 import type { Color, GameRecord, MoveRecord } from './types';
 import { checkPush, clearNotifications, disablePush, enablePush, onPushMessage, type PushStatus } from './push';
@@ -993,7 +993,7 @@ function loadPrefs() {
   if (p.level) el.level.value = String(p.level);
   $<HTMLInputElement>('opt-exploit').checked = p.exploit ?? false;
   void allGames().then((games) => {
-    const n = buildProfile(games).moves;
+    const n = profileMoves(games);
     $('exploit-hint').textContent =
       n >= MIN_PROFILE_MOVES
         ? `Aprende de ${n} jugadas tuyas ya analizadas. No juega más fuerte que el nivel: juega más incómodo.`

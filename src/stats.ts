@@ -3,7 +3,7 @@
 
 import { classify, cpLoss, isContested, moveAccuracy, type MoveQuality } from './score';
 import { explainMove, type TacticKind } from './tactics';
-import { isOwnGame, type GameRecord, type MoveRecord } from './types';
+import { AI_REV, isOwnGame, type GameRecord, type MoveRecord } from './types';
 
 export type Phase = 'apertura' | 'medio' | 'final';
 export type Speed = 'rapida' | 'normal' | 'lenta';
@@ -54,7 +54,7 @@ export interface PlayerStats {
   /** Dónde fallas más: por fase y por tiempo que tardaste en jugar. */
   byPhase: Record<Phase, Bucket>;
   bySpeed: Record<Speed, Bucket>;
-  /** Tu precisión contra la IA normal y contra la que te conoce (para medir la 2b). */
+  /** Tu precisión contra la IA normal y contra la que te conoce (para medir la 2b; solo con la IA actual). */
   byAi: Record<'normal' | 'exploit', Bucket>;
   /** Veces que cada patrón táctico explicó uno de tus errores. */
   tactics: Record<TacticKind, number>;
@@ -132,7 +132,7 @@ export function computeStats(all: GameRecord[]): PlayerStats {
         const sp = speedAcc[speedOf(m.timeMs)];
         sp.n++;
         sp.sum += acc;
-        if (g.mode === 'vs-ai') {
+        if (g.mode === 'vs-ai' && g.aiRev === AI_REV) {
           const ai = aiAcc[g.aiExploit ? 'exploit' : 'normal'];
           ai.n++;
           ai.sum += acc;

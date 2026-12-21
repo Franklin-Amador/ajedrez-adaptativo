@@ -5,7 +5,7 @@
 
 import { Chess } from 'chess.js';
 import { createChess } from '../shared/chess960.js';
-import { SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Result, type Score, type Termination } from './types';
+import { AI_REV, SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Result, type Score, type Termination } from './types';
 
 const MODES: GameRecord['mode'][] = ['vs-ai', 'vs-human', 'local'];
 const EVENT = { 'vs-ai': 'Partida contra la IA', 'vs-human': 'Partida en red', local: 'Partida en el mismo teléfono' };
@@ -126,6 +126,7 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
     moves,
   };
   if (mode === 'vs-ai' && raw.aiExploit === true) game.aiExploit = true;
+  if (mode === 'vs-ai' && raw.aiRev === AI_REV) game.aiRev = AI_REV;
   if (startFen) {
     game.variant = '960';
     game.startFen = startFen;
