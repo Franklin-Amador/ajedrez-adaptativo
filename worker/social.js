@@ -9,6 +9,7 @@
 //   persona enviarte solicitudes ni invitarte.
 
 import { CODE_RE } from '../server/rooms.js';
+import { notifyUser } from './push.js';
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 
@@ -48,6 +49,8 @@ export const ONLINE_MS = 120_000; // la app consulta cada 10-30 s mientras está
 // solo leen (D1 gratis: 100 000 escrituras al día).
 const PRESENCE_WRITE_MS = 50_000;
 const INVITE_MS = 10 * 60 * 1000;
+// Volver a invitar a la misma persona enseguida cambia la sala, pero no la vuelve a avisar.
+const RING_AGAIN_MS = 60_000;
 const MAX_FRIENDS = 200; // amigos + solicitudes, por cuenta
 const MAX_OUTGOING = 50;
 const MAX_INCOMING = 100;
@@ -76,6 +79,7 @@ export function deleteSocialStatements(env, userId) {
     env.DB.prepare('DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?').bind(userId, userId),
     env.DB.prepare('DELETE FROM invites WHERE from_id = ? OR to_id = ?').bind(userId, userId),
     env.DB.prepare('DELETE FROM daily WHERE user_id = ?').bind(userId),
+    env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(userId),
   ];
 }
 
@@ -415,7 +419,7 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
     // --- Invitaciones a una sala ---
 
     /** Quien invita ya creó la sala (WebSocket); aquí solo se avisa al amigo con el código. */
-    'POST /api/invite': async ({ request, env, now, body }) => {
+    'POST /api/invite': async ({ request, env, now, body, waitUntil }) => {
       const me = await requireUser(request, env, now);
       const other = await otherUser(env, me, body.username);
       const code = String(body.code ?? '').toUpperCase();
@@ -424,6 +428,9 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
       if (row?.status !== 'accepted' || (await blockBetween(env, me.id, other.id)))
         throw new ApiError(403, 'Solo puedes invitar a tus amigos.');
       const id = randomId();
+      const recent = await env.DB.prepare('SELECT 1 AS n FROM invites WHERE from_id = ? AND to_id = ? AND created_at > ?')
+        .bind(me.id, other.id, now - RING_AGAIN_MS)
+        .first();
       await env.DB.batch([
         env.DB.prepare('DELETE FROM invites WHERE expires_at < ?').bind(now),
         env.DB.prepare('DELETE FROM invites WHERE from_id = ? AND to_id = ?').bind(me.id, other.id),
@@ -431,6 +438,12 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
           "INSERT INTO invites (id, from_id, to_id, room_code, status, created_at, expires_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
         ).bind(id, me.id, other.id, code, now, now + INVITE_MS),
       ]);
+      // Aviso con la app cerrada, sin hacer esperar a quien invita.
+      if (!recent) {
+        const ringing = notifyUser(env, other.id, now, INVITE_MS / 1000);
+        if (waitUntil) waitUntil(ringing);
+        else await ringing;
+      }
       return json({ id });
     },
 

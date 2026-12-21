@@ -210,6 +210,32 @@ y cada mensaje cuenta como petición. Si las invitaciones lentas molestan, el
 siguiente paso barato es acortar el intervalo mientras se espera; el DO vale la
 pena si algún día hay chat o emparejamiento en vivo.
 
+**Avisos con la app cerrada: Web Push vacío (migración `0006`).** Al invitar,
+el Worker "toca el timbre" (`worker/push.js`) en los navegadores que el amigo
+activó, después de responder (`ctx.waitUntil`), y el service worker pregunta a
+`GET /api/push/pending` quién invita. Sin contenido no hay que cifrar, solo
+firmar un JWT ES256 (VAPID) con WebCrypto, y Google, Mozilla, Apple o Microsoft
+no ven nombres ni salas. Esa consulta no toca la presencia: recibir un aviso no
+te pone en línea.
+
+- `push_subs` cuelga de la **sesión** (`ON DELETE CASCADE`): cerrar sesión,
+  que caduque o borrar la cuenta dejan de avisar sin más código. Un 404/410 del
+  servicio borra la fila. Máximo 10 navegadores por cuenta.
+- La dirección la manda el navegador, así que solo se admiten servicios de
+  avisos conocidos (`PUSH_HOSTS`): sin eso el Worker llamaría a cualquier web.
+- El aviso caduca a los 10 min, como la invitación, e insistir a la misma
+  persona en menos de 1 min no vuelve a sonar.
+- Siempre se enseña una notificación, aunque la invitación ya no valga: los
+  navegadores retiran el permiso a quien recibe avisos en silencio. Con la app
+  a la vista va sin sonido y la app la quita al enterarse.
+- Un secreto, `VAPID_KEY` ("pública.privada"). La app pide la pública a
+  `GET /api/push/key`; si se cambia la llave, cada navegador se vuelve a
+  apuntar solo al abrir la app.
+
+**El service worker no toca `/api/`** (corregido el 2026-12-20): antes guardaba
+en caché las respuestas GET, y la lista de partidas de la nube o el perfil de
+un amigo se quedaban como la primera vez hasta la siguiente versión.
+
 ## Reto diario (2026-12-14)
 
 **Mismo problema para todos, sin servidor.** El reto del día es

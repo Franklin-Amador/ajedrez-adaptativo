@@ -56,6 +56,7 @@ import { allGames, exportJson, exportPgn, getGame, importGames, saveGame } from 
 import { buildProfile, MIN_PROFILE_MOVES, type PlayerProfile } from './exploit';
 import { MAX_IMPORT_BYTES, parseImport } from './importer';
 import type { Color, GameRecord, MoveRecord } from './types';
+import { checkPush, clearNotifications, disablePush, enablePush, onPushMessage, type PushStatus } from './push';
 import { watchUpdates } from './update';
 import { fromRow, missedMates, PuzzleRun, type MissedMate, type Puzzle, type PuzzleRow } from './puzzle';
 import {
@@ -1086,14 +1087,14 @@ function takeInvite(): string | null {
   return /^[A-Z0-9]{6}$/.test(code) ? code : null;
 }
 
-/** Atajo del icono de la app (manifest "shortcuts"): ?abrir=ia | amigos. */
-function takeShortcut(): 'ia' | 'amigos' | null {
+/** Atajo del icono de la app (manifest "shortcuts"): ?abrir=ia | amigos. Un aviso tocado: invitacion. */
+function takeShortcut(): 'ia' | 'amigos' | 'invitacion' | null {
   const url = new URL(location.href);
   const v = url.searchParams.get('abrir');
   if (v === null) return null;
   url.searchParams.delete('abrir');
   history.replaceState(null, '', url.toString());
-  return v === 'ia' || v === 'amigos' ? v : null;
+  return v === 'ia' || v === 'amigos' || v === 'invitacion' ? v : null;
 }
 
 function openInvite(code: string) {
@@ -1147,7 +1148,10 @@ function showHomeTab(t: HomeTab) {
     frMsg('');
   }
   refreshHomeTab();
-  if (t === 'friends') poller.kick();
+  if (t === 'friends') {
+    poller.kick();
+    void refreshPush();
+  }
   poller.setFast(friendsVisible() || !!sentInvite);
   if (changed) window.scrollTo(0, 0);
 }
@@ -1538,6 +1542,7 @@ async function accAction(fn: () => Promise<string | void>) {
     if (cachedUser()) poller.kick();
     else poller.stop();
     friendsChanged();
+    void refreshPush();
   }
 }
 
@@ -1683,6 +1688,7 @@ $('acc-newcode').addEventListener('click', () =>
 
 $('acc-logout').addEventListener('click', () =>
   accAction(async () => {
+    await disablePush();
     await logout();
     return 'Sesión cerrada. Tus partidas siguen en este dispositivo.';
   }),
@@ -1692,6 +1698,7 @@ $('acc-delete').addEventListener('click', () =>
   accAction(async () => {
     await deleteAccount($<HTMLInputElement>('acc-del-confirm').value);
     $<HTMLInputElement>('acc-del-confirm').value = '';
+    await disablePush();
     return 'Cuenta borrada. Tus partidas siguen en este dispositivo.';
   }),
 );
@@ -1881,9 +1888,67 @@ const dismissedInvites = new Set<string>();
 
 const poller = new FriendPoller(
   () => !!cachedUser() && accountsSupported(),
-  () => friendsChanged(),
+  () => friendsPolled(),
   () => friendsChanged(),
 );
+
+/** Se abrió la app tocando un aviso: si la invitación ya no vale, hay que decirlo. */
+let openedFromPush = false;
+
+/** Respuesta recién llegada del servidor (no un fallo de red). */
+function friendsPolled() {
+  friendsChanged();
+  void clearNotifications().catch(() => undefined);
+  if (openedFromPush && !poller.state?.invites.length) showToast('La invitación ya no está disponible.', null);
+  openedFromPush = false;
+}
+
+function openFromPush() {
+  openedFromPush = true;
+  poller.kick();
+}
+
+onPushMessage((opened) => (opened ? openFromPush() : poller.kick()));
+
+// --- Avisos con la app cerrada (pestaña Amigos) ---
+
+function renderPush(status: PushStatus) {
+  // En iPhone solo existen con la app instalada: se explica en vez de callar.
+  const install = !status && isIos && !standalone() && !!cachedUser();
+  $('fr-push').hidden = !status && !install;
+  const btn = $<HTMLButtonElement>('fr-push-btn');
+  btn.hidden = install || status === 'denied';
+  btn.textContent = status === 'on' ? 'Desactivar' : 'Activar';
+  btn.className = status === 'on' ? 'ghost' : '';
+  btn.dataset.on = status === 'on' ? '1' : '';
+  $('fr-push-info').textContent = install
+    ? 'En iPhone y iPad hace falta instalar la app: Compartir › Añadir a pantalla de inicio.'
+    : status === 'on'
+      ? 'Activados en este dispositivo, también con la app cerrada.'
+      : status === 'denied'
+        ? 'Están bloqueados. Permite las notificaciones de la app en los ajustes del teléfono o del navegador.'
+        : 'Entérate cuando un amigo te invite, aunque la app esté cerrada.';
+}
+
+async function refreshPush() {
+  renderPush(await checkPush().catch(() => null));
+}
+
+$('fr-push-btn').addEventListener('click', async () => {
+  const btn = $<HTMLButtonElement>('fr-push-btn');
+  btn.disabled = true;
+  frMsg('');
+  try {
+    if (btn.dataset.on) {
+      await disablePush();
+      renderPush('off');
+    } else renderPush(await enablePush());
+  } catch (e) {
+    frMsg(errText(e), true);
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 /** Hay una partida que se perdería al entrar en otra sala. */
 const gameAtStake = () => !!game && !game.isOver && game.record.moves.length > 0;
@@ -2727,7 +2792,9 @@ async function boot() {
   renderHome();
   renderAccountInfo();
   scheduleSync(0);
-  poller.kick();
+  if (shortcut === 'invitacion') openFromPush();
+  else poller.kick();
+  void refreshPush();
   if (invite && !(online() && !game!.isOver)) openInvite(invite);
   else if (shortcut === 'amigos') openProfile(true);
   // Con una partida a medias, el atajo no la tira: se queda en ella.

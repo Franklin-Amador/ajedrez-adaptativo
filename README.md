@@ -218,6 +218,12 @@ En las pestañas **Tú** y **Amigos**:
   abierta (cada 30 s, o 10 s con la lista abierta); por eso un aviso puede
   tardar unos segundos. El porqué, en `docs/ARQUITECTURA.md`.
 
+- **Avisos de invitación con la app cerrada**: se activan en Amigos, por
+  dispositivo. El aviso viaja vacío y el teléfono pregunta quién invita, así el
+  servicio de avisos no ve nombres. En iPhone hace falta la app instalada.
+  Necesitan el secreto `VAPID_KEY` (`node scripts/vapid.mjs --dev` lo crea para
+  las pruebas en local); sin él, la app no los ofrece.
+
 Las tablas nuevas están en `migrations/0002_perfiles_amigos.sql` (y el avatar,
 en `0003_avatar.sql`).
 
@@ -268,6 +274,7 @@ src/
   account.ts   cuenta (llaves de acceso) y sincronización
   banners.ts   banners del perfil (SVG por código)
   avatars.ts   avatares del perfil: emblemas (SVG por código)
+  push.ts      activar los avisos de invitación en este dispositivo
   friends.ts   amigos: API y consulta periódica (presencia e invitaciones)
   puzzle.ts    problemas de mate: comprobar jugadas, pista y mates perdidos
   daily.ts     reto diario: fecha, resultados guardados, racha y semana
@@ -281,6 +288,7 @@ shared/
 worker/
   index.js     Worker + Durable Object para jugar por internet
   accounts.js  API de cuentas y sincronización (/api/*)
+  push.js      avisos de invitación con la app cerrada (Web Push con VAPID)
   social.js    API de perfil público, amigos, bloqueos, invitaciones y reto diario
 migrations/    esquema de la base D1 (cuentas; perfiles y amigos; reto diario)
 tests/api-helpers.js  D1 sobre node:sqlite y autenticador simulado para las pruebas de /api

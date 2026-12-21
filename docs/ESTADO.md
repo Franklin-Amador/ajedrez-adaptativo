@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-14 (interfaz pulida y 3 logros nuevos publicados, versión `9ce8bfa5`). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-20 (avisos de invitación con la app cerrada, en local y **sin publicar**; en línea sigue la versión `9ce8bfa5`). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -30,11 +30,26 @@ trabajo.
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
 | Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
 | Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
+| Avisos | Sin publicar: notificación cuando un amigo te invita, con la app cerrada; se activa en Amigos (Web Push, `worker/push.js`) |
 | Reto diario | Un mate al día igual para todos (1500 de Lichess, CC0, en `public/puzzles.json`), semana y racha, 3 logros, resultado en D1 que ven los amigos, y tus mates perdidos comprobados con Stockfish |
 | Reloj y 960 | Ritmos bullet/blitz/rápida también contra la IA, que reparte su tiempo como una persona (R2 de `docs/propuestas/modos.html`); ajedrez 960 contra la IA y en salas, con el enroque en `shared/chess960.js` |
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 
-Pruebas: `npm test` (156, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (170, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+
+**Avisos de invitación con la app cerrada, sin publicar** (2026-12-20). Para
+publicarlos, en este orden y con permiso del usuario:
+1. `npx wrangler d1 migrations apply ajedrez-cuentas --remote` (la `0006`);
+2. `node scripts/vapid.mjs | npx wrangler secret put VAPID_KEY` (secreto nuevo);
+3. `npm run deploy`.
+
+Probado en local con Chrome de verdad y dos cuentas: activar, cerrar la app,
+invitar, recibir la notificación por el servicio de Google con el nombre de
+quien invita, abrirla con la invitación puesta, invitación ya retirada y cerrar
+sesión. Falta probarlo en el Pixel y, si se puede, en un iPhone.
+
+Va también un arreglo: el service worker guardaba en caché las respuestas de
+`/api/` (partidas de la nube, perfil de un amigo) hasta la siguiente versión.
 
 **Interfaz pulida y 3 logros nuevos publicados el 2026-12-14** (versión
 `9ce8bfa5`, sin migración ni recursos nuevos). El usuario eligió el estilo A y los logros Caos ordenado
@@ -119,26 +134,10 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
 10. ~~Probar en el teléfono con otra persona~~: el usuario confirmó el
     2026-12-14 que jugar entre dos teléfonos funciona (reloj, revancha e
     invitaciones incluidos en la versión `f61a0431`).
-11. **Aviso de invitación con la app cerrada (notificaciones push).** Hoy un
-    amigo solo se entera si tiene la app abierta. Plan:
-    - Web Push estándar con claves VAPID: la pública va en la app y la privada
-      como secreto de Wrangler (`npx wrangler secret put`; es un recurso nuevo:
-      pedir permiso antes).
-    - Migración `0006`: tabla de suscripciones (cuenta, endpoint, claves,
-      fecha), varias por cuenta (un teléfono y un PC), borradas al cerrar
-      sesión, al borrar la cuenta o cuando el servicio de push diga que ya no
-      vale.
-    - Avisos **sin contenido**: el Worker solo "toca el timbre" y el service
-      worker consulta `/api/friends/poll` para saber qué pasa. Así no hay que
-      cifrar el mensaje (solo firmar el JWT de VAPID con WebCrypto) y el
-      servicio de push no ve nombres.
-    - El permiso de notificaciones se pide solo cuando el usuario lo activa
-      en Amigos, nunca al abrir la app.
-    - Al tocar la notificación se abre la app con la invitación puesta.
-    - Límites: en iPhone solo funciona con la app instalada en la pantalla de
-      inicio (iOS 16.4+). Coste: cabe en el plan gratuito.
-    - Pruebas: firma VAPID y limpieza de suscripciones en `tests/`, y prueba
-      real en el Pixel 8 Pro con la app cerrada.
+11. **Publicar los avisos de invitación con la app cerrada** (hechos en local
+    el 2026-12-20; pasos arriba) y probarlos en el Pixel 8 Pro: activarlos en
+    Amigos, cerrar la app y que otra persona invite. En iPhone solo funcionan
+    con la app instalada (iOS 16.4+). Diseño en `docs/ARQUITECTURA.md`.
 12. **Partidas por correspondencia (asíncronas).** Cada uno juega cuando
     puede; encaja con "jugar en cualquier momento" mejor que el reloj. Plan:
     - Al crear la partida (solo con amigos y con cuenta), un plazo por jugada
@@ -185,8 +184,9 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     versión `9ce8bfa5`): sobre todo que la pantalla de partida quepa entera y
     la barra de pestañas flotante.
 
-**Siguiente paso sugerido:** el 18; después, decidir entre el 5 (Workers
-Builds, rápido), el 11 (notificaciones push) y el 12 (correspondencia). El 13
+**Siguiente paso sugerido:** publicar el 11 y mirar en el teléfono el 11 y el
+18; después, el 12 (correspondencia, que ya puede avisar de «te toca») o el 5
+(Workers Builds). El 13
 espera a tener partidas reales con la IA que te conoce.
 
 **Descartado por ahora** (y por qué):
@@ -258,6 +258,10 @@ espera a tener partidas reales con la IA que te conoce.
   `main.ts`).
 - **SQL con `?1`/`?2`:** D1 los acepta, pero `node:sqlite` (pruebas) no con
   argumentos posicionales. Usar `?` simples y repetir los valores.
+- **Probar los avisos en local:** `node scripts/vapid.mjs --dev` crea la llave en
+  `.dev.vars`. El navegador integrado no sirve (sin service worker): hace falta
+  Chrome o Edge de verdad en `http://localhost:8788`; con `--headless=new`
+  también se suscribe y recibe. Con dos cuentas, la otra en `a.localhost:8788`.
 - **Migraciones D1:** archivo nuevo en `migrations/`, luego
   `npx wrangler d1 migrations apply ajedrez-cuentas --local` y, antes de
   publicar, lo mismo con `--remote`.

@@ -96,6 +96,15 @@ describe('service worker sin conexión', () => {
     expect((await fresh.get('/', 'navigate')).body).toBe('index-v2');
   });
 
+  it('las respuestas de /api/ nunca salen de la caché', async () => {
+    const files: Record<string, string> = { '/api/sync': 'lista-1' };
+    const sw = setup('up', files);
+    await sw.install();
+    // Sin respondWith, la petición sigue su curso normal por la red.
+    expect(await sw.get('/api/sync')).toBeUndefined();
+    expect([...sw.stores.values()].some((m) => [...m.keys()].some((k) => k.includes('/api/')))).toBe(false);
+  });
+
   it('al activarse borra las cachés de versiones anteriores', async () => {
     const sw = setup('up');
     sw.stores.set('ajedrez-viejo', new Map());
@@ -104,5 +113,66 @@ describe('service worker sin conexión', () => {
     const names = [...sw.stores.keys()];
     expect(names).toHaveLength(1);
     expect(names[0]).not.toBe('ajedrez-viejo');
+  });
+});
+
+describe('avisos de invitación', () => {
+  type Win = { visibilityState: string; postMessage: (m: unknown) => void; focus: () => Promise<void> };
+  function push(reply: () => Promise<unknown>, windows: Win[] = []) {
+    const shown: { title: string; body: string; silent: boolean }[] = [];
+    const opened: string[] = [];
+    const listeners: Record<string, (e: unknown) => void> = {};
+    const self = {
+      addEventListener: (t: string, fn: (e: unknown) => void) => (listeners[t] = fn),
+      clients: { matchAll: async () => windows, openWindow: async (u: string) => void opened.push(u) },
+      registration: { showNotification: async (title: string, o: { body: string; silent: boolean }) => void shown.push({ title, ...o }) },
+    };
+    runInNewContext(SRC, { self, caches: {}, URL, Promise, setTimeout, location: { origin: ORIGIN }, fetch: reply });
+    const fire = async (t: string) => {
+      let p: Promise<unknown> = Promise.resolve();
+      listeners[t]({ waitUntil: (x: Promise<unknown>) => (p = x), notification: { close: () => undefined } });
+      await p;
+    };
+    return { shown, opened, fire };
+  }
+  const invites = (...names: string[]) => async () => ({ ok: true, json: async () => ({ invites: names }) });
+  const win = (visibilityState: string) => {
+    const got: unknown[] = [];
+    return { got, visibilityState, postMessage: (m: unknown) => void got.push(m), focus: async () => undefined };
+  };
+
+  it('dice quién invita, y siempre enseña algo', async () => {
+    const texts = [];
+    for (const reply of [invites('ana'), invites('ana', 'bea', 'caro'), invites(), () => Promise.reject(new TypeError('red')), async () => ({ ok: false })]) {
+      const p = push(reply);
+      await p.fire('push');
+      expect(p.shown).toHaveLength(1);
+      expect(p.shown[0].silent).toBe(false);
+      texts.push(p.shown[0].body);
+    }
+    expect(texts).toEqual([
+      'ana te invita a jugar.',
+      'ana y 2 más te invitan a jugar.',
+      'Te invitaron a jugar, pero la invitación ya no está disponible.',
+      'Un amigo te invita a jugar.',
+      'Un amigo te invita a jugar.',
+    ]);
+  });
+
+  it('con la app a la vista va en silencio y se lo cuenta a la app', async () => {
+    const w = win('visible');
+    const p = push(invites('ana'), [w]);
+    await p.fire('push');
+    expect(p.shown[0].silent).toBe(true);
+    expect(w.got).toEqual([{ t: 'aviso' }]);
+  });
+
+  it('al tocarlo trae la app abierta, o la abre', async () => {
+    const w = win('hidden');
+    await push(invites('ana'), [w]).fire('notificationclick');
+    expect(w.got).toEqual([{ t: 'abrir' }]);
+    const closed = push(invites('ana'));
+    await closed.fire('notificationclick');
+    expect(closed.opened).toEqual(['./?abrir=invitacion']);
   });
 });

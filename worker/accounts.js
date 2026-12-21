@@ -12,6 +12,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
+import { makePushRoutes } from './push.js';
 import { SOCIAL_LIMITED, USERNAME_RE, deleteSocialStatements, makeSocialRoutes } from './social.js';
 
 export { USERNAME_RE };
@@ -106,7 +107,7 @@ async function currentUser(request, env, now) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token || token.length > 100) return null;
   return env.DB.prepare(
-    `SELECT u.id, u.username, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.username, u.created_at, s.token_hash FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`,
   )
     .bind(await sha256(token), now)
@@ -413,6 +414,9 @@ const routes = {
 
   // --- Perfil y amigos (worker/social.js) ---
   ...makeSocialRoutes({ ApiError, json, requireUser }),
+
+  // --- Avisos con la app cerrada (worker/push.js) ---
+  ...makePushRoutes({ ApiError, json, requireUser }),
 };
 
 const LIMITED = new Set([
@@ -423,8 +427,11 @@ const LIMITED = new Set([
   'POST /api/recover',
 ]);
 
-/** Atiende /api/*. `now` se puede fijar en las pruebas. */
-export async function handleApi(request, env, now = Date.now()) {
+/**
+ * Atiende /api/*. `now` se puede fijar en las pruebas. `waitUntil` deja
+ * trabajo para después de responder; sin él, la ruta lo espera.
+ */
+export async function handleApi(request, env, now = Date.now(), waitUntil = undefined) {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname}`;
   const route = routes[key];
@@ -456,7 +463,7 @@ export async function handleApi(request, env, now = Date.now()) {
       const { success } = await env.AUTH_LIMIT.limit({ key: `social:${ip}` });
       if (!success) throw new ApiError(429, 'Demasiados intentos. Espera un minuto.');
     }
-    return await route({ request, env, now, body, url, origin: url.origin, rpID: url.hostname });
+    return await route({ request, env, now, body, url, origin: url.origin, rpID: url.hostname, waitUntil });
   } catch (e) {
     if (e instanceof ApiError) return json({ error: e.message }, e.status);
     console.error('api', key, e);

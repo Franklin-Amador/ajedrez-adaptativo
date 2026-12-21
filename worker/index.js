@@ -12,9 +12,9 @@ import { CODE_RE, ROOM_TTL_MS, RoomManager, applyMessage, randomCode } from '../
 import { handleApi } from './accounts.js';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return handleApi(request, env);
+    if (url.pathname.startsWith('/api/')) return handleApi(request, env, Date.now(), (p) => ctx.waitUntil(p));
     if (url.pathname !== '/ws') return env.ASSETS.fetch(request);
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba un WebSocket', { status: 426 });
     // Límite por IP al abrir conexiones (crear, unirse o reconectar): frena a

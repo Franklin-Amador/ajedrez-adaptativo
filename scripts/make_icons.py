@@ -25,8 +25,10 @@ def inside_pawn(x: float, y: float) -> bool:
     return (x - 50) ** 2 + (y - 42) ** 2 <= 12**2  # cabeza
 
 
-def pixel(px: float, py: float, size: int, maskable: bool) -> tuple:
+def pixel(px: float, py: float, size: int, maskable: bool, badge: bool = False) -> tuple:
     u, v = px / size, py / size
+    if badge:  # silueta blanca sobre nada: Android la tiñe en la barra de estado
+        return (255, 255, 255, 255 if inside_pawn(u * 84 + 8, v * 84 + 18 - 8) else 0)
     # Fondo: en "maskable" llena todo; si no, cuadrado redondeado.
     r = 0.0 if maskable else 0.18
     dx = max(abs(u - 0.5) - (0.5 - r), 0)
@@ -45,7 +47,7 @@ def pixel(px: float, py: float, size: int, maskable: bool) -> tuple:
     return BG + (255,)
 
 
-def png(size: int, maskable: bool) -> bytes:
+def png(size: int, maskable: bool, badge: bool = False) -> bytes:
     ss = 3  # supermuestreo para suavizar bordes
     rows = []
     for j in range(size):
@@ -54,7 +56,7 @@ def png(size: int, maskable: bool) -> bytes:
             acc = [0, 0, 0, 0]
             for a in range(ss):
                 for b in range(ss):
-                    p = pixel(i + (a + 0.5) / ss, j + (b + 0.5) / ss, size, maskable)
+                    p = pixel(i + (a + 0.5) / ss, j + (b + 0.5) / ss, size, maskable, badge)
                     for k in range(4):
                         acc[k] += p[k]
             row += bytes(c // (ss * ss) for c in acc)
@@ -73,3 +75,5 @@ if __name__ == "__main__":
     for size, maskable, name in [(192, False, "icon-192.png"), (512, False, "icon-512.png"), (512, True, "maskable-512.png")]:
         (OUT / name).write_bytes(png(size, maskable))
         print("escrito", name)
+    (OUT / "badge-96.png").write_bytes(png(96, False, badge=True))
+    print("escrito badge-96.png")

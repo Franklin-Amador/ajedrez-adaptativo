@@ -482,6 +482,10 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .banner-opt small { color: var(--muted); font-size: 0.72rem; line-height: 1.25; }
 .add-friend { display: flex; gap: 0.5rem; align-items: flex-end; flex-wrap: wrap; }
 .add-friend .field { flex: 1 1 12rem; }
+.push-row { display: flex; align-items: center; gap: 0.75rem; background: var(--card); box-shadow: var(--card-shadow); border: 1px solid var(--line); border-radius: 18px; padding: 0.7rem 0.9rem; }
+.push-row[hidden], .push-row button[hidden] { display: none; }
+.push-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.push-text small { color: var(--muted); font-size: 0.8rem; line-height: 1.35; }
 .fr-lists { display: flex; flex-direction: column; gap: 0.5rem; }
 .friend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .friend-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; background: var(--surface-2); border-radius: 12px; padding: 0.45rem 0.6rem; }
@@ -510,6 +514,8 @@ button.armed { outline: 2px solid var(--danger); }
   flex-direction: column; gap: 0.6rem;
 }
 .invite-toast:popover-open { display: flex; }
+/* En el inicio, por encima de la barra de pestañas. */
+.view-home > .invite-toast { bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
 .invite-toast p { margin: 0; font-weight: 600; }
 .invite-toast button[hidden] { display: none; }
 
