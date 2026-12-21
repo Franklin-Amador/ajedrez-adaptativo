@@ -1,10 +1,10 @@
-// Tableros pintados de los mundos: se generan por código como un SVG de
+// Tableros pintados: se generan por código como un SVG de
 // 800x800 (con sus casillas) y se convierten una sola vez en imagen, para no
 // redibujar cientos de trazos cada vez que se mueve una pieza.
 
 import { rng } from './textures';
 
-export type BoardArt = 'abismo' | 'cosmos' | 'jardin' | 'vitral';
+export type BoardArt = 'abismo' | 'cosmos' | 'jardin' | 'vitral' | 'volcan' | 'nogal' | 'oceano' | 'marmol' | 'noche' | 'coral';
 
 const f = (n: number) => n.toFixed(1);
 const pt = (p: number[]) => p.map(f).join(' ');
@@ -110,31 +110,149 @@ function vitral(light: string, dark: string): string {
   });
 }
 
-const DRAW: Record<BoardArt, (light: string, dark: string) => string> = { abismo, cosmos, jardin, vitral };
+/** Un dibujo seguido para las casillas claras y otro para las oscuras. */
+function twoLayers(light: string, dark: string): string {
+  const squares = (d: boolean) => {
+    let s = '';
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (((x + y) % 2 === 1) === d) s += `<rect x="${x * 100}" y="${y * 100}" width="100" height="100"/>`;
+    return s;
+  };
+  return (
+    `<defs><clipPath id="claras">${squares(false)}</clipPath><clipPath id="oscuras">${squares(true)}</clipPath></defs>` +
+    `<g clip-path="url(#claras)">${light}</g><g clip-path="url(#oscuras)">${dark}</g>`
+  );
+}
+
+const fill = (color: string) => `<rect width="800" height="800" fill="${color}"/>`;
+
+/** Columnas de basalto con la lava brillando entre ellas; las claras, de ceniza. */
+function volcan(light: string): string {
+  const r = rng(31);
+  const pick = (colors: string[]) => colors[Math.floor(r() * colors.length)];
+  const hex = (cx: number, cy: number, size: number) =>
+    `M${[0, 1, 2, 3, 4, 5].map((i) => pt([cx + size * Math.cos((i * Math.PI) / 3), cy + size * Math.sin((i * Math.PI) / 3)])).join('L')}z`;
+  const columns = (draw: (x: number, y: number) => string) => {
+    const h = 29 * Math.sqrt(3);
+    let s = '';
+    for (let c = 0; c * 43.5 < 860; c++) for (let q = -1; q * h < 860; q++) s += draw(c * 43.5, q * h + (c % 2 ? h / 2 : 0));
+    return s;
+  };
+  const glow =
+    '<defs><radialGradient id="lava"><stop offset="0" stop-color="#ffb347"/><stop offset=".45" stop-color="#f0592a"/>' +
+    '<stop offset="1" stop-color="#4a1a16"/></radialGradient></defs>';
+  const pools = [[170, 610, 330], [640, 190, 300], [560, 720, 210], [90, 120, 190]]
+    .map(([x, y, size]) => `<circle cx="${x}" cy="${y}" r="${size}" fill="url(#lava)" opacity=".95"/>`)
+    .join('');
+  const rock = columns(
+    (x, y) =>
+      `<path d="${hex(x, y, 26.5)}" fill="${pick(['#2b2628', '#332c2e', '#262123', '#3a3132'])}"/>` +
+      `<path d="${hex(x, y - 1.5, 20)}" fill="#fff" opacity="${(0.02 + r() * 0.05).toFixed(3)}"/>`,
+  );
+  const ash = columns((x, y) => `<path d="${hex(x, y, 27.5)}" fill="${pick(['#d9c9b8', '#d1c0af', '#dfd1c1', light])}"/>`);
+  return glow + twoLayers(fill('#b9a594') + ash, fill('#4a1a16') + pools + rock);
+}
+
+/** Marquetería: la veta cambia de sentido en cada casilla. */
+const nogal = (light: string, dark: string) =>
+  grid(light, dark, (_x, _y, d, q) => {
+    let s = '';
+    for (let i = 0; i < 9; i++) {
+      const y = i * 12 + q() * 6;
+      s += `<path d="M-25 ${f(y)}Q15 ${f(y + (q() - 0.5) * 14)} 50 ${f(y + (q() - 0.5) * 6)}T125 ${f(y)}" fill="none" stroke="${d ? '#6f4326' : '#cfa56c'}" stroke-width="${f(1 + q() * 2.4)}" opacity="${(0.25 + q() * 0.35).toFixed(2)}"/>`;
+    }
+    return `<g transform="rotate(${d ? 45 : -45} 50 50)">${s}</g><rect x="1" y="1" width="98" height="98" fill="none" stroke="#5e3820" stroke-width="1.6" opacity=".35"/>`;
+  });
+
+/** Olas dibujadas. */
+function oceano(light: string, dark: string): string {
+  const waves = (color: string, opacity: number) => {
+    let s = '';
+    for (let y = 0; y < 34; y++) s += `<path d="M${y % 2 ? -33 : 0} ${y * 25}${'q16.7-20 33.3 0t33.3 0'.repeat(14)}" fill="none" stroke="${color}" stroke-width="3" opacity="${opacity}"/>`;
+    return s;
+  };
+  return twoLayers(fill(light) + waves('#b3c8da', 0.6), fill(dark) + waves('#8fb0cf', 0.5));
+}
+
+/** Vetas grises y doradas. */
+function marmol(light: string, dark: string): string {
+  const r = rng(44);
+  const veins = (color: string, n: number, opacity: number) => {
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      let x = r() * 900 - 100;
+      let y = -20;
+      let d = `M${f(x)} ${y}`;
+      while (y < 820) {
+        const nx = x + (r() - 0.35) * 90;
+        const ny = y + 40 + r() * 60;
+        d += `Q${f(x + (r() - 0.5) * 70)} ${f((y + ny) / 2)} ${f(nx)} ${f(ny)}`;
+        x = nx;
+        y = ny;
+      }
+      s += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${f(0.8 + r() * 3.4)}" opacity="${(opacity * (0.4 + r() * 0.6)).toFixed(2)}"/>`;
+    }
+    return s;
+  };
+  return twoLayers(
+    fill(light) + veins('#a9adb0', 16, 0.5) + veins('#cfae62', 5, 0.6),
+    fill(dark) + veins('#c9ced1', 16, 0.6) + veins('#d2b26a', 6, 0.7),
+  );
+}
+
+/** Fases de la luna y estrellas en las oscuras. */
+const noche = (light: string, dark: string) =>
+  grid(light, dark, (x, y, d, q) => {
+    if (!d) return '<path d="M0 100 100 0M0 50 50 0M50 100 100 50" stroke="#c9c4e2" stroke-width="2" opacity=".6"/>';
+    const phase = (x + y * 3) % 5; // 0-2 lunas en fase, 3 llena, 4 solo estrellas
+    const shadow = phase < 3 ? `<circle cx="${[62, 74, 36][phase]}" cy="${[44, 46, 44][phase]}" r="${[23, 24, 24][phase]}" fill="${dark}"/>` : '';
+    let s = phase < 4 ? `<g opacity=".5"><circle cx="50" cy="50" r="24" fill="#8f86bd"/>${shadow}</g>` : '';
+    for (let i = 0; i < 4; i++) s += `<circle cx="${f(q() * 100)}" cy="${f(q() * 100)}" r="${f(0.8 + q())}" fill="#e8e3ff" opacity=".7"/>`;
+    return s;
+  });
+
+/** Una rama de coral por casilla, cada una hacia un lado. */
+const coral = (light: string, dark: string) =>
+  grid(
+    light,
+    dark,
+    (x, y, d) =>
+      `<path transform="rotate(${((x * 3 + y * 2) % 4) * 90} 50 50)" d="M50 100V62M50 78 26 58V34M50 70 74 50V28M50 62V22M26 46 12 34M74 40 88 26M50 40 38 26M50 48 62 32" ` +
+      `fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="${d ? '#e09a88' : '#eecabb'}" stroke-width="6.5" opacity=".85"/>`,
+  );
+
+const DRAW: Record<BoardArt, (light: string, dark: string) => string> = { abismo, cosmos, jardin, vitral, volcan, nogal, oceano, marmol, noche, coral };
 
 /** SVG completo del tablero pintado. */
 export function boardArtSvg(art: BoardArt, light: string, dark: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 800 800">${DRAW[art](light, dark)}</svg>`;
 }
 
-const cache = new Map<BoardArt, Promise<string | null>>();
+const FULL = 1024;
+const cache = new Map<string, Promise<string | null>>();
+// Las muestras se pintan de una en una, dejando respirar a la pantalla.
+let samples: Promise<unknown> = Promise.resolve();
+const pause = () => new Promise((ok) => setTimeout(ok));
 
-/** El tablero pintado como imagen PNG (o null si el navegador no puede). */
-export function boardArtUrl(art: BoardArt, light: string, dark: string): Promise<string | null> {
-  let hit = cache.get(art);
+/** El tablero pintado como imagen de `size` px de lado (o null si el navegador no puede). */
+export function boardArtUrl(art: BoardArt, light: string, dark: string, size = FULL): Promise<string | null> {
+  const key = `${art}-${size}`;
+  let hit = cache.get(key);
   if (!hit) {
-    hit = (async () => {
+    const paint = async () => {
       const img = new Image();
       img.src = `data:image/svg+xml,${encodeURIComponent(boardArtSvg(art, light, dark))}`;
       await img.decode();
       const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 1024;
+      canvas.width = canvas.height = size;
       const g = canvas.getContext('2d');
       if (!g) return null;
-      g.drawImage(img, 0, 0, 1024, 1024);
-      return canvas.toDataURL('image/png');
-    })().catch(() => null);
-    cache.set(art, hit);
+      g.drawImage(img, 0, 0, size, size);
+      const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok));
+      return blob && URL.createObjectURL(blob);
+    };
+    hit = (size < FULL ? samples.then(pause).then(paint) : paint()).catch(() => null);
+    if (size < FULL) samples = hit;
+    cache.set(key, hit);
   }
   return hit;
 }

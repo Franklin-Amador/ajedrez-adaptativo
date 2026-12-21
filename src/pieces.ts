@@ -3,7 +3,7 @@
 // Las claras van con relleno crema y trazo oscuro; las oscuras, al revés.
 
 import type { Color } from './types';
-import { BICHOS, COSMOS, MAR } from './world-pieces';
+import { BICHOS, BOSQUE, COSMOS, MAR, ROBOTS, RUNAS, TEMPLO, TESORO } from './world-pieces';
 
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
@@ -54,30 +54,16 @@ const PINCEL: Record<PieceType, string> = {
   k: '<path d="M33 84c3-12 6-22 6-34h22c0 12 3 22 6 34z"/><path d="M37 51c-4-10-2-20 13-25 15 5 17 15 13 25z"/><path d="M47 26v-9h-6v-6h6V5h6v6h6v6h-6v9z"/>',
 };
 
-// Origami: facetas planas con las líneas de pliegue marcadas.
+// Origami: facetas planas con las líneas de pliegue marcadas y media cara en
+// sombra (`.gem`).
 const ORIGAMI_BASE = '<path d="M20 88 28 80h44l8 8z"/>';
 const ORIGAMI: Record<PieceType, string> = {
-  p: '<path d="M36 80 44 58 38 46 50 30 62 46 56 58 64 80z"/><path class="detail" d="M50 30v50M38 46h24"/>',
-  r: '<path d="M32 80 36 44 30 24h40l-6 20 4 36z"/><path class="detail" d="M36 44h28M30 24l10 8 10-8 10 8 10-8M50 32v48"/>',
-  n: '<path d="M30 80 36 60 26 50 34 34 46 26 50 12 58 24 70 34 72 56 66 80z"/><path class="detail" d="M46 26 52 46 36 60M52 46 70 34M52 46 66 80"/><path class="eye" d="M38 38l5-2-1 5z"/>',
-  b: '<path d="M36 80 44 56 36 38 50 12 64 38 56 56 64 80z"/><path class="detail" d="M50 12v68M36 38h28M44 56h12"/>',
-  q: '<path d="M32 80 40 50 26 26 40 36 50 16 60 36 74 26 60 50 68 80z"/><path class="detail" d="M40 50h20M50 16v64M40 36l10 14 10-14"/>',
-  k: '<path d="M32 80 40 48 34 36 50 26 66 36 60 48 68 80z"/><path class="detail" d="M40 48h20M50 26v54M34 36l16 12 16-12"/><path d="M50 3 54 10 62 12 54 15 52 25h-4l-2-10-8-3 8-2z"/>',
-};
-
-// Runas: piedras de distinta altura con un símbolo tallado de cómo se mueve
-// cada pieza (flecha, cruz, aspa, L, asterisco y casilla).
-const stone = (top: number) =>
-  `<path d="M33 84C30 ${top + 30} 31 ${top + 8} 36 ${top + 3}C42 ${top - 1} 58 ${top - 1} 64 ${top + 3}C69 ${top + 8} 70 ${top + 30} 67 84z"/>`;
-const mid = (top: number) => Math.round((top + 84) / 2);
-const RUNAS_BASE = '<ellipse cx="50" cy="86" rx="28" ry="4"/>';
-const RUNAS: Record<PieceType, string> = {
-  p: stone(52) + `<path class="detail" d="M50 ${mid(52) + 6}v-12M45 ${mid(52) - 1}l5-5 5 5"/>`,
-  r: stone(36) + `<path class="detail" d="M50 ${mid(36) - 9}v18M41 ${mid(36)}h18"/>`,
-  b: stone(40) + `<path class="detail" d="M43 ${mid(40) - 7}l14 14M57 ${mid(40) - 7}l-14 14"/>`,
-  n: stone(40) + `<path class="detail" d="M45 ${mid(40) - 9}v18h10"/>`,
-  q: stone(26) + `<path class="detail" d="M50 ${mid(26) - 10}v20M40 ${mid(26)}h20M43 ${mid(26) - 7}l14 14M57 ${mid(26) - 7}l-14 14"/>`,
-  k: stone(20) + `<rect class="detail" x="44" y="${mid(20) - 6}" width="12" height="12"/><path class="detail" d="M50 ${mid(20) - 14}v4M50 ${mid(20) + 10}v4M36 ${mid(20)}h4M60 ${mid(20)}h4"/>`,
+  p: '<path d="M36 80 44 58 38 46 50 30 62 46 56 58 64 80z"/><path class="gem" d="M50 30 62 46 56 58 64 80H50z"/><path class="detail" d="M50 30v50M38 46h24"/>',
+  r: '<path d="M32 80 36 44 30 24h40l-6 20 4 36z"/><path class="gem" d="M50 32l10-8h10l-6 20 4 36H50z"/><path class="detail" d="M36 44h28M30 24l10 8 10-8 10 8 10-8M50 32v48"/>',
+  n: '<path d="M30 80 36 60 26 50 34 34 46 26 50 12 58 24 70 34 72 56 66 80z"/><path class="gem" d="M52 46 70 34 72 56 66 80zM46 26 52 46 36 60 26 50z"/><path class="detail" d="M46 26 52 46 36 60M52 46 70 34M52 46 66 80"/><path class="eye" d="M38 38l5-2-1 5z"/>',
+  b: '<path d="M36 80 44 56 36 38 50 12 64 38 56 56 64 80z"/><path class="gem" d="M50 12 64 38 56 56 64 80H50z"/><path class="detail" d="M50 12v68M36 38h28M44 56h12"/>',
+  q: '<path d="M32 80 40 50 26 26 40 36 50 16 60 36 74 26 60 50 68 80z"/><path class="gem" d="M50 16 60 36 74 26 60 50 68 80H50z"/><path class="detail" d="M40 50h20M50 16v64M40 36l10 14 10-14"/>',
+  k: '<path d="M32 80 40 48 34 36 50 26 66 36 60 48 68 80z"/><path class="gem" d="M50 26 66 36 60 48 68 80H50z"/><path class="detail" d="M40 48h20M50 26v54M34 36l16 12 16-12"/><path d="M50 3 54 10 62 12 54 15 52 25h-4l-2-10-8-3 8-2z"/>',
 };
 
 // Ecuestre: piezas torneadas y un caballo con orejas, crin y ojo.
@@ -96,15 +82,19 @@ const SETS = {
   tokens: (t: PieceType) => TOKEN_BASE + TOKENS[t],
   pincel: (t: PieceType) => PINCEL_BASE + PINCEL[t],
   origami: (t: PieceType) => ORIGAMI_BASE + ORIGAMI[t],
-  runas: (t: PieceType) => RUNAS_BASE + RUNAS[t],
+  runas: (t: PieceType) => RUNAS[t],
   ecuestre: (t: PieceType) => ECUESTRE_BASE + ECUESTRE[t],
   mar: (t: PieceType) => MAR[t],
   cosmos: (t: PieceType) => COSMOS[t],
   bichos: (t: PieceType) => BICHOS[t],
+  bosque: (t: PieceType) => BOSQUE[t],
+  templo: (t: PieceType) => TEMPLO[t],
+  tesoro: (t: PieceType) => TESORO[t],
+  robots: (t: PieceType) => ROBOTS[t],
 };
 
 /** Juegos con más detalle: llevan el trazo algo más fino. */
-const FINE = new Set<string>(['mar', 'cosmos', 'bichos']);
+const FINE = new Set<string>(['mar', 'cosmos', 'bichos', 'bosque', 'templo', 'tesoro', 'robots', 'runas', 'origami']);
 
 export type PieceSet = keyof typeof SETS;
 let currentSet: PieceSet = 'geo';

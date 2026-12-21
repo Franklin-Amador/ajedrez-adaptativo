@@ -1493,8 +1493,8 @@ function newAchievementsBlock(fresh: AchievementState[]): HTMLElement {
 let themeChoice: ThemeChoice = loadTheme();
 
 /** Imagen que va sobre las casillas: la textura, o el tablero pintado de un mundo. */
-async function boardImage(t: BoardTheme): Promise<{ href: string | null; art: boolean }> {
-  const art = t.art ? await boardArtUrl(t.art, t.light, t.dark) : null;
+async function boardImage(t: BoardTheme, size?: number): Promise<{ href: string | null; art: boolean }> {
+  const art = t.art ? await boardArtUrl(t.art, t.light, t.dark, size) : null;
   return { href: art ?? textureUrl(t.texture), art: !!art };
 }
 
@@ -1544,15 +1544,17 @@ function previewSvg(): string {
 
 /**
  * Lo que va sobre las casillas en una vista previa. Las texturas se estiran a
- * `size`; los tableros pintados miden `artSize`, para que casen las casillas.
+ * `size`; los tableros pintados miden `artSize`, para que casen las casillas,
+ * y en las muestras pequeñas usan una imagen de `px` de lado.
  */
-function boardLayer(t: BoardTheme, size: number, artSize: number): string {
+function boardLayer(t: BoardTheme, size: number, artSize: number, px?: number): string {
   if (t.art) {
     // Se rellena cuando la imagen está lista.
-    void boardImage(t).then(({ href }) => {
-      if (href) document.querySelectorAll(`image[data-art="${t.art}"]`).forEach((i) => i.setAttribute('href', href));
+    const id = `${t.art}-${px ?? 'grande'}`;
+    void boardImage(t, px).then(({ href }) => {
+      if (href) document.querySelectorAll(`image[data-art="${id}"]`).forEach((i) => i.setAttribute('href', href));
     });
-    return `<image data-art="${t.art}" width="${artSize}" height="${artSize}"/>`;
+    return `<image data-art="${id}" width="${artSize}" height="${artSize}"/>`;
   }
   const tex = textureUrl(t.texture);
   return tex ? `<image href="${tex}" width="${size}" height="${size}" preserveAspectRatio="none" opacity="0.55" style="mix-blend-mode: multiply"/>` : '';
@@ -1589,7 +1591,7 @@ function openAppearance() {
     ...BOARD_THEMES.map((t) => {
       let sq = '<svg viewBox="0 0 200 100">';
       for (let i = 0; i < 8; i++) sq += `<rect x="${(i % 4) * 50}" y="${Math.floor(i / 4) * 50}" width="50" height="50" fill="${(i + Math.floor(i / 4)) % 2 ? t.dark : t.light}"/>`;
-      return option(t.name, sq + boardLayer(t, 200, 400) + '</svg>', t.id === effective.board, lockNote(t.unlock), () => pickTheme({ ...themeChoice, board: t.id }));
+      return option(t.name, sq + boardLayer(t, 200, 400, 448) + '</svg>', t.id === effective.board, lockNote(t.unlock), () => pickTheme({ ...themeChoice, board: t.id }));
     }),
   );
   $('look-pieces').replaceChildren(

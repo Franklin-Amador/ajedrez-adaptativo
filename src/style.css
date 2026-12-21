@@ -397,6 +397,9 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .piece .gem { stroke-width: 2.2 !important; }
 .piece.light .gem { fill: var(--piece-light-gem); }
 .piece.dark .gem { fill: var(--piece-dark-gem); }
+.piece .rune { fill: none !important; stroke-width: 5.5 !important; }
+.piece.light .rune { stroke: var(--piece-light-gem); }
+.piece.dark .rune { stroke: var(--piece-dark-gem); }
 .piece .wing { fill-opacity: 0.78; }
 .piece.light .glyph { fill: var(--piece-light-line); stroke: none; }
 .piece.dark .glyph { fill: var(--piece-dark-line); stroke: none; }

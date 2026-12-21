@@ -25,7 +25,7 @@ trabajo.
 | Historial | Estadísticas, exportar JSON/PGN, importar JSON validado |
 | Logros | 30 (7 de ajedrez 960), calculados del historial y del reto diario; algunos desbloquean temas |
 | Interfaz | Estilo «Pulido» (opción A de `docs/propuestas/estilo.html`): tarjetas con relieve, barra de pestañas flotante, tu avatar en el inicio; en la partida, una barra por jugador (avatar, nombre, reloj) encima y debajo del tablero, jugadas en una fila deslizable en el móvil y acciones con icono |
-| Apariencia | 12 tableros (Arce y Pizarra con textura; Jardín, Abismo, Cosmos y Vitral pintados) y 13 juegos de piezas: Bichos, Criaturas, Astros, Geométricas, Fichas, Pincel, Origami, Ecuestre, Runas y recoloreos |
+| Apariencia | 13 tableros (Salvia liso, Arce y Pizarra con textura y los demás pintados por código en `src/world-boards.ts`) y 13 juegos de piezas, cada uno con su dibujo |
 | Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
 | Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
@@ -199,9 +199,10 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     y que la pantalla no se apague mientras alguien piensa.
 
 20. **Publicar los mundos nuevos y los 6 logros de 960** (hechos en local el
-    2026-12-20: Abismo, Cosmos, Jardín y Vitral). El Worker lleva la lista de
-    logros, así que app y Worker se publican juntos. Falta el Volcán, que el
-    usuario pidió rehacer, y elegir los rediseños (`docs/propuestas/`).
+    2026-12-20: Abismo, Cosmos, Jardín, Vitral y Volcán), más el rediseño de
+    seis juegos de piezas (Bosque, Templo de jade, Tesoro, Robots de neón,
+    Runas y Origami) y de cinco tableros. El Worker lleva la lista de logros,
+    así que app y Worker se publican juntos; no hay migraciones.
 21. **Publicar la adaptación a pantallas** (hecha en local el 2026-12-20): la
     partida cabe entera, sin desplazarse, de 320×568 a 1920×1080 y con el
     teléfono tumbado; el inicio usa dos columnas en el ordenador.
