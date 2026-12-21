@@ -42,6 +42,7 @@ export const ACHIEVEMENT_IDS = new Set([
   'primera', 'victoria', 'aprendiz', 'veterano', 'maestro', 'mate', 'brillante', 'precision', 'limpia',
   'remontada', 'bicolor', 'racha', 'maraton', 'tablas', 'social', 'duelo', 'constancia', 'dedicacion',
   'reto', 'reto7', 'reto30', 'caos', 'bullet', 'golpe',
+  'explorador', 'domador', 'enroque', 'gemelos', 'rincon', 'mundos',
 ]);
 
 export const ONLINE_MS = 120_000; // la app consulta cada 10-30 s mientras está a la vista

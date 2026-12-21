@@ -8,7 +8,7 @@ export type TextureKind = 'wood' | 'stone';
 const cache = new Map<TextureKind, string>();
 
 /** Aleatorio con semilla: la textura sale igual cada vez. */
-function rng(seed: number) {
+export function rng(seed: number) {
   return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
 

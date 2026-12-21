@@ -3,6 +3,7 @@
 // Las claras van con relleno crema y trazo oscuro; las oscuras, al revés.
 
 import type { Color } from './types';
+import { BICHOS, COSMOS, MAR } from './world-pieces';
 
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
@@ -97,7 +98,13 @@ const SETS = {
   origami: (t: PieceType) => ORIGAMI_BASE + ORIGAMI[t],
   runas: (t: PieceType) => RUNAS_BASE + RUNAS[t],
   ecuestre: (t: PieceType) => ECUESTRE_BASE + ECUESTRE[t],
+  mar: (t: PieceType) => MAR[t],
+  cosmos: (t: PieceType) => COSMOS[t],
+  bichos: (t: PieceType) => BICHOS[t],
 };
+
+/** Juegos con más detalle: llevan el trazo algo más fino. */
+const FINE = new Set<string>(['mar', 'cosmos', 'bichos']);
 
 export type PieceSet = keyof typeof SETS;
 let currentSet: PieceSet = 'geo';
@@ -108,7 +115,7 @@ export function setPieceSet(set: PieceSet) {
 }
 
 export function pieceSvg(type: PieceType, color: Color, set: PieceSet = currentSet): string {
-  const cls = color === 'w' ? 'piece light' : 'piece dark';
+  const cls = (color === 'w' ? 'piece light' : 'piece dark') + (FINE.has(set) ? ' fine' : '');
   return `<g class="${cls}">${(SETS[set] ?? SETS.geo)(type)}</g>`;
 }
 

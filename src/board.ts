@@ -42,6 +42,7 @@ export class Board {
   /** Posición dibujada; si no cambia, las piezas no se redibujan (ni se corta una animación). */
   private piecesKey = '';
   private layerTexture: SVGGElement;
+  private layerCoords: SVGGElement;
 
   constructor(
     container: HTMLElement,
@@ -55,6 +56,7 @@ export class Board {
     this.layerSquares = this.layer();
     this.layerTexture = this.layer();
     this.layerTexture.style.pointerEvents = 'none';
+    this.layerCoords = this.layer(); // encima de los tableros pintados
     this.layerMarks = this.layer();
     this.layerPieces = this.layer();
     this.layerHints = this.layer();
@@ -98,7 +100,9 @@ export class Board {
         html += `<rect class="${cls}" x="${x}" y="${y}" width="100" height="100"/>`;
       }
     }
+    this.layerSquares.innerHTML = html;
     // Coordenadas en el borde, dentro de las casillas.
+    html = '';
     for (let i = 0; i < 8; i++) {
       const file = orientation === 'w' ? FILES[i] : FILES[7 - i];
       const rank = orientation === 'w' ? 8 - i : i + 1;
@@ -106,13 +110,16 @@ export class Board {
       html += `<text class="coord ${i % 2 ? 'on-light' : 'on-dark'}" x="${i * 100 + 92}" y="793" text-anchor="end">${file}</text>`;
       html += `<text class="coord ${i % 2 ? 'on-dark' : 'on-light'}" x="5" y="${i * 100 + 20}">${rank}</text>`;
     }
-    this.layerSquares.innerHTML = html;
+    this.layerCoords.innerHTML = html;
   }
 
-  /** Textura sobre las casillas (imagen ya generada) o ninguna. */
-  setTexture(href: string | null) {
+  /** Textura sobre las casillas, tablero pintado entero (`art`) o ninguno. */
+  setTexture(href: string | null, art = false) {
+    this.svg.classList.toggle('painted', !!href && art);
     this.layerTexture.innerHTML = href
-      ? `<image href="${href}" width="800" height="800" preserveAspectRatio="none" opacity="0.55" style="mix-blend-mode: multiply"/>`
+      ? art
+        ? `<image href="${href}" width="800" height="800"/>`
+        : `<image href="${href}" width="800" height="800" preserveAspectRatio="none" opacity="0.55" style="mix-blend-mode: multiply"/>`
       : '';
   }
 
@@ -258,9 +265,10 @@ export class Board {
     for (const to of targets) {
       const [x, y] = this.xy(to, s.orientation);
       const occupied = this.pieceAt(to) !== null;
+      const on = (FILES.indexOf(to[0]) + Number(to[1])) % 2 ? 'on-dark' : 'on-light'; // a1 es oscura
       html += occupied
-        ? `<circle class="hint capture" cx="${x + 50}" cy="${y + 50}" r="44"/>`
-        : `<circle class="hint" cx="${x + 50}" cy="${y + 50}" r="14"/>`;
+        ? `<circle class="hint capture ${on}" cx="${x + 50}" cy="${y + 50}" r="44"/>`
+        : `<circle class="hint ${on}" cx="${x + 50}" cy="${y + 50}" r="14"/>`;
     }
     this.layerHints.innerHTML = html;
   }

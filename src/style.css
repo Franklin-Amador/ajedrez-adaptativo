@@ -10,8 +10,10 @@
   --sq-dark: #6f8f88;
   --piece-light: #fbf6ea;
   --piece-light-line: #2a2622;
+  --piece-light-gem: #fbf6ea;
   --piece-dark: #2b2b33;
   --piece-dark-line: #f0e9da;
+  --piece-dark-gem: #2b2b33;
   --radius: 14px;
   /* Estilo «Pulido»: tarjetas con relieve y un filo de luz arriba. */
   --line: #ffffff0f;
@@ -105,9 +107,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .coord.on-dark { fill: var(--sq-light); }
 .mark.last { fill: #e0a45866; }
 .mark.selected { fill: #e0a458aa; }
+/* Los tableros pintados tienen más color: las marcas, más cubrientes. */
+.board.painted .mark.last { fill: #e0a458a6; }
+.board.painted .mark.selected { fill: #f0b050e0; }
 .mark.check { fill: #d9705fcc; }
-.hint { fill: #1d2a2f55; pointer-events: none; }
-.hint.capture { fill: none; stroke: #1d2a2f66; stroke-width: 8; }
+/* En los tableros pintados, sobre casilla oscura el punto va en claro. */
+.board.painted .hint.on-dark { fill: #ffffffa6; stroke: #1d2a2f80; }
+.board.painted .hint.capture.on-dark { fill: none; stroke: #ffffffa6; filter: none; }
+/* Halo claro: el punto se ve también en las casillas oscuras. */
+.board .hint { fill: #1d2a2f80; stroke: #ffffff8c; stroke-width: 3; pointer-events: none; }
+.board .hint.capture { fill: none; stroke: #1d2a2f80; stroke-width: 8; filter: drop-shadow(0 0 2px #ffffffb0); }
 .pc { cursor: grab; overflow: visible; }
 .pc.dragging { cursor: grabbing; pointer-events: none; filter: drop-shadow(0 6px 6px #0006); }
 
@@ -383,6 +392,12 @@ legend { color: var(--muted); margin-bottom: 0.4rem; font-size: 0.9rem; }
 .menu-item:disabled { opacity: 0.45; }
 
 /* --- Temas de piezas */
+.piece.fine path, .piece.fine circle, .piece.fine ellipse { stroke-width: 3; }
+.piece.fine .detail { stroke-width: 2.6; }
+.piece .gem { stroke-width: 2.2 !important; }
+.piece.light .gem { fill: var(--piece-light-gem); }
+.piece.dark .gem { fill: var(--piece-dark-gem); }
+.piece .wing { fill-opacity: 0.78; }
 .piece.light .glyph { fill: var(--piece-light-line); stroke: none; }
 .piece.dark .glyph { fill: var(--piece-dark-line); stroke: none; }
 .pieces-glow .piece.light { filter: drop-shadow(0 0 3px var(--piece-light-line)); }

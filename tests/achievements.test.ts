@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { evaluate, takeNew } from '../src/achievements';
 import type { GameRecord } from '../src/types';
+// @ts-expect-error el Worker es JavaScript sin tipos
+import { ACHIEVEMENT_IDS } from '../worker/social.js';
 
 let n = 0;
 function g(over: Partial<GameRecord>): GameRecord {
@@ -44,6 +46,33 @@ describe('logros', () => {
       g({ termination: 'checkmate', moves: moves(20) }),
     ]);
     expect([all.caos.done, all.bullet.done, all.golpe.done]).toEqual([true, true, true]);
+  });
+
+  it('logros de 960', () => {
+    const fen = (rank: string) => `${rank}/pppppppp/8/8/8/8/PPPPPPPP/${rank.toUpperCase()} w KQkq - 0 1`;
+    const c = (rank: string, over: Partial<GameRecord> = {}) => g({ variant: '960', startFen: fen(rank), ...over });
+    const castle = (by: 'player' | 'engine') => [{ by, san: 'O-O-O' }] as GameRecord['moves'];
+    // Perder, enrocar con el rey en e o que enroque el rival no basta.
+    const none = state([
+      c('rknnbbqr', { result: '0-1', aiLevel: 6 }),
+      c('rnbqkbnr', { moves: castle('player') }),
+      c('rbnkqnbr', { moves: castle('engine'), aiLevel: 4 }),
+      g({ aiLevel: 6, moves: castle('player') }),
+    ]);
+    expect([none.explorador, none.domador, none.enroque, none.gemelos, none.rincon].map((a) => a.done)).toEqual([false, false, false, false, false]);
+    expect(none.explorador.progress).toEqual({ current: 3, target: 5 });
+    expect(none.mundos.progress).toEqual({ current: 3, target: 20 });
+    const all = state([
+      c('rknnbbqr', { aiLevel: 5, playerColor: 'b', result: '0-1' }),
+      c('rbnkqnbr', { moves: castle('player'), result: '0-1' }),
+      ...Array.from({ length: 3 }, () => c('rbnkqnbr')),
+    ]);
+    expect([all.explorador, all.domador, all.enroque, all.gemelos, all.rincon].map((a) => a.done)).toEqual([true, true, true, true, true]);
+    expect(all.mundos.progress).toEqual({ current: 2, target: 20 });
+  });
+
+  it('el servidor conoce todos los logros', () => {
+    expect(evaluate([]).map((a) => a.id).filter((id) => !ACHIEVEMENT_IDS.has(id))).toEqual([]);
   });
 
   it('las partidas sin terminar no cuentan', () => {

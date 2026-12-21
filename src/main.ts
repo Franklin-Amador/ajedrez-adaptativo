@@ -29,6 +29,7 @@ import {
 import { confetti } from './celebrate';
 import { play, setSoundEnabled, soundEnabled, unlockAudio } from './sound';
 import { textureUrl } from './textures';
+import { boardArtUrl } from './world-boards';
 import {
   AccountError,
   accountsSupported,
@@ -49,7 +50,7 @@ import {
   type PublicProfileInput,
   type SyncResult,
 } from './account';
-import { applyTheme, BOARD_THEMES, loadTheme, PIECE_THEMES, saveTheme, type ThemeChoice } from './themes';
+import { applyTheme, BOARD_THEMES, loadTheme, type BoardTheme, PIECE_THEMES, pieceVars, saveTheme, type ThemeChoice } from './themes';
 import { fmtMove, reviewGame, rivalName, uciToSan, type GameReview, type Moment } from './review';
 import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score';
 import { computeStats } from './stats';
@@ -1411,9 +1412,8 @@ async function refreshAchievements(): Promise<AchievementState[]> {
 /** Qué desbloquea cada logro (temas de apariencia). */
 function rewardOf(id: string): string | null {
   const b = BOARD_THEMES.find((t) => t.unlock === id);
-  if (b) return `tablero ${b.name}`;
   const p = PIECE_THEMES.find((t) => t.unlock === id);
-  return p ? `piezas ${p.name}` : null;
+  return [b && `tablero ${b.name}`, p && `piezas ${p.name}`].filter(Boolean).join(' y ') || null;
 }
 
 function achievementTitle(id: string): string {
@@ -1492,9 +1492,21 @@ function newAchievementsBlock(fresh: AchievementState[]): HTMLElement {
 
 let themeChoice: ThemeChoice = loadTheme();
 
+/** Imagen que va sobre las casillas: la textura, o el tablero pintado de un mundo. */
+async function boardImage(t: BoardTheme): Promise<{ href: string | null; art: boolean }> {
+  const art = t.art ? await boardArtUrl(t.art, t.light, t.dark) : null;
+  return { href: art ?? textureUrl(t.texture), art: !!art };
+}
+
 function applyCurrentTheme() {
   const effective = applyTheme(themeChoice, unlocked());
-  board.setTexture(textureUrl(effective.texture));
+  const theme = BOARD_THEMES.find((t) => t.id === effective.board)!;
+  // Los pintados tardan un instante la primera vez: mientras, los dos colores.
+  board.setTexture(textureUrl(theme.texture));
+  if (theme.art)
+    void boardImage(theme).then(({ href, art }) => {
+      if (applyTheme(themeChoice, unlocked()).board === theme.id) board.setTexture(href, art);
+    });
   board.invalidate();
   paintMenuIcons();
   render();
@@ -1524,10 +1536,26 @@ function previewSvg(): string {
   let svg = '<svg viewBox="0 0 400 400">';
   for (let r = 0; r < 4; r++)
     for (let c = 0; c < 4; c++) svg += `<rect class="sq ${(r + c) % 2 ? 'dark' : 'light'}" x="${c * 100}" y="${r * 100}" width="100" height="100"/>`;
-  const tex = textureUrl(BOARD_THEMES.find((b) => b.id === applyTheme(themeChoice, unlocked()).board)?.texture);
-  if (tex) svg += `<image href="${tex}" width="400" height="400" preserveAspectRatio="none" opacity="0.55" style="mix-blend-mode: multiply"/>`;
+  const theme = BOARD_THEMES.find((b) => b.id === applyTheme(themeChoice, unlocked()).board)!;
+  svg += boardLayer(theme, 400, 800);
   for (const [c, r, t, col] of layout) svg += `<svg x="${c * 100}" y="${r * 100}" width="100" height="100" viewBox="0 0 100 100">${pieceSvg(t, col)}</svg>`;
   return svg + '</svg>';
+}
+
+/**
+ * Lo que va sobre las casillas en una vista previa. Las texturas se estiran a
+ * `size`; los tableros pintados miden `artSize`, para que casen las casillas.
+ */
+function boardLayer(t: BoardTheme, size: number, artSize: number): string {
+  if (t.art) {
+    // Se rellena cuando la imagen está lista.
+    void boardImage(t).then(({ href }) => {
+      if (href) document.querySelectorAll(`image[data-art="${t.art}"]`).forEach((i) => i.setAttribute('href', href));
+    });
+    return `<image data-art="${t.art}" width="${artSize}" height="${artSize}"/>`;
+  }
+  const tex = textureUrl(t.texture);
+  return tex ? `<image href="${tex}" width="${size}" height="${size}" preserveAspectRatio="none" opacity="0.55" style="mix-blend-mode: multiply"/>` : '';
 }
 
 function lockNote(unlock: string | undefined): string | null {
@@ -1561,14 +1589,12 @@ function openAppearance() {
     ...BOARD_THEMES.map((t) => {
       let sq = '<svg viewBox="0 0 200 100">';
       for (let i = 0; i < 8; i++) sq += `<rect x="${(i % 4) * 50}" y="${Math.floor(i / 4) * 50}" width="50" height="50" fill="${(i + Math.floor(i / 4)) % 2 ? t.dark : t.light}"/>`;
-      const tex = textureUrl(t.texture);
-      if (tex) sq += `<image href="${tex}" width="200" height="200" opacity="0.55" style="mix-blend-mode: multiply"/>`;
-      return option(t.name, sq + '</svg>', t.id === effective.board, lockNote(t.unlock), () => pickTheme({ ...themeChoice, board: t.id }));
+      return option(t.name, sq + boardLayer(t, 200, 400) + '</svg>', t.id === effective.board, lockNote(t.unlock), () => pickTheme({ ...themeChoice, board: t.id }));
     }),
   );
   $('look-pieces').replaceChildren(
     ...PIECE_THEMES.map((t) => {
-      const vars = `--piece-light:${t.lightFill};--piece-light-line:${t.lightLine};--piece-dark:${t.darkFill};--piece-dark-line:${t.darkLine}`;
+      const vars = pieceVars(t).map(([k, v]) => `${k}:${v}`).join(';');
       const svg =
         `<svg viewBox="0 0 200 100" class="${t.glow ? 'glow' : ''}" style="${vars}">` +
         '<rect class="sq light" width="100" height="100"/><rect class="sq dark" x="100" width="100" height="100"/>' +

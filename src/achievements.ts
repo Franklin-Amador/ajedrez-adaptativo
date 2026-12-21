@@ -43,6 +43,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'caos', title: 'Caos ordenado', description: 'Gana una partida de ajedrez 960.', icon: 'n' },
   { id: 'bullet', title: 'Sangre fría', description: 'Gana una partida bullet (1+0 o 2+1).', icon: 'b' },
   { id: 'golpe', title: 'Golpe rápido', description: 'Da jaque mate en 20 jugadas tuyas o menos.', icon: 'q' },
+  { id: 'explorador', title: 'Explorador del caos', description: 'Termina 5 partidas de ajedrez 960.', icon: 'p' },
+  { id: 'domador', title: 'Domador del caos', description: 'Gana en 960 a la IA de nivel 5 o más.', icon: 'q' },
+  { id: 'enroque', title: 'Enroque imposible', description: 'Enroca en 960 con el rey fuera de su casilla de siempre.', icon: 'r' },
+  { id: 'gemelos', title: 'Caballos gemelos', description: 'Gana una 960 en la que tus dos caballos empezaron juntos.', icon: 'n' },
+  { id: 'rincon', title: 'Rey arrinconado', description: 'Gana una 960 en la que tu rey empezó en la columna b o g.', icon: 'k' },
+  { id: 'mundos', title: 'Veinte mundos', description: 'Termina partidas de 960 desde 20 posiciones distintas.', icon: 'b' },
   { id: 'reto', title: 'Primer reto', description: 'Resuelve un reto diario.', icon: 'p' },
   { id: 'reto7', title: 'Semana redonda', description: 'Resuelve el reto diario 7 días seguidos.', icon: 'b' },
   { id: 'reto30', title: 'Un mes sin fallar', description: 'Resuelve el reto diario 30 días seguidos.', icon: 'q' },
@@ -51,6 +57,11 @@ export const ACHIEVEMENTS: Achievement[] = [
 const won = (g: GameRecord) => (g.result === '1-0' && g.playerColor === 'w') || (g.result === '0-1' && g.playerColor === 'b');
 const myMoves = (g: GameRecord) => g.moves.filter((m) => m.by === 'player').length;
 const LOSING_CP = -300;
+/** Tus piezas de atrás en la salida, de la columna a a la h ("rnkbqrbn"); '' si no es 960. */
+const myBackRank = (g: GameRecord) => {
+  const rows = g.variant === '960' ? g.startFen?.split(' ')[0].split('/') : undefined;
+  return (rows?.[g.playerColor === 'w' ? 7 : 0] ?? '').toLowerCase();
+};
 
 /** Estado de todos los logros a partir del historial. */
 export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> = {}): AchievementState[] {
@@ -67,6 +78,8 @@ export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> 
   }
 
   const dailyBest = bestStreak(daily);
+  const chaos = finished.filter((g) => g.variant === '960');
+  const chaosWins = chaos.filter(won);
   const count = (n: number, target: number) => ({ done: n >= target, progress: { current: Math.min(n, target), target } });
   const flag = (done: boolean) => ({ done });
 
@@ -90,6 +103,12 @@ export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> 
     constancia: count(finished.length, 10),
     dedicacion: count(finished.length, 50),
     caos: flag(wins.some((g) => g.variant === '960')),
+    explorador: count(chaos.length, 5),
+    domador: flag(chaosWins.some((g) => g.mode === 'vs-ai' && g.aiLevel >= 5)),
+    enroque: flag(chaos.some((g) => myBackRank(g) && myBackRank(g)[4] !== 'k' && g.moves.some((m) => m.by === 'player' && m.san.startsWith('O-O')))),
+    gemelos: flag(chaosWins.some((g) => myBackRank(g).includes('nn'))),
+    rincon: flag(chaosWins.some((g) => [1, 6].includes(myBackRank(g).indexOf('k')))),
+    mundos: count(new Set(chaos.map((g) => g.startFen).filter(Boolean)).size, 20),
     bullet: flag(wins.some((g) => timeCategory(g.timeControl) === 'Bullet')),
     golpe: flag(wins.some((g) => g.termination === 'checkmate' && myMoves(g) <= 20)),
     reto: flag(Object.values(daily).some((d) => d.status === 'ok')),

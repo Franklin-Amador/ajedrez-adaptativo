@@ -23,9 +23,9 @@ trabajo.
 | Multijugador | Red local (`npm run serve`) e internet (Durable Objects): salas de 6 caracteres, reconexión, tablas, enlaces de invitación, reloj con el servidor como autoridad (alarma del DO), revancha con colores cambiados, límite de 20 conexiones por minuto e IP |
 | Sin conexión | PWA instalable; el service worker precachea todo el build |
 | Historial | Estadísticas, exportar JSON/PGN, importar JSON validado |
-| Logros | 24, calculados del historial y del reto diario; algunos desbloquean temas |
+| Logros | 30 (7 de ajedrez 960), calculados del historial y del reto diario; algunos desbloquean temas |
 | Interfaz | Estilo «Pulido» (opción A de `docs/propuestas/estilo.html`): tarjetas con relieve, barra de pestañas flotante, tu avatar en el inicio; en la partida, una barra por jugador (avatar, nombre, reloj) encima y debajo del tablero, jugadas en una fila deslizable en el móvil y acciones con icono |
-| Apariencia | 8 tableros (Arce y Pizarra con textura) y 10 juegos de piezas: Geométricas, Fichas, Pincel, Origami, Ecuestre, Runas y recoloreos |
+| Apariencia | 12 tableros (Arce y Pizarra con textura; Jardín, Abismo, Cosmos y Vitral pintados) y 13 juegos de piezas: Bichos, Criaturas, Astros, Geométricas, Fichas, Pincel, Origami, Ecuestre, Runas y recoloreos |
 | Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
 | Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
@@ -198,8 +198,10 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     (publicadas el 2026-12-20): que el lado girado se lea y se toque bien,
     y que la pantalla no se apague mientras alguien piensa.
 
-20. **Mundos nuevos y logros de 960** (propuesta del 2026-12-20 en
-    `docs/propuestas/exoticos.html`; el usuario elige).
+20. **Publicar los mundos nuevos y los 6 logros de 960** (hechos en local el
+    2026-12-20: Abismo, Cosmos, Jardín y Vitral). El Worker lleva la lista de
+    logros, así que app y Worker se publican juntos. Falta el Volcán, que el
+    usuario pidió rehacer, y elegir los rediseños (`docs/propuestas/`).
 21. **Publicar la adaptación a pantallas** (hecha en local el 2026-12-20): la
     partida cabe entera, sin desplazarse, de 320×568 a 1920×1080 y con el
     teléfono tumbado; el inicio usa dos columnas en el ordenador.
