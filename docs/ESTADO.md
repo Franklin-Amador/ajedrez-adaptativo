@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-22 (entrenador de amenazas hecho en local, sin publicar; en línea sigue la versión `c9f4ebe7`). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-22 (en línea la versión `0731a7cb`: entrenador de amenazas, Coral nuevo, colección y ocho logros). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -35,9 +35,16 @@ trabajo.
 | Reto diario | Un mate al día igual para todos (1500 de Lichess, CC0, en `public/puzzles.json`), semana y racha, 3 logros, resultado en D1 que ven los amigos, y tus mates perdidos comprobados con Stockfish |
 | Reloj y 960 | Ritmos bullet/blitz/rápida también contra la IA, que reparte su tiempo como una persona (R2 de `docs/propuestas/modos.html`); ajedrez 960 contra la IA y en salas, con el enroque en `shared/chess960.js` |
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
-| Entrenador de amenazas | Posiciones de tus partidas donde fallaste con piezas en peligro: primero las señalas y luego juegas, con Stockfish de juez (opción A con entrada 1 de `docs/propuestas/amenazas.html`). Se entra desde la tarjeta del reto y desde el resumen. **Sin publicar** |
+| Entrenador de amenazas | Posiciones de tus partidas donde fallaste con piezas en peligro: primero las señalas y luego juegas, con Stockfish de juez (opción A con entrada 1 de `docs/propuestas/amenazas.html`). Se entra desde la tarjeta del reto y desde el resumen |
 
 Pruebas: `npm test` (229, incluidas las del entrenador de amenazas, las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+
+**Entrenador, colección y logros publicados el 2026-12-22** (versión
+`0731a7cb`, sin migración ni recursos; la anterior era `c9f4ebe7`). Comprobado
+en línea con Chrome y un perfil vacío: el service worker se instala, guarda los
+13 archivos y la app abre sin conexión; sin sesión, la API responde 401. Falta
+el teléfono. Ojo: el navegador integrado de Claude no registra el service
+worker de la web publicada; para probarlo hace falta un Chrome normal.
 
 **Avisos de invitación con la app cerrada publicados el 2026-12-20** (versión
 `97526fb3`, migración `0006_avisos` aplicada en remoto y secreto nuevo
@@ -178,21 +185,21 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     «Seguridad» en `docs/ARQUITECTURA.md`. Sin migración. Añadió el límite
     `API_LIMIT` en `wrangler.jsonc`. En Cuenta hay una sección nueva, «Mis llaves
     y otros dispositivos». Falta probarla en el teléfono.
-23. **Entrenador de amenazas** (hecho en local el 2026-12-22, **sin publicar**;
+23. **Entrenador de amenazas** (publicado el 2026-12-22, versión `0731a7cb`;
     sin migración ni recursos nuevos). El usuario eligió «Señala y juega» con la
     entrada en la tarjeta del reto y en el resumen. Probado en el navegador con
     partidas falsas (blancas y negras, 320×568, 412×892, tumbado y escritorio).
-    Falta publicarlo y probarlo en el teléfono con sus partidas reales.
-24. **Tablero Coral rehecho** (en local, **sin publicar**): el usuario eligió C2,
+    Falta probarlo en el teléfono con sus partidas reales.
+24. **Tablero Coral rehecho** (publicado, misma versión): el usuario eligió C2,
     «Pólipos», en `docs/propuestas/coral.html`. Falta mirarlo en el teléfono.
-25. **Colección nueva** (integrada en local, **sin publicar**; sin migración). El
+25. **Colección nueva** (publicada, misma versión; sin migración). El
     usuario aprobó `docs/propuestas/coleccion.html` entera: piezas Invierno,
     Dulces y Desierto; tableros Glaciar y Desierto; banners Iceberg, Pastelería,
     Caravana y Treinta faroles; avatares Narval, Fresa, Zorro fénec y Escalera de
     siete; y ocho logros. Los dos del entrenador de amenazas cuentan los aciertos
     de cada dispositivo (`hits` en `ajedrez.threats`). Hay que publicar el Worker a
     la vez que la app: sus listas de `worker/social.js` van juntas.
-26. **Tablero de Dulces** (integrado en local, **sin publicar**): el usuario
+26. **Tablero de Dulces** (publicado, misma versión): el usuario
     eligió D1, «Tableta», en `docs/propuestas/dulces.html`. Es libre, como las
     piezas Dulces. Falta mirarlo en el teléfono.
 
