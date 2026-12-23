@@ -24,7 +24,16 @@ export interface BoardState {
   badge?: { square: string; symbol: string; kind: string };
   /** Jugadas permitidas ahora (origen -> destinos); null = no se puede mover. */
   movable: Map<string, string[]> | null;
+  /** Aros sobre casillas (entrenador de amenazas). */
+  rings?: { square: string; kind: MarkKind }[];
+  /** Flechas de una casilla a otra. */
+  arrows?: { from: string; to: string; kind: MarkKind }[];
+  /** Si está, tocar una casilla la señala en vez de mover. */
+  onTap?: (square: string) => void;
 }
+
+/** Color de un aro o flecha: señalado, bien, mal o de más. */
+export type MarkKind = 'mark' | 'ok' | 'bad' | 'off';
 
 export class Board {
   private svg: SVGSVGElement;
@@ -33,6 +42,7 @@ export class Board {
   private layerPieces: SVGGElement;
   private layerHints: SVGGElement;
   private layerBadge: SVGGElement;
+  private layerRings: SVGGElement;
   private state: BoardState | null = null;
   private selected: string | null = null;
   private drag: { from: string; el: SVGElement; moved: boolean; pointerId: number } | null = null;
@@ -60,6 +70,8 @@ export class Board {
     this.layerMarks = this.layer();
     this.layerPieces = this.layer();
     this.layerHints = this.layer();
+    this.layerRings = this.layer();
+    this.layerRings.style.pointerEvents = 'none';
     this.layerBadge = this.layer();
     this.layerBadge.style.pointerEvents = 'none';
     container.appendChild(this.svg);
@@ -136,6 +148,7 @@ export class Board {
     const moved = key !== this.piecesKey;
     if (moved) this.drawPieces();
     this.drawHints();
+    this.drawRings();
     this.drawBadge();
     if (prev && !flipped && moved) this.animate(prev, state);
     this.dropped = null;
@@ -193,6 +206,29 @@ export class Board {
     el.setAttribute('x', String(x0));
     el.setAttribute('y', String(y0));
     requestAnimationFrame(step);
+  }
+
+  private drawRings() {
+    const s = this.state!;
+    const center = (sq: string) => this.xy(sq, s.orientation).map((v) => v + 50);
+    let html = '';
+    for (const { square, kind } of s.rings ?? []) {
+      const [x, y] = center(square);
+      html += `<g class="ring ${kind}"><circle class="edge" cx="${x}" cy="${y}" r="43"/><circle cx="${x}" cy="${y}" r="43"/></g>`;
+    }
+    for (const { from, to, kind } of s.arrows ?? []) {
+      const [x1, y1] = center(from);
+      const [x2, y2] = center(to);
+      const d = Math.hypot(x2 - x1, y2 - y1);
+      if (!d) continue;
+      const [ux, uy] = [(x2 - x1) / d, (y2 - y1) / d];
+      const [tx, ty] = [x2 - ux * 20, y2 - uy * 20]; // punta, sin tapar del todo la pieza
+      const [bx, by] = [tx - ux * 40, ty - uy * 40];
+      html +=
+        `<g class="arrow ${kind}"><path d="M${x1 + ux * 28} ${y1 + uy * 28}L${bx} ${by}"/>` +
+        `<path class="tip" d="M${tx} ${ty}L${bx - uy * 24} ${by + ux * 24}L${bx + uy * 24} ${by - ux * 24}z"/></g>`;
+    }
+    this.layerRings.innerHTML = html;
   }
 
   private badgeKey = '';
@@ -298,6 +334,11 @@ export class Board {
   }
 
   private onDown(e: PointerEvent) {
+    if (this.state?.onTap && e.button <= 0) {
+      const at = this.squareAt(...this.toBoard(e));
+      if (at) this.state.onTap(at);
+      return;
+    }
     if (!this.state?.movable || e.button > 0) return;
     const sq = this.squareAt(...this.toBoard(e));
     if (!sq) return;

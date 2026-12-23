@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-22 (repaso de seguridad publicado, versión `c9f4ebe7`). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-22 (entrenador de amenazas hecho en local, sin publicar; en línea sigue la versión `c9f4ebe7`). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -35,8 +35,9 @@ trabajo.
 | Reto diario | Un mate al día igual para todos (1500 de Lichess, CC0, en `public/puzzles.json`), semana y racha, 3 logros, resultado en D1 que ven los amigos, y tus mates perdidos comprobados con Stockfish |
 | Reloj y 960 | Ritmos bullet/blitz/rápida también contra la IA, que reparte su tiempo como una persona (R2 de `docs/propuestas/modos.html`); ajedrez 960 contra la IA y en salas, con el enroque en `shared/chess960.js` |
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
+| Entrenador de amenazas | Posiciones de tus partidas donde fallaste con piezas en peligro: primero las señalas y luego juegas, con Stockfish de juez (opción A con entrada 1 de `docs/propuestas/amenazas.html`). Se entra desde la tarjeta del reto y desde el resumen. **Sin publicar** |
 
-Pruebas: `npm test` (205, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (225, incluidas las del entrenador de amenazas, las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
 **Avisos de invitación con la app cerrada publicados el 2026-12-20** (versión
 `97526fb3`, migración `0006_avisos` aplicada en remoto y secreto nuevo
@@ -177,9 +178,11 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     «Seguridad» en `docs/ARQUITECTURA.md`. Sin migración. Añadió el límite
     `API_LIMIT` en `wrangler.jsonc`. En Cuenta hay una sección nueva, «Mis llaves
     y otros dispositivos». Falta probarla en el teléfono.
-23. **Entrenador de amenazas**: posiciones de tus propias partidas donde había
-    piezas en peligro, para aprender a verlas. Es el punto débil que salió al
-    ajustar la IA (punto 13). Antes de hacerlo, enseñar una vista previa.
+23. **Entrenador de amenazas** (hecho en local el 2026-12-22, **sin publicar**;
+    sin migración ni recursos nuevos). El usuario eligió «Señala y juega» con la
+    entrada en la tarjeta del reto y en el resumen. Probado en el navegador con
+    partidas falsas (blancas y negras, 320×568, 412×892, tumbado y escritorio).
+    Falta publicarlo y probarlo en el teléfono con sus partidas reales.
 
 14. ~~Recompensa por racha del reto~~: hecha el 2026-12-14. El usuario eligió
     la llama junto al nombre (C) entre avatar, banner y llama

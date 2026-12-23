@@ -1,0 +1,187 @@
+<!doctype html>
+<!-- Propuestas del entrenador de amenazas (2026-12-22). Elegido: A con la
+     entrada 1. Maquetas que se pueden tocar, con los colores de la app; no
+     son la app. La posición es inventada (motor contra motor), no de una
+     partida del usuario, y la respuesta a cada jugada la calculó Stockfish. -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrenador de amenazas: propuestas</title>
+<style>
+:root{--bg:#13191c;--surface:#1d2a2f;--surface-2:#26363c;--text:#ecebe4;--muted:#9fb0b3;--accent:#e0a458;--sq-dark:#6f8f88;--sq-light:#e6dcc6;--ok:#5dcaa5;--bad:#e07a6a;--line:#ffffff0f;--card:linear-gradient(180deg,#203038,#1a262b);--shadow:inset 0 1px 0 #ffffff10,0 10px 24px #0006;--primary:linear-gradient(180deg,#e9b46d,#d9964a)}
+*{box-sizing:border-box}
+body{background:#0c1012;color:var(--text);font-family:system-ui,sans-serif;margin:0;padding:24px;line-height:1.45}
+h1{font-size:22px;margin:0 0 6px}
+h1.part{margin-top:20px;padding-top:26px;border-top:1px solid #26363c}
+.intro{color:var(--muted);font-size:14px;margin:0 0 24px;max-width:820px}
+.intro b,.desc b{color:var(--text)}
+.opts{display:flex;gap:36px;flex-wrap:wrap;margin-bottom:36px}
+.opt{width:334px;max-width:100%}
+.desc{min-height:232px}
+.desc h2{font-size:18px;margin:0 0 6px}.desc h2 span{color:var(--accent)}
+.desc p{color:var(--muted);font-size:13.5px;margin:0 0 8px}
+.rec{display:inline-block;font-size:11.5px;font-weight:700;color:#1b1408;background:var(--accent);border-radius:999px;padding:2px 9px;margin-bottom:6px}
+.phone{width:100%;height:640px;background:var(--bg);border-radius:32px;border:8px solid #000;overflow:hidden;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:11px}
+.scroll>*{flex:none}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.back{font-weight:600}.muted{color:var(--muted)}
+.chip{font-size:11.5px;background:#3a2a17;color:var(--accent);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.bd{position:relative;width:100%;aspect-ratio:1;border-radius:9px;overflow:hidden;touch-action:manipulation}
+.bd svg{width:100%;height:100%;display:block}
+.bd rect[data-s]{cursor:pointer}
+.bd .pc,.bd .ov{pointer-events:none}
+.ttl{font-size:18px;font-weight:700;margin:0;line-height:1.25}
+.sub{font-size:12.5px;color:var(--muted);margin:0}
+.steps{display:flex;gap:6px}
+.steps i{flex:1;height:4px;border-radius:4px;background:var(--surface-2)}.steps i.on{background:var(--accent)}
+.msg{border-radius:12px;padding:10px 12px;font-size:13.5px;background:var(--surface-2);margin:0}
+.msg.ok{background:#17352d;color:#c4efe1}.msg.bad{background:#3a2420;color:#f3c2b8}.msg.mid{background:#3a2f1b;color:#f3dcb8}
+.row{display:flex;gap:8px}
+button{font:inherit;font-weight:600;font-size:14px;border:0;border-radius:11px;min-height:44px;padding:8px 10px;flex:1;cursor:pointer;background:var(--primary);color:#1b1410}
+button.ghost{background:var(--surface-2);color:var(--text)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cardx{background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.cardx strong{font-size:16px}
+.go{background:var(--primary);color:#1b1408;border-radius:13px;padding:10px 13px;display:flex;justify-content:space-between;align-items:center}
+.go small,.big small{display:block;font-size:12px;color:#4a3415}
+.lk{color:var(--accent);font-weight:600;font-size:13.5px}
+.new{outline:2px dashed #e0a458aa;outline-offset:4px;border-radius:8px}
+.wk{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);text-align:center}
+.wk i{display:block;width:26px;height:26px;border-radius:50%;background:var(--accent);margin-bottom:3px}.wk i.n{background:none;border:2px solid var(--surface-2)}
+.big{border-radius:18px;padding:14px;min-height:88px;display:flex;flex-direction:column;justify-content:flex-end;flex:1;background:var(--card);border:1px solid var(--line)}
+.big.p{background:var(--primary);color:#1b1408}.big:not(.p) small{color:var(--muted)}
+.tabs{height:54px;background:var(--surface);display:flex;justify-content:space-around;align-items:center;font-size:11.5px;color:var(--muted);flex:none}.tabs b{color:var(--accent)}
+@media(max-width:760px){body{padding:16px}.desc{min-height:0}.opts{gap:28px}}
+</style></head><body>
+
+<h1>1 · ¿Cómo quieres entrenar?</h1>
+<p class="intro">Las tres maquetas <b>se pueden tocar</b> y usan la misma posición, para compararlas en
+igualdad. Juegas con blancas. En la app saldrían posiciones de tus propias partidas.</p>
+
+<div class="opts">
+<section class="opt"><div class="desc"><span class="rec">Mi recomendación</span>
+<h2><span>A</span> · Señala y juega</h2>
+<p>Primero tocas tus piezas en peligro. Después haces tu jugada.</p>
+<p><b>A favor:</b> entrena justo el paso que se salta, mirar antes de mover, y te dice cuál no viste.</p>
+<p><b>En contra:</b> es la más lenta, cerca de un minuto por posición.</p></div>
+<div class="phone"><div class="scroll" id="A"></div></div></section>
+
+<section class="opt"><div class="desc">
+<h2><span>B</span> · Solo juega</h2>
+<p>Ves la posición y mueves, sin avisos. Al terminar te enseña qué estaba en peligro.</p>
+<p><b>A favor:</b> es lo más parecido a una partida, y lo más rápido de construir.</p>
+<p><b>En contra:</b> puedes acertar sin haber visto el peligro, y si fallas no se sabe si no lo viste o elegiste mal.</p></div>
+<div class="phone"><div class="scroll" id="B"></div></div></section>
+
+<section class="opt"><div class="desc">
+<h2><span>C</span> · ¿Es segura?</h2>
+<p>Te propone una jugada y respondes si es segura o si pierdes algo. Rondas cortas.</p>
+<p><b>A favor:</b> unos segundos por pregunta, ideal para ratos sueltos.</p>
+<p><b>En contra:</b> con dos respuestas se acierta la mitad al azar, y no practicas buscar la jugada buena.</p></div>
+<div class="phone"><div class="scroll" id="C"></div></div></section>
+</div>
+
+<h1 class="part">2 · ¿Por dónde se entra?</h1>
+<p class="intro">Lo nuevo va marcado con una línea de puntos. Los números son inventados.</p>
+<div class="opts">
+<section class="opt"><div class="desc" style="min-height:150px"><span class="rec">Mi recomendación</span>
+<h2><span>1</span> · En la tarjeta del reto y al acabar una partida</h2>
+<p>Un enlace junto a los mates perdidos, y otro en el resumen de la partida, cuando aún la recuerdas. La pestaña Jugar no crece.</p></div>
+<div class="phone"><div class="scroll">
+<div class="cardx"><div class="spread"><strong>Reto de hoy</strong><span class="chip">4 días seguidos</span></div>
+<div class="wk"><span><i></i>L</span><span><i></i>M</span><span><i class="n"></i>X</span><span><i class="n"></i>J</span><span><i class="n"></i>V</span><span><i class="n"></i>S</span><span><i class="n"></i>D</span></div>
+<div class="go"><div><b>Practicar más mates</b><small>Hoy: resuelto a la primera</small></div><span>›</span></div>
+<span class="lk">2 mates que se te escaparon · Practicar ›</span>
+<span class="lk new">12 posiciones con piezas en peligro · Entrenar ›</span></div>
+<div class="muted" style="font-size:12px;margin-top:6px">Y en el resumen de cada partida:</div>
+<div class="cardx"><strong>Has perdido contra la IA</strong><span class="muted" style="font-size:13px">34 jugadas · precisión 71 %</span>
+<span class="lk new">3 veces tuviste piezas en peligro · Entrenarlas ›</span>
+<div class="row"><button class="ghost" tabindex="-1">Repasar</button><button tabindex="-1">Revancha</button></div></div>
+</div></div></section>
+
+<section class="opt"><div class="desc" style="min-height:150px">
+<h2><span>2</span> · Tarjeta propia en Jugar</h2>
+<p>Siempre a la vista, con tu progreso. Se nota más, pero la pestaña Jugar se alarga y en un teléfono pequeño habrá que desplazarse.</p></div>
+<div class="phone"><div class="scroll">
+<div class="cardx"><div class="spread"><strong>Reto de hoy</strong><span class="chip">4 días seguidos</span></div>
+<div class="wk"><span><i></i>L</span><span><i></i>M</span><span><i class="n"></i>X</span><span><i class="n"></i>J</span><span><i class="n"></i>V</span><span><i class="n"></i>S</span><span><i class="n"></i>D</span></div>
+<div class="go"><div><b>Practicar más mates</b><small>Hoy: resuelto a la primera</small></div><span>›</span></div></div>
+<div class="cardx new" style="border-radius:18px"><div class="spread"><strong>Piezas en peligro</strong><span class="chip">12 por hacer</span></div>
+<span class="muted" style="font-size:13px">De tus partidas. Viste 7 de las últimas 10.</span>
+<div class="go"><b>Entrenar</b><span>›</span></div></div>
+<div class="row"><div class="big p"><b>Contra la IA</b><small>Nivel 2</small></div><div class="big"><b>Contra una persona</b><small>En línea o aquí</small></div></div>
+</div><div class="tabs"><b>Jugar</b><span>Historial</span><span>Amigos</span><span>Tú</span></div></div></section>
+</div>
+
+<script>
+const EX={"d4f6":["Bxf6",373,"Qxf6","d8f6"],"d4b2":["Bb2",-8,"exf3","e4f3"],"d4a1":["Ba1",-19,"exf3","e4f3"],"d4c3":["Bc3",-24,"exf3","e4f3"],"d4f2":["Bf2",-81,"exf3","e4f3"],"d4e3":["Be3",-102,"exf3","e4f3"],"d4g1":["Bg1",-132,"exf3","e4f3"],"f3e4":["Bxe4",-137,"cxd4","c5d4"],"f1g3":["Ng3",-165,"exf3","e4f3"],"d2d3":["d3",-290,"exf3","e4f3"],"b1c3":["Nc3",-320,"exf3","e4f3"],"f3e2":["Be2",-426,"cxd4","c5d4"],"f3g4":["Bg4",-462,"cxd4","c5d4"],"d4e5":["Be5",-494,"dxe5","d6e5"],"g2g4":["g4",-540,"cxd4","c5d4"],"f3h5":["Bh5",-540,"cxd4","c5d4"],"h2h4":["h4",-544,"cxd4","c5d4"],"g2g3":["g3",-547,"cxd4","c5d4"],"b1a3":["Na3",-547,"cxd4","c5d4"],"c2c3":["c3",-549,"cxd4","c5d4"],"b3b4":["b4",-553,"cxd4","c5d4"],"h2h3":["h3",-558,"cxd4","c5d4"],"d4c5":["Bxc5",-564,"exf3","e4f3"],"c2c4":["c4",-586,"cxd4","c5d4"],"a4a5":["a5",-595,"cxd4","c5d4"],"f1e3":["Ne3",-629,"cxd4","c5d4"],"d1e2":["Qe2",-635,"exf3","e4f3"],"f4f5":["f5",-638,"cxd4","c5d4"],"e1f2":["Kf2",-703,"cxd4","c5d4"],"h1g1":["Rg1",-715,"cxd4","c5d4"],"e1e2":["Ke2",-941,"exf3+","e4f3"]};
+const POS={};'r1bqkb1r/pp5p/3ppnp1/2p5/P2BpP2/1P3B2/2PP2PP/1NRQKN1R'.split('/').forEach((r,i)=>{let c=0;for(const ch of r){if(+ch)c+=+ch;else POS['abcdefgh'[c++]+(8-i)]=ch}});
+const P={k:'<path d="M36 82q2-19 8-30h12q6 11 8 30z"/><path d="M37 49q0-18 13-21q13 3 13 21z"/><path d="M47 28v-7h-6v-6h6V8h6v7h6v6h-6v7z"/>',q:'<path d="M32 82q3-20 10-30h16q7 10 10 30z"/><path d="M30 52l6-26 8 16 6-22 6 22 8-16 6 26z"/>',r:'<path d="M34 82l3-30h26l3 30z"/><path d="M32 52V30h8v7h6v-7h8v7h6v-7h8v22z"/>',b:'<path d="M36 82q3-20 9-28h10q6 8 9 28z"/><path d="M50 18q14 12 12 28q-2 9-12 9q-10 0-12-9q-2-16 12-28z"/>',n:'<path d="M34 82q0-16 8-26l-8-4q-2-12 10-22l4-10 5 8q17 2 19 24q2 18-2 30z"/>',p:'<path d="M36 82q3-18 9-24h10q6 6 9 24z"/><circle cx="50" cy="40" r="12"/>'};
+const NAME={p:'el peón',n:'el caballo',b:'el alfil',r:'la torre',q:'la dama',k:'el rey'};
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const DANGER={d4:'c5',f3:'e4'};
+const xy=s=>[(s.charCodeAt(0)-97)*100+50,(8-s[1])*100+50];
+const moved=(pos,u)=>{const p={...pos};p[u.slice(2,4)]=p[u.slice(0,2)];delete p[u.slice(0,2)];return p};
+function board({pos,rings={},arrows=[],sel,dots=[],label},onTap){
+  let h='<svg viewBox="0 0 800 800" role="group" aria-label="'+label+'">';
+  for(let r=8;r>0;r--)for(let c=0;c<8;c++){const s='abcdefgh'[c]+r,[x,y]=xy(s);
+    h+=`<rect data-s="${s}" x="${x-50}" y="${y-50}" width="100" height="100" fill="${(r+c)%2?'var(--sq-dark)':'var(--sq-light)'}"/>`;
+    if(s===sel)h+=`<rect class="ov" x="${x-50}" y="${y-50}" width="100" height="100" fill="#e0a458aa"/>`;}
+  for(const s in pos){const[x,y]=xy(s),w=pos[s]<'a';h+=`<g class="pc" transform="translate(${x-50} ${y-50})" fill="${w?'#fbf6ea':'#2b2b33'}" stroke="${w?'#2a2622':'#f0e9da'}" stroke-width="4" stroke-linejoin="round">${P[pos[s].toLowerCase()]}</g>`}
+  for(const s in rings){const[x,y]=xy(s);h+=`<circle class="ov" cx="${x}" cy="${y}" r="43" fill="none" stroke="#13191c" stroke-width="13"/><circle class="ov" cx="${x}" cy="${y}" r="43" fill="none" stroke="${rings[s]}" stroke-width="8"/>`}
+  for(const s of dots){const[x,y]=xy(s);h+=pos[s]?`<circle class="ov" cx="${x}" cy="${y}" r="42" fill="none" stroke="#1d2a2f90" stroke-width="8"/>`:`<circle class="ov" cx="${x}" cy="${y}" r="15" fill="#1d2a2f90" stroke="#ffffff8c" stroke-width="3"/>`}
+  for(const[a,b,col]of arrows){const[x1,y1]=xy(a),[x2,y2]=xy(b),d=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/d,uy=(y2-y1)/d,tx=x2-ux*22,ty=y2-uy*22,bx=tx-ux*40,by=ty-uy*40;
+    h+=`<g class="ov" opacity=".92"><path d="M${x1+ux*30} ${y1+uy*30}L${bx} ${by}" stroke="${col}" stroke-width="15" stroke-linecap="round"/><path d="M${tx} ${ty}L${bx-uy*24} ${by+ux*24}L${bx+uy*24} ${by-ux*24}z" fill="${col}"/></g>`}
+  const el=document.createElement('div');el.className='bd';el.innerHTML=h+'</svg>';
+  if(onTap)el.onclick=e=>{const s=e.target.dataset?.s;if(s)onTap(s)};return el}
+const RED='#d9503c',GOLD='#e0a458',GREEN='#3fae88';
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const btns=(...b)=>{const r=el('div','row');b.forEach(([t,f,g])=>{const x=el('button',g?'ghost':'',t);x.onclick=f;r.append(x)});return r};
+const head=(l,r)=>{const h=el('div','spread');h.append(el('span','back',l),el('span','chip',r));return h};
+function verdict(u){const[san,cp,rep]=EX[u];
+  if(u==='d4f6')return['ok','¡Muy bien! Bxf6 se come el caballo que defendía e4. Si la dama recaptura en f6, tu otro alfil toma en e4 y está a salvo.'];
+  if(cp>-90)return['mid',`Salvas el alfil de d4, pero pierdes el otro: ${rep}. Había una jugada que los salvaba a los dos.`];
+  return['bad',`Tras ${san}, el rival juega ${rep} y pierdes material.`]}
+function move(st,s,draw){const mine=x=>POS[x]&&POS[x]===POS[x].toUpperCase();
+  if(st.sel&&EX[st.sel+s]){st.done=st.sel+s;st.sel=null}else st.sel=mine(s)?s:null;draw()}
+const dotsOf=s=>s?Object.keys(EX).filter(u=>u.startsWith(s)).map(u=>u.slice(2,4)):[];
+function result(st,box,again,extra){const u=st.done,[k,t]=verdict(u),r=EX[u][3];
+  box.append(board({pos:moved(POS,u),arrows:[[u.slice(0,2),u.slice(2,4),GOLD],...(k==='ok'?[]:[[r.slice(0,2),r.slice(2,4),RED]])],label:'Tu jugada'}));
+  box.append(el('p','msg '+k,t));if(extra)extra();box.append(again)}
+
+function A(){const st={step:1,marks:new Set(),sel:null,done:null},box=document.getElementById('A');
+  const reset=()=>{Object.assign(st,{step:1,marks:new Set(),sel:null,done:null});draw()};
+  const steps=()=>{const s=el('div','steps');s.innerHTML=`<i class="on"></i><i class="${st.step>2?'on':''}"></i>`;return s};
+  function draw(){box.replaceChildren(head('‹ Inicio','3 de 12'),steps());
+    if(st.step===1){const rings={};st.marks.forEach(s=>rings[s]=GOLD);
+      box.append(board({pos:POS,rings,label:'Toca tus piezas en peligro'},s=>{if(POS[s]&&POS[s]===POS[s].toUpperCase()&&POS[s]!=='K'){st.marks.has(s)?st.marks.delete(s):st.marks.add(s);draw()}}));
+      box.append(el('p','ttl','¿Qué piezas tuyas están en peligro?'),el('p','sub','Tócalas. Puede haber una, varias o ninguna.'));
+      box.append(btns([st.marks.size?`Comprobar (${st.marks.size})`:'Ninguna',()=>{st.step=2;draw()}]))}
+    else if(st.step===2){const rings={},ar=[],miss=[],extra=[];
+      for(const s in DANGER){const ok=st.marks.has(s);rings[s]=ok?GREEN:RED;ar.push([DANGER[s],s,ok?GREEN:RED]);if(!ok)miss.push(s)}
+      st.marks.forEach(s=>{if(!DANGER[s]){rings[s]='#9fb0b3';extra.push(s)}});
+      box.append(board({pos:POS,rings,arrows:ar,label:'Piezas en peligro'}));
+      const good=!miss.length&&!extra.length;
+      box.append(el('p','msg '+(good?'ok':'bad'),good?'¡Las dos! Un peón ataca a cada alfil, y un peón vale menos: aunque estén defendidos, pierdes con el cambio.':[miss.length?`Se te pasó ${miss.map(s=>`el alfil de ${s}, atacado por el peón de ${DANGER[s]}`).join(', y ')}.`:'',...extra.map(s=>`${cap(NAME[POS[s].toLowerCase()])} de ${s} no está en peligro.`)].filter(Boolean).join(' ')));
+      box.append(btns(['Ahora, juega',()=>{st.step=3;draw()}]))}
+    else if(!st.done){box.append(board({pos:POS,rings:{d4:RED,f3:RED},sel:st.sel,dots:dotsOf(st.sel),label:'Haz tu jugada'},s=>move(st,s,draw)));
+      box.append(el('p','ttl','Juega: salva lo que puedas'),el('p','sub','Toca una pieza y luego la casilla. Una jugada los salva a los dos.'))}
+    else result(st,box,btns(['Probar otra',()=>{st.done=null;draw()},1],['Empezar de nuevo',reset]))}
+  draw()}
+
+function B(){const st={sel:null,done:null,see:false},box=document.getElementById('B');
+  function draw(){box.replaceChildren(head('‹ Inicio','3 de 12'));
+    if(st.see){box.append(board({pos:POS,rings:{d4:RED,f3:RED},arrows:[['c5','d4',RED],['e4','f3',RED]],label:'Lo que estaba en peligro'}),el('p','msg','Tus dos alfiles estaban atacados por peones.'),btns(['Empezar de nuevo',()=>{Object.assign(st,{sel:null,done:null,see:false});draw()}]))}
+    else if(!st.done)box.append(board({pos:POS,sel:st.sel,dots:dotsOf(st.sel),label:'Haz tu jugada'},s=>move(st,s,draw)),el('p','ttl','¿Qué juegas?'),el('p','sub','Juegan blancas. Toca una pieza y luego la casilla.'));
+    else result(st,box,btns(['Probar otra',()=>{st.done=null;draw()},1],['Ver el peligro',()=>{st.see=true;draw()}]))}
+  draw()}
+
+function C(){const Q=[['d4e5',false,'No es segura: el peón de d6 se come el alfil en e5, y el de f3 sigue atacado.'],['d4f6',true,'Es segura: te comes un caballo, y si la dama recaptura, tu otro alfil toma en e4.'],['f3e2',false,'No es segura: salvas ese alfil, pero cxd4 se come el otro.']];
+  const st={i:0,ans:null,hits:0},box=document.getElementById('C');
+  function draw(){box.replaceChildren(head('‹ Inicio',`${Math.min(st.i+1,3)} de 3`));
+    if(st.i===3){box.append(el('p','ttl',`${st.hits} de 3`),el('p','sub','En la app cada pregunta sería de una posición distinta.'),btns(['Otra ronda',()=>{Object.assign(st,{i:0,ans:null,hits:0});draw()}]));return}
+    const[u,safe,txt]=Q[st.i],[san,,,r]=EX[u];
+    if(st.ans===null){box.append(board({pos:POS,arrows:[[u.slice(0,2),u.slice(2,4),GOLD]],label:'Jugada propuesta '+san}),el('p','ttl',`Quieres jugar ${san}. ¿Es segura?`),el('p','sub','Mira qué puede comerse el rival después.'));
+      const a=v=>()=>{st.ans=v;if(v===safe)st.hits++;draw()};box.append(btns(['Es segura',a(true),1],['Pierdo algo',a(false),1]))}
+    else box.append(board({pos:moved(POS,u),arrows:[[u.slice(0,2),u.slice(2,4),GOLD],...(safe?[]:[[r.slice(0,2),r.slice(2,4),RED]])],label:'Resultado'}),el('p','msg '+(st.ans===safe?'ok':'bad'),(st.ans===safe?'Correcto. ':'Fallaste. ')+txt),btns([st.i<2?'Siguiente':'Ver resultado',()=>{st.i++;st.ans=null;draw()}]))}
+  draw()}
+A();B();C();
+</script></body></html>

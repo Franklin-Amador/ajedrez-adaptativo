@@ -647,6 +647,24 @@ body:has(.update-bar:not([hidden])) .home { padding-bottom: calc(11rem + env(saf
 .pz-friends small.ok { color: #5dcaa5; }
 .pz-credit { font-size: 0.75rem; }
 .badge.hint circle { fill: var(--accent); }
+
+/* Entrenador de amenazas: aros, flechas y los dos pasos. */
+.ring, .arrow { --c: var(--accent); }
+.ring.ok, .arrow.ok { --c: #2f9d7c; }
+.ring.bad, .arrow.bad { --c: #d9503c; }
+.ring.off, .arrow.off { --c: #8a9a9d; }
+.ring circle { fill: none; stroke: var(--c); stroke-width: 8; }
+.ring .edge { stroke: #13191c; stroke-width: 13; }
+.arrow { opacity: 0.92; }
+.arrow path { stroke: var(--c); stroke-width: 15; stroke-linecap: round; fill: none; }
+.arrow .tip { fill: var(--c); stroke: none; }
+.th-steps { display: flex; gap: 0.4rem; list-style: none; margin: 0; padding: 0; }
+.th-steps li { flex: 1; height: 4px; border-radius: 4px; background: var(--accent); }
+.th-steps li.todo { background: var(--surface-2); }
+.th-title { font-size: 1.25rem; line-height: 1.25; }
+.pz-msg.ok { background: #17352d; color: #c4efe1; }
+.pz-msg.mid { background: #3a2f1b; color: #f3dcb8; }
+.sm-threats { display: block; }
 .fr-daily { color: #5dcaa5; white-space: nowrap; }
 
 /* Llama de racha del reto junto a un nombre */

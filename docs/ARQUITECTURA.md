@@ -343,6 +343,34 @@ servidor. Se guarda con `mode: 'local'` y sus jugadas con `by: 'local'`.
 - El resumen y el repaso valen para los dos: `reviewGame(partida, bando)`.
 - Mientras se juega se pide que no se apague la pantalla (Wake Lock).
 
+## Entrenador de amenazas (2026-12-22)
+
+`src/threats.ts` (lógica) y la sección del mismo nombre en `src/main.ts`. Todo en
+el dispositivo y sin conexión.
+
+- **Qué está en peligro.** Una pieza tuya (peones aparte) que el rival puede
+  capturar ganando material, contando la serie de capturas entera con jugadas
+  legales. Por eso una pieza clavada no amenaza. Es más fino que `threatsOf` de
+  `src/exploit.ts`, que mira solo defensas y valores porque se calcula mucho.
+- **Qué posiciones salen.** Las de tus 60 partidas más recientes en las que
+  perdiste 5 puntos o más de probabilidad de ganar, con la partida abierta, sin
+  estar en jaque y con al menos 2 puntos de material en juego. Si la misma pieza
+  sigue colgada en jugadas seguidas, sale una vez. Fuera el 960 (el enroque
+  lleva otra notación) y las partidas de dos en un teléfono.
+- **Una de cada cuatro no tiene nada en peligro** (algo atacado, pero bien
+  defendido), para que la respuesta no sea siempre «algo hay».
+- **Corrección de la jugada.** Stockfish evalúa la posición que dejas: menos de 3
+  puntos perdidos es buena, menos de 8 regular. No se exige que no quede nada
+  atacado, porque a veces lo mejor es ganar algo a cambio.
+- **Repetición.** Dominada si señalas todo y juegas bien a la primera; si no,
+  vuelve a los 3 días. Progreso en `localStorage` (`ajedrez.threats`), sin
+  sincronizar, como la práctica.
+- **Coste.** Unos 10 ms por partida en el PC la primera vez; se reparte entre
+  fotogramas y queda en memoria.
+- *Límite conocido*: que aciertes más aquí no prueba que falles menos en tus
+  partidas. Para saberlo, comparar la pérdida con piezas en peligro (222 cp el
+  2026-12-21) en partidas nuevas.
+
 ## Seguridad (repaso del 2026-12-22)
 
 - **Salas**: una acción solo se guarda si cambió la sala (`changed`); si no, se

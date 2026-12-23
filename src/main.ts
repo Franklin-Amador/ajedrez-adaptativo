@@ -74,6 +74,10 @@ import {
   type MateLen,
   type PracticeOutcome,
 } from './practice';
+import {
+  checkMarks, judgeMove, loadThreats, MAX_GAMES, nextThreat, pendingThreats, recordThreat, saveThreats, threatTasks,
+  type MarkResult, type PlayResult, type ThreatTask,
+} from './threats';
 import { currentStreak, dayKey, liveStreak, loadDaily, markMissedDone, missedDone, puzzleIndex, saveEntry, week } from './daily';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -240,8 +244,9 @@ function soundForNewMove() {
 }
 
 function render() {
-  document.body.classList.toggle('local-mode', !!local() && !review && !pz);
+  document.body.classList.toggle('local-mode', !!local() && !review && !pz && !th);
   if (pz) return renderPuzzle();
+  if (th) return renderThreat();
   if (review) return renderReview();
   soundForNewMove();
   el.reviewBar.hidden = true;
@@ -761,6 +766,8 @@ function openSummary(rec: GameRecord, me: Color = rec.playerColor) {
     ul.appendChild(li);
   }
   parts.push(section('Cómo mejorar', ul));
+  const toTrain = threatButton(rec);
+  if (toTrain) parts.push(toTrain);
 
   el.summaryBody.replaceChildren(...parts);
   syncSummaryRematch();
@@ -817,6 +824,7 @@ async function maybeShowSummary() {
 
 async function onBoardMove(from: string, to: string) {
   if (pz) return puzzleMove(from, to);
+  if (th) return threatMove(from, to);
   if (!game) return;
   let promotion: string | undefined;
   if (game.needsPromotion(from, to)) {
@@ -1376,6 +1384,7 @@ $('m-ai').addEventListener('click', () => openNewGame(undefined, 'ai'));
 $('m-human').addEventListener('click', () => openNewGame(undefined, 'human'));
 $('btn-menu').addEventListener('click', () => {
   if (pz) exitPuzzle();
+  if (th) exitThreat();
   if (review) exitReview();
   showView('home');
 });
@@ -2702,6 +2711,10 @@ async function renderDailyCard() {
   const link = $('dc-missed');
   link.hidden = !missed.length;
   link.textContent = `${missed.length} ${missed.length === 1 ? 'mate que se te escapó' : 'mates que se te escaparon'} · Practicar ›`;
+  const threats = await threatsLeft().catch(() => 0);
+  const train = $('dc-threats');
+  train.hidden = !threats;
+  train.textContent = `${threats} ${threats === 1 ? 'posición' : 'posiciones'} con piezas en peligro · Entrenar ›`;
 }
 
 async function openDaily() {
@@ -2745,6 +2758,7 @@ async function openMissed(skip?: string) {
 
 function startPuzzle(run: PuzzleRun, ctx: PuzzleCtx) {
   if (review) exitReview();
+  if (th) exitThreat();
   pz = { run, ctx, busy: false, msg: '', msgKind: 'info', hintSq: null, show: null, fresh: [], more: false };
   document.body.classList.add('puzzle-mode');
   showView('game');
@@ -3005,6 +3019,232 @@ $('pz-next').addEventListener('click', () => {
   else void openMissed(ctx?.kind === 'missed' ? ctx.missed.id : undefined);
 });
 $('pz-close').addEventListener('click', () => exitPuzzle(true));
+
+// --- Entrenador de amenazas --------------------------------------------------------
+
+interface ThreatView {
+  task: ThreatTask;
+  /** Solo las de esta partida (desde su resumen). */
+  gameId?: string;
+  /** Señalar, ver la corrección, jugar y ver el resultado. */
+  step: 'mark' | 'marked' | 'play' | 'played';
+  marks: Set<string>;
+  marked: MarkResult | null;
+  busy: boolean;
+  /** Posición tras tu jugada (o la buena), mientras se enseña. */
+  shown: { chess: Chess; uci: string; reply?: string } | null;
+  result: PlayResult | null;
+  /** Ya apuntada: repetir la jugada no cambia el resultado. */
+  recorded: boolean;
+  /** Quedan más después de esta. */
+  more: boolean;
+}
+
+let th: ThreatView | null = null;
+
+async function trainable(gameId?: string) {
+  const games = (await allGames()).filter((g) => !gameId || g.id === gameId).slice(0, MAX_GAMES);
+  // La primera vez hay que contar capturas en cada fallo (unos 10 ms por partida
+  // en el PC): de una en una, para no congelar la pantalla. Luego queda en memoria.
+  for (const g of games) {
+    threatTasks([g]);
+    await sleep(0);
+  }
+  return threatTasks(games);
+}
+
+const threatsLeft = async (gameId?: string) => pendingThreats((await trainable(gameId)).threats, loadThreats()).length;
+
+/** El botón del resumen: entrenar lo de esa partida. */
+function threatButton(rec: GameRecord): HTMLElement | null {
+  const n = pendingThreats(threatTasks([rec]).threats, loadThreats()).length;
+  if (!n) return null;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'dc-link sm-threats';
+  b.textContent = `${n === 1 ? 'Una vez' : `${n} veces`} fallaste con piezas en peligro · ${n === 1 ? 'Entrenarla' : 'Entrenarlas'} ›`;
+  b.onclick = () => {
+    el.dlgSummary.close();
+    void openThreat(rec.id);
+  };
+  return b;
+}
+
+async function openThreat(gameId?: string) {
+  const task = nextThreat(await trainable(gameId), loadThreats());
+  if (!task) return exitThreat(true);
+  if (review) exitReview();
+  if (pz) exitPuzzle();
+  th = { task, gameId, step: 'mark', marks: new Set(), marked: null, busy: false, shown: null, result: null, recorded: false, more: false };
+  document.body.classList.add('puzzle-mode');
+  showView('game');
+}
+
+function exitThreat(home = false) {
+  th = null;
+  $('threat-bar').hidden = true;
+  document.body.classList.remove('puzzle-mode');
+  if (home) showView('home');
+}
+
+function renderThreat() {
+  const t = th!;
+  const { task, step } = t;
+  $('threat-bar').hidden = false;
+  const c = t.shown?.chess ?? new Chess(task.fen);
+  const own = (sq: string) => {
+    const p = c.get(sq as never);
+    return !!p && p.color === task.me && p.type !== 'k' && p.type !== 'p';
+  };
+  const missed = new Set(t.marked?.missed);
+  const last = t.shown?.uci ?? task.last;
+  board.render({
+    squares: boardSquares(c),
+    orientation: task.me,
+    lastMove: last ? [last.slice(0, 2), last.slice(2, 4)] : undefined,
+    check: checkSquare(c),
+    movable: step === 'play' && !t.busy ? puzzleMovable(c) : null,
+    onTap:
+      step === 'mark'
+        ? (sq) => {
+            if (!own(sq)) return;
+            if (!t.marks.delete(sq)) t.marks.add(sq);
+            render();
+          }
+        : undefined,
+    rings:
+      step === 'mark'
+        ? [...t.marks].map((square) => ({ square, kind: 'mark' }))
+        : step === 'marked'
+          ? [
+              ...task.dangers.map((d) => ({ square: d.square, kind: missed.has(d.square) ? ('bad' as const) : ('ok' as const) })),
+              ...t.marked!.wrong.map((square) => ({ square, kind: 'off' as const })),
+            ]
+          : step === 'play' && !t.busy
+            ? task.dangers.map((d) => ({ square: d.square, kind: 'bad' }))
+            : [],
+    arrows:
+      step === 'marked'
+        ? task.dangers.map((d) => ({ from: d.from, to: d.square, kind: missed.has(d.square) ? 'bad' : 'ok' }))
+        : t.shown?.reply
+          ? [{ from: t.shown.reply.slice(0, 2), to: t.shown.reply.slice(2, 4), kind: 'bad' }]
+          : [],
+  });
+
+  const calm = !task.dangers.length;
+  const over = step === 'played' || (step === 'marked' && calm);
+  $('th-kicker').textContent = `Piezas en peligro · ${new Date(task.date).toLocaleDateString('es', { day: 'numeric', month: 'short' })} contra ${task.rival}`;
+  $('th-step2').className = step === 'play' || step === 'played' ? '' : 'todo';
+  $('th-title').textContent =
+    step === 'mark' ? '¿Qué piezas tuyas están en peligro?'
+    : step === 'marked' ? (t.marked!.ok ? 'Lo viste todo' : 'Mira bien')
+    : step === 'play' ? 'Ahora juega'
+    : t.result?.kind === 'good' ? 'Resuelta' : t.result ? 'Había algo mejor' : 'La mejor jugada';
+  const sub = $('th-sub');
+  sub.textContent =
+    step === 'mark' ? 'Tócalas. Puede haber una, varias o ninguna. Los peones no cuentan.'
+    : step === 'play' ? `Juegan ${sideName(task.me)}. Salva lo que puedas, o gana algo a cambio.`
+    : '';
+  sub.hidden = !sub.textContent;
+  const msg = $('th-msg');
+  const text = step === 'marked' ? t.marked!.text : t.busy ? 'Comprobando…' : step === 'played' ? (t.result?.text ?? `La mejor era ${uciToSan(task.fen, task.bestUci)}.`) : '';
+  msg.hidden = !text;
+  msg.textContent = text;
+  msg.className = `pz-msg ${step === 'marked' ? (t.marked!.ok ? 'ok' : 'bad') : !t.busy && t.result ? { good: 'ok', mid: 'mid', bad: 'bad' }[t.result.kind] : ''}`;
+  const played = $('th-played');
+  played.hidden = !over;
+  played.textContent = `En la partida jugaste ${task.playedSan}.`;
+
+  const main = $<HTMLButtonElement>('th-main');
+  const alt = $<HTMLButtonElement>('th-alt');
+  main.disabled = alt.disabled = t.busy;
+  main.hidden = step === 'play';
+  main.textContent =
+    step === 'mark' ? (t.marks.size ? `Comprobar (${t.marks.size})` : 'Ninguna')
+    : !over ? 'Ahora, juega'
+    : t.more ? 'Siguiente' : 'Listo';
+  // Antes de jugar bien se puede repetir; después de rendirse o acertar, no hace falta.
+  const altText = step === 'play' ? 'Ver la mejor' : step === 'played' && t.result && t.result.kind !== 'good' ? 'Probar otra' : '';
+  alt.hidden = !altText;
+  alt.textContent = altText;
+  const { recent } = loadThreats();
+  const score = $('th-score');
+  score.hidden = !over || !recent.length;
+  score.textContent = recent.length === 1 ? '' : `En las últimas ${recent.length} viste todo el peligro ${recent.filter(Boolean).length} ${recent.filter(Boolean).length === 1 ? 'vez' : 'veces'}.`;
+}
+
+/** Apunta la posición la primera vez que se termina. */
+async function recordThreatView(t: ThreatView, played: boolean) {
+  if (!t.recorded) {
+    t.recorded = true;
+    const seen = !!t.marked?.ok;
+    saveThreats(recordThreat(loadThreats(), t.task.id, seen, seen && played));
+  }
+  t.more = (await threatsLeft(t.gameId)) > 0;
+}
+
+async function threatMove(from: string, to: string) {
+  const t = th;
+  if (!t || t.busy || t.step !== 'play') return render();
+  const c = new Chess(t.task.fen);
+  let uci = from + to;
+  const piece = c.get(from as never);
+  if (piece?.type === 'p' && (to[1] === '8' || to[1] === '1')) uci += t.task.bestUci.startsWith(uci) ? (t.task.bestUci[4] ?? 'q') : 'q';
+  try {
+    c.move({ from, to, promotion: uci[4] });
+  } catch {
+    return render();
+  }
+  play(c.inCheck() ? 'check' : 'move');
+  t.shown = { chess: c, uci };
+  t.busy = true;
+  render();
+  const after = c.isGameOver() ? null : await engine.analyse(c.fen()).catch(() => null);
+  if (th !== t) return;
+  t.result = judgeMove(t.task, uci, after);
+  t.shown.reply = t.result.reply;
+  await recordThreatView(t, t.result.kind === 'good');
+  if (th !== t) return;
+  t.busy = false;
+  t.step = 'played';
+  play(t.result.kind === 'good' ? 'win' : 'lose');
+  render();
+}
+
+$('dc-threats').addEventListener('click', () => void openThreat());
+$('th-main').addEventListener('click', async () => {
+  const t = th;
+  if (!t || t.busy) return;
+  if (t.step === 'mark') {
+    t.marked = checkMarks(t.task, t.marks);
+    t.step = 'marked';
+    play(t.marked.ok ? 'move' : 'lose');
+    if (!t.task.dangers.length) await recordThreatView(t, true);
+    if (th === t) render();
+  } else if (t.step === 'marked' && t.task.dangers.length) {
+    t.step = 'play';
+    render();
+  } else if (t.more) void openThreat(t.gameId);
+  else exitThreat(true);
+});
+$('th-alt').addEventListener('click', async () => {
+  const t = th;
+  if (!t || t.busy) return;
+  if (t.step === 'played') {
+    t.shown = t.result = null;
+    t.step = 'play';
+    return render();
+  }
+  // Ver la mejor: cuenta como fallada, así que volverá otro día.
+  const c = new Chess(t.task.fen);
+  const uci = t.task.bestUci;
+  c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  t.shown = { chess: c, uci };
+  t.result = null;
+  t.step = 'played';
+  await recordThreatView(t, false);
+  if (th === t) render();
+});
 
 // --- Arranque ----------------------------------------------------------------
 

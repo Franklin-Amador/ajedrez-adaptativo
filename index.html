@@ -35,6 +35,7 @@
           </button>
           <button id="dc-today" class="dc-link" type="button" hidden>Ver el reto de hoy y a tus amigos ›</button>
           <button id="dc-missed" class="dc-link" type="button" hidden></button>
+          <button id="dc-threats" class="dc-link" type="button" hidden></button>
         </section>
         <div class="play-grid">
         <button id="m-ai" class="play-card main" type="button">
@@ -205,6 +206,19 @@
           </div>
           <ol id="pz-week" class="week" aria-label="Esta semana"></ol>
           <p id="pz-credit" class="meta pz-credit">Problemas de la colección pública de Lichess (dominio público, CC0).</p>
+        </div>
+        <div id="threat-bar" class="puzzle-bar" hidden>
+          <ol class="th-steps" aria-hidden="true"><li></li><li id="th-step2"></li></ol>
+          <p id="th-kicker" class="meta"></p>
+          <h2 id="th-title" class="pz-title th-title"></h2>
+          <p id="th-sub" class="meta"></p>
+          <p id="th-msg" class="pz-msg" role="status" hidden></p>
+          <p id="th-played" class="meta" hidden></p>
+          <div class="actions">
+            <button id="th-alt" class="ghost" type="button" hidden></button>
+            <button id="th-main" type="button"></button>
+          </div>
+          <p id="th-score" class="meta"></p>
         </div>
         <div id="game-actions" class="game-actions">
           <button id="btn-summary" type="button" hidden>Ver resumen</button>
