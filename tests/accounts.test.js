@@ -299,6 +299,23 @@ describe('protecciones', () => {
     expect((await c.call('GET', '/api/sync')).status).toBe(200);
   });
 
+  it('subidas a la vez no se saltan el tope: se vuelve a mirar al guardar', async () => {
+    const c = client(env);
+    await register(c, new FakeAuthenticator(), 'ana');
+    // Cada subida cree que la cuenta está vacía, como si todas llegaran juntas.
+    const { prepare } = env.DB;
+    env.DB.prepare = (sql) =>
+      sql.includes('COALESCE(SUM(octet_length')
+        ? { bind: () => ({ all: async () => ({ results: [{ n: 0, bytes: 0 }] }) }) }
+        : prepare(sql);
+    const pad = 'x'.repeat(255 * 1024);
+    const status = [];
+    for (let i = 0; i < 14; i++)
+      status.push((await c.call('POST', '/api/games', { games: Array.from({ length: 10 }, (_, k) => game(`g${i}-${k}`, { pad })) })).status);
+    expect(status).toEqual([...Array(12).fill(200), 413, 413]);
+    expect(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM games').get().n).toBe(120);
+  });
+
   it('tope general por IP, contando el bloque entero en IPv6', async () => {
     const key = (ip) => ipKey(new Request(ORIGIN, { headers: { 'CF-Connecting-IP': ip } }));
     expect(key('203.0.113.7')).toBe('203.0.113.7');

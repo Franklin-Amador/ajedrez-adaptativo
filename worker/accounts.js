@@ -487,15 +487,27 @@ const routes = {
         console.error('base de datos casi llena', meta.size_after);
         throw new ApiError(507, 'La copia en la nube no admite más partidas ahora. Siguen en este dispositivo.');
       }
-      await env.DB.batch(
-        rows.map((r) =>
-          env.DB.prepare(
-            `INSERT INTO games (user_id, game_id, rev, data, updated_at) VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT (user_id, game_id) DO UPDATE SET rev = excluded.rev, data = excluded.data, updated_at = excluded.updated_at
-             WHERE games.rev != excluded.rev`,
-          ).bind(user.id, r.id, r.rev, r.data, now),
-        ),
+      const inserts = rows.map((r) =>
+        env.DB.prepare(
+          `INSERT INTO games (user_id, game_id, rev, data, updated_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (user_id, game_id) DO UPDATE SET rev = excluded.rev, data = excluded.data, updated_at = excluded.updated_at
+           WHERE games.rev != excluded.rev`,
+        ).bind(user.id, r.id, r.rev, r.data, now),
       );
+      // Varias subidas a la vez pasarían todas la comprobación de arriba, así que
+      // el tope se vuelve a mirar dentro de la transacción: json('lleno') no es
+      // JSON, da error y el lote entero se deshace.
+      const guard = env.DB.prepare(
+        `SELECT CASE WHEN COUNT(*) > ${MAX_GAMES} OR SUM(octet_length(data)) > ${MAX_ACCOUNT_BYTES} THEN json('lleno') END AS ok
+         FROM games WHERE user_id = ?`,
+      ).bind(user.id);
+      try {
+        await env.DB.batch([...inserts, guard]);
+      } catch (e) {
+        if (/malformed JSON/i.test(String(e)))
+          throw new ApiError(413, 'Tu copia en la nube está llena. Las partidas siguen en este dispositivo.');
+        throw e;
+      }
     }
     return json({ saved: rows.map((r) => ({ id: r.id, rev: r.rev })) });
   },
