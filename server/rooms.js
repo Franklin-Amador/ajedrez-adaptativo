@@ -62,8 +62,36 @@ function cannotMate(chess, color) {
   return pieces.length === 0 || (pieces.length === 1 && (pieces[0].type === 'n' || pieces[0].type === 'b'));
 }
 
+/**
+ * Texto de un mensaje, o vacío si llega otra cosa. String() no vale: un objeto
+ * como {"toString":null} lo hace fallar y tumbaría el servidor.
+ */
+const text = (v) => (typeof v === 'string' ? v : '');
+
+/**
+ * Freno de mensajes por conexión: hasta 30 seguidos y luego 3 por segundo, muy
+ * por encima de lo que manda una partida bullet.
+ */
+export class MessageLimiter {
+  constructor(now = Date.now) {
+    this.now = now;
+    this.left = 30;
+    this.at = now();
+  }
+
+  /** false: demasiados mensajes, hay que cortar la conexión. */
+  allow() {
+    const t = this.now();
+    this.left = Math.min(30, this.left + ((t - this.at) / 1000) * 3);
+    this.at = t;
+    if (this.left < 1) return false;
+    this.left--;
+    return true;
+  }
+}
+
 function cleanName(name) {
-  const s = String(name ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, NAME_MAX);
+  const s = text(name).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, NAME_MAX);
   return s || 'Jugador';
 }
 
@@ -127,7 +155,7 @@ export class RoomManager {
   }
 
   join(code, name) {
-    const room = this.rooms.get(String(code ?? '').toUpperCase().trim());
+    const room = this.rooms.get(text(code).toUpperCase().trim());
     if (!room) return { error: 'No existe una sala con ese código.' };
     const color = room.players.w ? (room.players.b ? null : 'b') : 'w';
     if (!color) return { error: 'La sala ya está llena.' };
@@ -140,7 +168,7 @@ export class RoomManager {
 
   /** Vuelve a entrar tras recargar o perder la conexión. */
   rejoin(code, token) {
-    const room = this.rooms.get(String(code ?? '').toUpperCase());
+    const room = this.rooms.get(text(code).toUpperCase());
     if (!room) return { error: 'La sala ya no existe.' };
     for (const color of /** @type {Color[]} */ (['w', 'b'])) {
       const p = room.players[color];
@@ -159,7 +187,12 @@ export class RoomManager {
     this.touch(room);
   }
 
-  /** @returns {{ error?: string }} */
+  /**
+   * Las acciones devuelven `changed` cuando la sala cambió de verdad: solo
+   * entonces se guarda. Si no, bastaría repetir mensajes sin efecto para gastar
+   * las escrituras diarias de todas las salas.
+   * @returns {{ error?: string, changed?: boolean }}
+   */
   move(room, color, uci, timeMs) {
     if (room.result !== '*') return { error: 'La partida ya terminó.' };
     if (!room.players.w || !room.players.b) return { error: 'Falta tu rival.' };
@@ -171,10 +204,10 @@ export class RoomManager {
       left = room.remaining[color] - (now - room.turnStartedAt);
       if (left <= 0) {
         this.flag(room, color);
-        return { error: 'Se te acabó el tiempo.' };
+        return { error: 'Se te acabó el tiempo.', changed: true };
       }
     }
-    const u = String(uci ?? '');
+    const u = text(uci);
     let mv;
     try {
       mv = room.chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
@@ -194,7 +227,7 @@ export class RoomManager {
     }
     this.checkEnd(room);
     this.touch(room);
-    return {};
+    return { changed: true };
   }
 
   /** Cae la bandera de `color`: pierde, salvo que el rival no pueda dar mate. */
@@ -223,14 +256,15 @@ export class RoomManager {
   /**
    * Revancha: cuando los dos la piden, la misma sala vuelve a empezar con los
    * colores cambiados (cada jugador conserva su token).
-   * @returns {{ error?: string, restarted?: boolean }}
+   * @returns {{ error?: string, changed?: boolean, restarted?: boolean }}
    */
   offerRematch(room, color) {
     if (room.result === '*' || !room.players.w || !room.players.b) return { error: 'La revancha se pide al terminar la partida.' };
-    if (!room.rematch || room.rematch === color) {
+    if (room.rematch === color) return {}; // ya la había pedido
+    if (!room.rematch) {
       room.rematch = color;
       this.touch(room);
-      return {};
+      return { changed: true };
     }
     const { w, b } = room.players;
     room.players = { w: b, b: w };
@@ -239,38 +273,45 @@ export class RoomManager {
     room.result = '*';
     room.termination = 'ongoing';
     room.drawOffer = null;
+    room.drawPly = {};
     room.rematch = null;
     room.turnStartedAt = null;
     if (room.clock) room.remaining = { w: room.clock.initialMs, b: room.clock.initialMs };
     room.gameNo = (room.gameNo ?? 1) + 1;
     this.touch(room);
-    return { restarted: true };
+    return { changed: true, restarted: true };
   }
 
   resign(room, color) {
     if (room.result !== '*' || !room.players.w || !room.players.b) return { error: 'No se puede abandonar ahora.' };
     this.finish(room, color === 'w' ? '0-1' : '1-0', 'resign');
-    return {};
+    return { changed: true };
   }
 
   offerDraw(room, color) {
     if (room.result !== '*' || !room.players.w || !room.players.b) return { error: 'No se pueden ofrecer tablas ahora.' };
     if (room.drawOffer && room.drawOffer !== color) return this.acceptDraw(room, color);
+    if (room.drawOffer === color) return {}; // la oferta sigue en pie
+    // Una oferta por jugada: si la rechazan, no se puede insistir sin mover.
+    room.drawPly ??= {};
+    if (room.drawPly[color] === room.moves.length) return { error: 'Ya ofreciste tablas. Espera a la próxima jugada.' };
+    room.drawPly[color] = room.moves.length;
     room.drawOffer = color;
     this.touch(room);
-    return {};
+    return { changed: true };
   }
 
   acceptDraw(room, color) {
     if (room.result !== '*' || !room.drawOffer || room.drawOffer === color) return { error: 'No hay oferta de tablas.' };
     this.finish(room, '1/2-1/2', 'agreement');
-    return {};
+    return { changed: true };
   }
 
   declineDraw(room, color) {
-    if (room.drawOffer && room.drawOffer !== color) room.drawOffer = null;
+    if (!room.drawOffer || room.drawOffer === color) return {};
+    room.drawOffer = null;
     this.touch(room);
-    return {};
+    return { changed: true };
   }
 
   checkEnd(room) {
@@ -367,9 +408,10 @@ export { ROOM_TTL_MS };
  * Aplica un mensaje de un cliente. Común a los dos servidores: cada uno solo
  * guarda la conexión (`seat`) y envía lo que esto devuelve.
  * Si la sala vuelve a empezar (revancha), `restarted` avisa al transporte de
- * que los colores de las conexiones se intercambian.
+ * que los colores de las conexiones se intercambian. `resync`: no cambió nada,
+ * pero quien mandó el mensaje debe recibir el estado (su pantalla iba por detrás).
  * @returns {{ error?: string, fatal?: boolean, seat?: {room: Room, color: Color},
- *             joined?: object, changed?: Room, leave?: boolean, restarted?: boolean }}
+ *             joined?: object, changed?: Room, resync?: Room, leave?: boolean, restarted?: boolean }}
  */
 export function applyMessage(rooms, seat, msg, newCode) {
   switch (msg?.t) {
@@ -398,12 +440,12 @@ export function applyMessage(rooms, seat, msg, newCode) {
         : msg.t === 'draw-offer' ? rooms.offerDraw(room, color)
         : msg.t === 'draw-accept' ? rooms.acceptDraw(room, color)
         : rooms.declineDraw(room, color);
-      return { error: r.error, changed: room };
+      return { error: r.error, changed: r.changed ? room : undefined, resync: r.changed ? undefined : room };
     }
     case 'rematch': {
       if (!seat) return { error: 'No estás en ninguna sala.' };
       const r = rooms.offerRematch(seat.room, seat.color);
-      return { error: r.error, changed: seat.room, restarted: r.restarted };
+      return { error: r.error, changed: r.changed ? seat.room : undefined, restarted: r.restarted };
     }
     case 'claim-time': {
       // El cliente vio llegar a cero el reloj del rival: el servidor lo comprueba.

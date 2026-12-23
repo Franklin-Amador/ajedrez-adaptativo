@@ -21,10 +21,17 @@ const RP_NAME = 'Ajedrez Adaptativo';
 const SESSION_COOKIE = 'ajedrez_sesion';
 const SESSION_MS = 180 * 24 * 3600 * 1000;
 const CHALLENGE_MS = 5 * 60 * 1000;
+/** Lo delicado (llaves, código, borrar la cuenta) exige haber usado la llave hace poco. */
+const FRESH_MS = 10 * 60 * 1000;
 const RESERVED = new Set(['admin', 'administrador', 'soporte', 'sistema', 'moderador', 'root', 'ajedrez', 'anonimo']);
 const MAX_BODY = 3 * 1024 * 1024;
 const MAX_GAME_BYTES = 256 * 1024;
 const MAX_GAMES = 5000;
+// Una partida ocupa unos 12 KB: caben más de 2000 por cuenta.
+const MAX_ACCOUNT_BYTES = 30 * 1024 * 1024;
+// La base gratis llega a 500 MB para todos: antes de llenarla se dejan de
+// admitir copias, para que crear cuentas, entrar y jugar sigan funcionando.
+const MAX_DB_BYTES = 400 * 1024 * 1024;
 const MAX_BATCH = 25;
 const MAX_SETTINGS_BYTES = 16 * 1024;
 const MAX_PASSKEYS = 10;
@@ -66,19 +73,24 @@ export function newRecoveryCode() {
   return [0, 5, 10, 15].map((i) => chars.slice(i, i + 5).join('')).join('-');
 }
 
-const normalizeRecovery = (code) => String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** Texto de la petición, o vacío si llega otra cosa. */
+const text = (v) => (typeof v === 'string' ? v : '');
+
+const normalizeRecovery = (code) => text(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 class ApiError extends Error {
-  constructor(status, message) {
+  /** `extra` viaja en la respuesta junto al mensaje. */
+  constructor(status, message, extra = {}) {
     super(message);
     this.status = status;
+    this.extra = extra;
   }
 }
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
   });
 
 function sessionCookie(token, maxAgeSec) {
@@ -91,6 +103,23 @@ function readCookie(request, name) {
     if (k === name) return v.join('=');
   }
   return null;
+}
+
+/**
+ * Clave del límite de intentos. En IPv6 cada casa tiene un bloque /64 entero:
+ * se cuenta el bloque, o bastaría cambiar de dirección para saltárselo.
+ */
+export function ipKey(request) {
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [head, tail] = ip.toLowerCase().split('::');
+  const groups = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const end = tail ? tail.split(':') : [];
+    while (groups.length + end.length < 8) groups.push('0');
+    groups.push(...end);
+  }
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':');
 }
 
 // --- Sesiones -----------------------------------------------------------------
@@ -107,7 +136,7 @@ async function currentUser(request, env, now) {
   const token = readCookie(request, SESSION_COOKIE);
   if (!token || token.length > 100) return null;
   return env.DB.prepare(
-    `SELECT u.id, u.username, u.created_at, s.token_hash FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.username, u.created_at, s.token_hash, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`,
   )
     .bind(await sha256(token), now)
@@ -119,6 +148,24 @@ async function requireUser(request, env, now) {
   if (!user) throw new ApiError(401, 'Tu sesión ha caducado. Vuelve a iniciar sesión.');
   return user;
 }
+
+/**
+ * Como requireUser, pero la sesión tiene que acabar de abrirse o confirmarse
+ * con la llave (POST /api/confirm). Así un teléfono prestado o perdido con la
+ * app abierta no basta para quedarse con la cuenta.
+ */
+async function requireFresh(request, env, now) {
+  const user = await requireUser(request, env, now);
+  if (user.expires_at - SESSION_MS < now - FRESH_MS)
+    throw new ApiError(403, 'Confirma que eres tú con tu llave de acceso.', { confirm: true });
+  return user;
+}
+
+/** Cierra las demás sesiones de la cuenta (y con ellas, sus avisos). */
+const closeOtherSessions = (env, user) => [
+  env.DB.prepare('DELETE FROM push_subs WHERE user_id = ? AND session_hash != ?').bind(user.id, user.token_hash),
+  env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').bind(user.id, user.token_hash),
+];
 
 // --- Retos de un solo uso ----------------------------------------------------
 
@@ -136,8 +183,8 @@ async function saveChallenge(env, now, row) {
 /** Lee y borra el reto (así no se puede reutilizar). */
 async function takeChallenge(env, now, id, kind) {
   if (typeof id !== 'string' || id.length > 64) throw new ApiError(400, 'Petición no válida.');
-  const row = await env.DB.prepare('SELECT * FROM challenges WHERE id = ? AND kind = ?').bind(id, kind).first();
-  if (row) await env.DB.prepare('DELETE FROM challenges WHERE id = ?').bind(id).run();
+  // En una sola sentencia: dos peticiones a la vez no pueden usar el mismo.
+  const row = await env.DB.prepare('DELETE FROM challenges WHERE id = ? AND kind = ? RETURNING *').bind(id, kind).first();
   if (!row || row.expires_at < now) throw new ApiError(400, 'La solicitud caducó. Inténtalo de nuevo.');
   return row;
 }
@@ -145,7 +192,7 @@ async function takeChallenge(env, now, id, kind) {
 // --- Llaves -------------------------------------------------------------------
 
 function checkUsername(raw) {
-  const username = String(raw ?? '').trim().toLowerCase();
+  const username = text(raw).trim().toLowerCase();
   if (!USERNAME_RE.test(username))
     throw new ApiError(400, 'El nombre debe tener de 3 a 20 letras, números o guiones bajos (sin espacios ni tildes).');
   if (RESERVED.has(username)) throw new ApiError(409, 'Ese nombre no está disponible.');
@@ -172,6 +219,41 @@ function insertCredential(env, cred, userId, now) {
   return env.DB.prepare(
     'INSERT INTO credentials (id, user_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)',
   ).bind(cred.id, userId, b64url(cred.publicKey), cred.counter, JSON.stringify(cred.transports ?? []), now);
+}
+
+/** Comprueba la firma de una llave ya registrada. Devuelve su fila (con el nombre de la cuenta). */
+async function verifyPasskey({ env, now, body, origin, rpID }) {
+  const row = await takeChallenge(env, now, body.challengeId, 'login');
+  const credId = body.response?.id;
+  if (typeof credId !== 'string' || credId.length > 1024) throw new ApiError(400, 'Petición no válida.');
+  const cred = await env.DB.prepare(
+    'SELECT c.*, u.username FROM credentials c JOIN users u ON u.id = c.user_id WHERE c.id = ?',
+  )
+    .bind(credId)
+    .first();
+  if (!cred) throw new ApiError(404, 'Esa llave ya no está asociada a ninguna cuenta. Quizá la cuenta se borró.');
+  let result;
+  try {
+    result = await verifyAuthenticationResponse({
+      response: body.response,
+      expectedChallenge: row.challenge,
+      expectedOrigin: origin,
+      expectedRPID: rpID,
+      credential: {
+        id: cred.id,
+        publicKey: fromB64url(cred.public_key),
+        counter: cred.counter,
+        transports: JSON.parse(cred.transports ?? '[]'),
+      },
+    });
+  } catch {
+    throw new ApiError(400, 'No se pudo verificar la llave de acceso.');
+  }
+  if (!result.verified) throw new ApiError(400, 'No se pudo verificar la llave de acceso.');
+  await env.DB.prepare('UPDATE credentials SET counter = ?, last_used_at = ? WHERE id = ?')
+    .bind(result.authenticationInfo.newCounter, now, cred.id)
+    .run();
+  return cred;
 }
 
 // --- Rutas --------------------------------------------------------------------
@@ -229,37 +311,9 @@ const routes = {
     return json({ challengeId, options });
   },
 
-  'POST /api/login/verify': async ({ env, now, body, origin, rpID }) => {
-    const row = await takeChallenge(env, now, body.challengeId, 'login');
-    const credId = body.response?.id;
-    if (typeof credId !== 'string' || credId.length > 1024) throw new ApiError(400, 'Petición no válida.');
-    const cred = await env.DB.prepare(
-      'SELECT c.*, u.username FROM credentials c JOIN users u ON u.id = c.user_id WHERE c.id = ?',
-    )
-      .bind(credId)
-      .first();
-    if (!cred) throw new ApiError(404, 'Esa llave ya no está asociada a ninguna cuenta. Quizá la cuenta se borró.');
-    let result;
-    try {
-      result = await verifyAuthenticationResponse({
-        response: body.response,
-        expectedChallenge: row.challenge,
-        expectedOrigin: origin,
-        expectedRPID: rpID,
-        credential: {
-          id: cred.id,
-          publicKey: fromB64url(cred.public_key),
-          counter: cred.counter,
-          transports: JSON.parse(cred.transports ?? '[]'),
-        },
-      });
-    } catch {
-      throw new ApiError(400, 'No se pudo verificar la llave de acceso.');
-    }
-    if (!result.verified) throw new ApiError(400, 'No se pudo verificar la llave de acceso.');
-    await env.DB.prepare('UPDATE credentials SET counter = ?, last_used_at = ? WHERE id = ?')
-      .bind(result.authenticationInfo.newCounter, now, cred.id)
-      .run();
+  'POST /api/login/verify': async (ctx) => {
+    const { env, now } = ctx;
+    const cred = await verifyPasskey(ctx);
     await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now).run();
     const cookie = await createSession(env, cred.user_id, now);
     return json({ username: cred.username }, 200, { 'Set-Cookie': cookie });
@@ -267,7 +321,7 @@ const routes = {
 
   /** Entrar con el código de recuperación; se cambia por uno nuevo al usarlo. */
   'POST /api/recover': async ({ env, now, body }) => {
-    const username = String(body.username ?? '').trim().toLowerCase();
+    const username = text(body.username).trim().toLowerCase();
     const code = normalizeRecovery(body.code);
     const user = USERNAME_RE.test(username)
       ? await env.DB.prepare('SELECT id, recovery_hash FROM users WHERE username = ?').bind(username).first()
@@ -276,16 +330,62 @@ const routes = {
     if (!user || code.length !== 20 || (await sha256(code)) !== user.recovery_hash)
       throw new ApiError(401, 'El nombre o el código de recuperación no coinciden.');
     const recoveryCode = newRecoveryCode();
-    await env.DB.prepare('UPDATE users SET recovery_hash = ? WHERE id = ?')
-      .bind(await sha256(normalizeRecovery(recoveryCode)), user.id)
-      .run();
+    // Quien recupera la cuenta suele haber perdido un teléfono: se cierran
+    // todas las sesiones. Las llaves se quitan una a una desde la app.
+    await env.DB.batch([
+      env.DB.prepare('UPDATE users SET recovery_hash = ? WHERE id = ?').bind(await sha256(normalizeRecovery(recoveryCode)), user.id),
+      env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(user.id),
+      env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
+    ]);
     const cookie = await createSession(env, user.id, now);
     return json({ username, recoveryCode }, 200, { 'Set-Cookie': cookie });
   },
 
+  /** Vuelve a usar la llave con la sesión abierta, para lo que exige requireFresh. */
+  'POST /api/confirm': async (ctx) => {
+    const { request, env, now } = ctx;
+    const user = await requireUser(request, env, now);
+    const cred = await verifyPasskey(ctx);
+    if (cred.user_id !== user.id) throw new ApiError(403, 'Esa llave es de otra cuenta.');
+    await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').bind(now + SESSION_MS, user.token_hash).run();
+    return json({ ok: true }, 200, {
+      'Set-Cookie': sessionCookie(readCookie(request, SESSION_COOKIE), Math.floor(SESSION_MS / 1000)),
+    });
+  },
+
+  /** Tus llaves, para reconocer y quitar la de un teléfono perdido. */
+  'GET /api/passkeys': async ({ request, env, now }) => {
+    const user = await requireUser(request, env, now);
+    const { results } = await env.DB.prepare(
+      'SELECT id, created_at, last_used_at FROM credentials WHERE user_id = ? ORDER BY created_at',
+    )
+      .bind(user.id)
+      .all();
+    return json({ passkeys: results.map((c) => ({ id: c.id, createdAt: c.created_at, lastUsedAt: c.last_used_at })) });
+  },
+
+  /** Quita una llave y cierra las demás sesiones (no se sabe cuál abrió esa llave). */
+  'POST /api/passkey/delete': async ({ request, env, now, body }) => {
+    const user = await requireFresh(request, env, now);
+    const id = text(body.id);
+    const own = await env.DB.prepare('SELECT 1 AS n FROM credentials WHERE id = ? AND user_id = ?').bind(id, user.id).first();
+    if (!own) throw new ApiError(404, 'Esa llave ya no está en tu cuenta.');
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM credentials WHERE id = ? AND user_id = ?').bind(id, user.id),
+      ...closeOtherSessions(env, user),
+    ]);
+    return json({ ok: true });
+  },
+
+  'POST /api/sessions/close-others': async ({ request, env, now }) => {
+    const user = await requireUser(request, env, now);
+    await env.DB.batch(closeOtherSessions(env, user));
+    return json({ ok: true });
+  },
+
   /** Añadir otra llave a la cuenta (otro dispositivo o tras recuperarla). */
   'POST /api/passkey/options': async ({ request, env, now, rpID }) => {
-    const user = await requireUser(request, env, now);
+    const user = await requireFresh(request, env, now);
     const { results } = await env.DB.prepare('SELECT id, transports FROM credentials WHERE user_id = ?').bind(user.id).all();
     if (results.length >= MAX_PASSKEYS) throw new ApiError(400, `Una cuenta puede tener como mucho ${MAX_PASSKEYS} llaves.`);
     const options = await generateRegistrationOptions({
@@ -317,7 +417,7 @@ const routes = {
   },
 
   'POST /api/recovery-code': async ({ request, env, now }) => {
-    const user = await requireUser(request, env, now);
+    const user = await requireFresh(request, env, now);
     const recoveryCode = newRecoveryCode();
     await env.DB.prepare('UPDATE users SET recovery_hash = ? WHERE id = ?')
       .bind(await sha256(normalizeRecovery(recoveryCode)), user.id)
@@ -333,8 +433,8 @@ const routes = {
 
   /** Borra la cuenta y todo lo suyo. Hay que escribir el nombre para confirmar. */
   'POST /api/account/delete': async ({ request, env, now, body }) => {
-    const user = await requireUser(request, env, now);
-    if (String(body.username ?? '').trim().toLowerCase() !== user.username)
+    const user = await requireFresh(request, env, now);
+    if (text(body.username).trim().toLowerCase() !== user.username)
       throw new ApiError(400, 'Escribe tu nombre de usuario exactamente para confirmar.');
     await env.DB.batch(
       ['games', 'settings', 'credentials', 'sessions', 'challenges']
@@ -366,21 +466,37 @@ const routes = {
     for (const g of games) {
       const id = g?.id;
       if (typeof id !== 'string' || !GAME_ID_RE.test(id)) throw new ApiError(400, 'Partida no válida.');
+      if (!Array.isArray(g.moves) || typeof g.startedAt !== 'string') throw new ApiError(400, 'Partida no válida.');
       const data = JSON.stringify(g);
-      if (data.length > MAX_GAME_BYTES) throw new ApiError(413, 'Una partida es demasiado grande para guardarla.');
+      if (enc.encode(data).length > MAX_GAME_BYTES) throw new ApiError(413, 'Una partida es demasiado grande para guardarla.');
       rows.push({ id, data, rev: (await sha256(data)).slice(0, 16) });
     }
-    const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM games WHERE user_id = ?').bind(user.id).first();
-    if (n + rows.length > MAX_GAMES) throw new ApiError(413, `La copia en la nube admite hasta ${MAX_GAMES} partidas.`);
-    if (rows.length)
+    if (rows.length) {
+      // Lo que ya hay, sin contar las que se van a sustituir.
+      const { results, meta } = await env.DB.prepare(
+        `SELECT COUNT(*) AS n, COALESCE(SUM(octet_length(data)), 0) AS bytes FROM games
+         WHERE user_id = ? AND game_id NOT IN (${rows.map(() => '?').join(',')})`,
+      )
+        .bind(user.id, ...rows.map((r) => r.id))
+        .all();
+      const { n, bytes } = results[0];
+      if (n + rows.length > MAX_GAMES) throw new ApiError(413, `La copia en la nube admite hasta ${MAX_GAMES} partidas.`);
+      if (bytes + rows.reduce((t, r) => t + enc.encode(r.data).length, 0) > MAX_ACCOUNT_BYTES)
+        throw new ApiError(413, 'Tu copia en la nube está llena. Las partidas siguen en este dispositivo.');
+      if ((meta?.size_after ?? 0) > MAX_DB_BYTES) {
+        console.error('base de datos casi llena', meta.size_after);
+        throw new ApiError(507, 'La copia en la nube no admite más partidas ahora. Siguen en este dispositivo.');
+      }
       await env.DB.batch(
         rows.map((r) =>
           env.DB.prepare(
             `INSERT INTO games (user_id, game_id, rev, data, updated_at) VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT (user_id, game_id) DO UPDATE SET rev = excluded.rev, data = excluded.data, updated_at = excluded.updated_at`,
+             ON CONFLICT (user_id, game_id) DO UPDATE SET rev = excluded.rev, data = excluded.data, updated_at = excluded.updated_at
+             WHERE games.rev != excluded.rev`,
           ).bind(user.id, r.id, r.rev, r.data, now),
         ),
       );
+    }
     return json({ saved: rows.map((r) => ({ id: r.id, rev: r.rev })) });
   },
 
@@ -425,6 +541,7 @@ const LIMITED = new Set([
   'POST /api/login/options',
   'POST /api/login/verify',
   'POST /api/recover',
+  'POST /api/confirm',
 ]);
 
 /**
@@ -437,6 +554,9 @@ export async function handleApi(request, env, now = Date.now(), waitUntil = unde
   const route = routes[key];
   if (!route) return json({ error: 'No encontrado.' }, 404);
   try {
+    // Tope general por IP, muy por encima de lo que pide la app en uso normal.
+    if (env.API_LIMIT && !(await env.API_LIMIT.limit({ key: ipKey(request) })).success)
+      throw new ApiError(429, 'Demasiadas peticiones. Espera un minuto.');
     let body = {};
     if (request.method !== 'GET') {
       // Contra peticiones forzadas desde otras webs: mismo origen y JSON.
@@ -453,19 +573,17 @@ export async function handleApi(request, env, now = Date.now(), waitUntil = unde
       if (!body || typeof body !== 'object') throw new ApiError(400, 'Petición no válida.');
     }
     if (LIMITED.has(key) && env.AUTH_LIMIT) {
-      const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
-      const { success } = await env.AUTH_LIMIT.limit({ key: ip });
+      const { success } = await env.AUTH_LIMIT.limit({ key: ipKey(request) });
       if (!success) throw new ApiError(429, 'Demasiados intentos. Espera un minuto.');
     }
     // Buscar nombres e invitar: mismo límite, con su propio contador.
     if (SOCIAL_LIMITED.has(key) && env.AUTH_LIMIT) {
-      const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
-      const { success } = await env.AUTH_LIMIT.limit({ key: `social:${ip}` });
+      const { success } = await env.AUTH_LIMIT.limit({ key: `social:${ipKey(request)}` });
       if (!success) throw new ApiError(429, 'Demasiados intentos. Espera un minuto.');
     }
     return await route({ request, env, now, body, url, origin: url.origin, rpID: url.hostname, waitUntil });
   } catch (e) {
-    if (e instanceof ApiError) return json({ error: e.message }, e.status);
+    if (e instanceof ApiError) return json({ error: e.message, ...e.extra }, e.status);
     console.error('api', key, e);
     return json({ error: 'Error del servidor. Inténtalo más tarde.' }, 500);
   }

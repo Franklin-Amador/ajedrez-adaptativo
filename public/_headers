@@ -1,0 +1,9 @@
+# Cabeceras de protección (Cloudflare las pone en todos los archivos de la app).
+# - frame-ancestors / X-Frame-Options: nadie puede meter la app en un marco.
+# - script-src: solo código propio; 'wasm-unsafe-eval' es para el motor.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss://ajedrez-adaptativo.joelamador55.workers.dev; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()

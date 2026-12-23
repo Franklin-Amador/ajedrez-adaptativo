@@ -19,7 +19,12 @@ const LAST_SYNC_KEY = 'ajedrez.lastSync';
 const PROFILE_REV_KEY = 'ajedrez.profileRev';
 const BATCH = 25;
 
-export class AccountError extends Error {}
+export class AccountError extends Error {
+  /** El servidor pide usar la llave otra vez antes de hacer algo delicado. */
+  constructor(message: string, readonly confirm = false) {
+    super(message);
+  }
+}
 
 /** Las llaves solo funcionan en https (o localhost) y con un navegador que las soporte. */
 export function accountsSupported(): boolean {
@@ -64,7 +69,7 @@ export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknow
   if (res.status === 401 && path !== '/api/recover') remember(null);
   if (!res.ok) {
     if (res.status === 404 && !data?.error) throw new AccountError('Las cuentas solo funcionan en la versión publicada del juego.');
-    throw new AccountError(data?.error ?? `Error ${res.status}.`);
+    throw new AccountError(data?.error ?? `Error ${res.status}.`, data?.confirm === true);
   }
   return data as T;
 }
@@ -108,14 +113,50 @@ export async function recover(username: string, code: string): Promise<{ usernam
   return out;
 }
 
+/** Como api(), y si el servidor lo pide, confirma antes con la llave de acceso. */
+async function sensitive<T>(path: string, body?: unknown): Promise<T> {
+  try {
+    return await api<T>('POST', path, body);
+  } catch (e) {
+    if (!(e instanceof AccountError) || !e.confirm) throw e;
+  }
+  const { challengeId, options } = await api<{ challengeId: string; options: any }>('POST', '/api/login/options');
+  const response = await startAuthentication({ optionsJSON: options }).catch((e) => {
+    if ((e as Error)?.name === 'NotAllowedError')
+      throw new AccountError('Hace falta tu llave de acceso. Si este dispositivo no la tiene, cierra sesión y entra con el código de recuperación.');
+    return keyError(e);
+  });
+  await api('POST', '/api/confirm', { challengeId, response });
+  return api<T>('POST', path, body);
+}
+
+export interface Passkey {
+  id: string;
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
+export async function listPasskeys(): Promise<Passkey[]> {
+  return (await api<{ passkeys: Passkey[] }>('GET', '/api/passkeys')).passkeys;
+}
+
+/** Quita una llave de la cuenta; el servidor cierra también las demás sesiones. */
+export async function removePasskey(id: string): Promise<void> {
+  await sensitive('/api/passkey/delete', { id });
+}
+
+export async function closeOtherSessions(): Promise<void> {
+  await api('POST', '/api/sessions/close-others');
+}
+
 export async function addPasskey(): Promise<void> {
-  const { challengeId, options } = await api<{ challengeId: string; options: any }>('POST', '/api/passkey/options');
+  const { challengeId, options } = await sensitive<{ challengeId: string; options: any }>('/api/passkey/options');
   const response = await startRegistration({ optionsJSON: options }).catch(keyError);
   await api('POST', '/api/passkey/verify', { challengeId, response });
 }
 
 export async function rotateRecoveryCode(): Promise<string> {
-  return (await api<{ recoveryCode: string }>('POST', '/api/recovery-code')).recoveryCode;
+  return (await sensitive<{ recoveryCode: string }>('/api/recovery-code')).recoveryCode;
 }
 
 export async function logout(): Promise<void> {
@@ -124,7 +165,7 @@ export async function logout(): Promise<void> {
 }
 
 export async function deleteAccount(username: string): Promise<void> {
-  await api('POST', '/api/account/delete', { username });
+  await sensitive('/api/account/delete', { username });
   remember(null);
 }
 

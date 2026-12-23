@@ -25,7 +25,7 @@ function serviceWorkerManifest(): Plugin {
       outDir = c.build.outDir;
     },
     closeBundle() {
-      const files = listFiles(outDir).filter((f) => f !== 'sw.js').sort();
+      const files = listFiles(outDir).filter((f) => f !== 'sw.js' && f !== '_headers').sort(); // _headers no se sirve
       const hash = createHash('sha256');
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)));
       const precache = ['./', ...files.filter((f) => f !== 'index.html').map((f) => `./${f}`)];

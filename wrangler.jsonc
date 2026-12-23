@@ -19,6 +19,10 @@
     { "binding": "DB", "database_name": "ajedrez-cuentas", "database_id": "c808f939-bc37-44e1-8085-802146cd7be0", "migrations_dir": "migrations" }
   ],
   // Freno contra abusos en registro e inicio de sesión (por IP).
-  "ratelimits": [{ "name": "AUTH_LIMIT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } }],
+  // API_LIMIT es el tope general de /api por IP.
+  "ratelimits": [
+    { "name": "AUTH_LIMIT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
+    { "name": "API_LIMIT", "namespace_id": "4102", "simple": { "limit": 200, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }

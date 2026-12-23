@@ -8,8 +8,8 @@
 // Las reglas de las salas son las mismas que en red local (server/rooms.js).
 
 import { DurableObject } from 'cloudflare:workers';
-import { CODE_RE, ROOM_TTL_MS, RoomManager, applyMessage, randomCode } from '../server/rooms.js';
-import { handleApi } from './accounts.js';
+import { CODE_RE, MessageLimiter, ROOM_TTL_MS, RoomManager, applyMessage, randomCode } from '../server/rooms.js';
+import { handleApi, ipKey } from './accounts.js';
 
 export default {
   async fetch(request, env, ctx) {
@@ -17,11 +17,12 @@ export default {
     if (url.pathname.startsWith('/api/')) return handleApi(request, env, Date.now(), (p) => ctx.waitUntil(p));
     if (url.pathname !== '/ws') return env.ASSETS.fetch(request);
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Se esperaba un WebSocket', { status: 426 });
+    // Solo la propia app: otra web no puede abrir salas desde el navegador de sus visitas.
+    if (request.headers.get('Origin') !== url.origin) return new Response('Origen no permitido', { status: 403 });
     // Límite por IP al abrir conexiones (crear, unirse o reconectar): frena a
     // quien prueba códigos de sala. Mismo límite que las cuentas, contador propio.
     if (env.AUTH_LIMIT) {
-      const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
-      const { success } = await env.AUTH_LIMIT.limit({ key: `rooms:${ip}` });
+      const { success } = await env.AUTH_LIMIT.limit({ key: `rooms:${ipKey(request)}` });
       if (!success) return new Response('Demasiados intentos. Espera un minuto.', { status: 429 });
     }
     // Sin código: sala nueva, con un código elegido aquí. Con código: esa sala.
@@ -43,6 +44,8 @@ export class ChessRoom extends DurableObject {
     this.rooms = new RoomManager();
     /** @type {any} */
     this.room = null;
+    /** Freno por conexión; si el objeto hiberna se pierde, y no importa. */
+    this.limiters = new WeakMap();
     // Responde al latido del cliente sin despertar al objeto.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
@@ -64,6 +67,9 @@ export class ChessRoom extends DurableObject {
   }
 
   async webSocketMessage(ws, data) {
+    let limiter = this.limiters.get(ws);
+    if (!limiter) this.limiters.set(ws, (limiter = new MessageLimiter()));
+    if (!limiter.allow()) return ws.close(1008, 'Demasiados mensajes');
     if (typeof data !== 'string' || data.length > MAX_MESSAGE) return this.send(ws, { t: 'error', msg: 'Mensaje no válido.' });
     let msg;
     try {
@@ -74,7 +80,7 @@ export class ChessRoom extends DurableObject {
     const att = ws.deserializeAttachment();
     // Esta conexión solo puede tocar su propia sala.
     if (msg?.t === 'create' && !att.isNew) return this.send(ws, { t: 'error', msg: 'Acción no válida.' });
-    if ((msg?.t === 'join' || msg?.t === 'rejoin') && String(msg.code ?? '').toUpperCase() !== att.code) {
+    if ((msg?.t === 'join' || msg?.t === 'rejoin') && (typeof msg.code !== 'string' || msg.code.toUpperCase() !== att.code)) {
       return this.send(ws, { t: 'error', msg: 'Código no válido.', fatal: msg.t === 'rejoin' });
     }
     const seat = this.room && att.color ? { room: this.room, color: att.color } : null;
@@ -95,13 +101,18 @@ export class ChessRoom extends DurableObject {
     }
     if (r.restarted) this.swapColors();
     if (r.changed) await this.save();
+    else if (r.resync) {
+      this.syncConnected();
+      this.send(ws, { t: 'state', state: this.rooms.publicState(r.resync) });
+    }
   }
 
   async webSocketClose(ws) {
     const color = ws.deserializeAttachment()?.color;
     if (color && this.room) {
       ws.serializeAttachment({ ...ws.deserializeAttachment(), color: null });
-      await this.save();
+      // No hace falta guardar: quién está conectado sale de las conexiones abiertas.
+      this.broadcast();
     }
   }
 
@@ -137,8 +148,18 @@ export class ChessRoom extends DurableObject {
       this.room = null;
       await this.ctx.storage.deleteAll();
     } else {
-      await this.ctx.storage.setAlarm(this.nextAlarm());
+      await this.schedule();
     }
+  }
+
+  /**
+   * Programa la alarma solo si hace falta antes que la que ya hay: cada cambio
+   * cuenta como una escritura. Si salta de más, `alarm` pone la siguiente.
+   */
+  async schedule() {
+    const at = this.nextAlarm();
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || at < current) await this.ctx.storage.setAlarm(at);
   }
 
   /** "Conectado" sale de las conexiones abiertas, no de lo guardado. */
@@ -151,10 +172,15 @@ export class ChessRoom extends DurableObject {
 
   async save() {
     if (!this.room) return;
-    this.syncConnected();
     this.rooms.touch(this.room);
     await this.ctx.storage.put('room', this.rooms.serialize(this.room));
-    await this.ctx.storage.setAlarm(this.nextAlarm());
+    await this.schedule();
+    this.broadcast();
+  }
+
+  /** Manda el estado a los dos jugadores. */
+  broadcast() {
+    this.syncConnected();
     const state = JSON.stringify({ t: 'state', state: this.rooms.publicState(this.room) });
     for (const ws of this.ctx.getWebSockets()) {
       if (ws.deserializeAttachment()?.color) {

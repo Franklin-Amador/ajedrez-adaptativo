@@ -9,7 +9,7 @@ import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { RoomManager, applyMessage } from './rooms.js';
+import { MessageLimiter, RoomManager, applyMessage } from './rooms.js';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const DIST = resolve(fileURLToPath(new URL('../dist', import.meta.url)));
@@ -68,8 +68,17 @@ const rooms = new RoomManager();
 const sockets = new Map();
 const wss = new WebSocketServer({ noServer: true, path: '/ws', maxPayload: 4096 });
 
+/** Solo páginas servidas desde aquí: otra web abierta en el navegador no puede crear salas. */
+function sameOrigin(req) {
+  try {
+    return new URL(req.headers.origin ?? '').host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
 http.on('upgrade', (req, socket, head) => {
-  if (!wss.shouldHandle(req)) return socket.destroy();
+  if (!wss.shouldHandle(req) || !sameOrigin(req)) return socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
 
@@ -125,31 +134,43 @@ const clocks = setInterval(() => {
 
 wss.on('connection', (ws) => {
   ws.isAlive = true;
+  const limiter = new MessageLimiter();
   ws.on('pong', () => (ws.isAlive = true));
   ws.on('error', () => undefined);
   ws.on('close', () => detach(ws));
 
   ws.on('message', (data) => {
-    const text = String(data);
-    if (text === 'ping') return ws.send('pong'); // latido del cliente
-    let msg;
     try {
-      msg = JSON.parse(text);
-    } catch {
-      return send(ws, { t: 'error', msg: 'Mensaje no válido.' });
+      onMessage(ws, String(data), limiter);
+    } catch (e) {
+      // Un mensaje raro no puede tumbar las partidas de los demás.
+      console.error('mensaje', e);
+      ws.close(1011, 'Error del servidor');
     }
-    if (msg?.t === 'create' || msg?.t === 'join' || msg?.t === 'rejoin') detach(ws);
-    const r = applyMessage(rooms, ws.seat, msg);
-    if (r.leave) return detach(ws);
-    if (r.error) send(ws, { t: 'error', msg: r.error, fatal: r.fatal });
-    if (r.seat) {
-      attach(ws, r.seat.room, r.seat.color);
-      send(ws, r.joined);
-    }
-    if (r.restarted) swapColors(ws.seat.room);
-    if (r.changed) broadcast(r.changed);
   });
 });
+
+function onMessage(ws, text, limiter) {
+  if (!limiter.allow()) return ws.close(1008, 'Demasiados mensajes');
+  if (text === 'ping') return ws.send('pong'); // latido del cliente
+  let msg;
+  try {
+    msg = JSON.parse(text);
+  } catch {
+    return send(ws, { t: 'error', msg: 'Mensaje no válido.' });
+  }
+  if (msg?.t === 'create' || msg?.t === 'join' || msg?.t === 'rejoin') detach(ws);
+  const r = applyMessage(rooms, ws.seat, msg);
+  if (r.leave) return detach(ws);
+  if (r.error) send(ws, { t: 'error', msg: r.error, fatal: r.fatal });
+  if (r.seat) {
+    attach(ws, r.seat.room, r.seat.color);
+    send(ws, r.joined);
+  }
+  if (r.restarted) swapColors(ws.seat.room);
+  if (r.changed) broadcast(r.changed);
+  else if (r.resync) send(ws, { t: 'state', state: rooms.publicState(r.resync) });
+}
 
 // Latido: cierra conexiones muertas (Wi-Fi caído, teléfono bloqueado...).
 const heartbeat = setInterval(() => {

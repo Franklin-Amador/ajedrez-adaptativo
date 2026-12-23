@@ -36,7 +36,7 @@ trabajo.
 | Reloj y 960 | Ritmos bullet/blitz/rápida también contra la IA, que reparte su tiempo como una persona (R2 de `docs/propuestas/modos.html`); ajedrez 960 contra la IA y en salas, con el enroque en `shared/chess960.js` |
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 
-Pruebas: `npm test` (194, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (204, incluidas las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
 **Avisos de invitación con la app cerrada publicados el 2026-12-20** (versión
 `97526fb3`, migración `0006_avisos` aplicada en remoto y secreto nuevo
@@ -172,6 +172,14 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     `docs/ARQUITECTURA.md`, «Ajuste con datos reales»). Falta comprobar con
     unas 10 partidas nuevas de cada tipo, al mismo nivel, si «Contra la IA que
     te conoce» baja tu precisión frente a «Contra la IA normal».
+
+22. **Repaso de seguridad** (hecho en local el 2026-12-22, sin publicar): ver
+    «Seguridad» en `docs/ARQUITECTURA.md`. Sin migración. Añade el límite
+    `API_LIMIT` en `wrangler.jsonc`. En Cuenta hay una sección nueva, «Mis llaves
+    y otros dispositivos». Falta probarla en el teléfono.
+23. **Entrenador de amenazas**: posiciones de tus propias partidas donde había
+    piezas en peligro, para aprender a verlas. Es el punto débil que salió al
+    ajustar la IA (punto 13). Antes de hacerlo, enseñar una vista previa.
 
 14. ~~Recompensa por racha del reto~~: hecha el 2026-12-14. El usuario eligió
     la llama junto al nombre (C) entre avatar, banner y llama

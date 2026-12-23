@@ -343,6 +343,30 @@ servidor. Se guarda con `mode: 'local'` y sus jugadas con `by: 'local'`.
 - El resumen y el repaso valen para los dos: `reviewGame(partida, bando)`.
 - Mientras se juega se pide que no se apague la pantalla (Wake Lock).
 
+## Seguridad (repaso del 2026-12-22)
+
+- **Salas**: una acción solo se guarda si cambió la sala (`changed`); si no, se
+  reenvía el estado a quien la mandó (`resync`). Cada conexión tiene un freno
+  (`MessageLimiter`: 30 mensajes seguidos y luego 3 por segundo) y hay una oferta
+  de tablas por jugada. La alarma solo se reprograma para adelantarla. `/ws`
+  exige que el origen sea la propia app, también en red local.
+- **Cuentas**: lo delicado (añadir o quitar una llave, cambiar el código, borrar
+  la cuenta) exige haber usado la llave en los últimos 10 minutos; si no, el
+  servidor responde `confirm` y la app la pide (`POST /api/confirm`). Recuperar la
+  cuenta cierra todas las sesiones. Quitar una llave cierra las demás, porque no
+  se sabe cuál abrió esa llave.
+- **Copia de partidas**: 256 KB por partida, 30 MB por cuenta, y no se admiten
+  más copias si la base pasa de 400 MB (el plan gratis llega a 500), para que
+  entrar y jugar sigan funcionando.
+- **Límites**: `API_LIMIT` (200 por minuto e IP) para todo `/api/`, además de
+  `AUTH_LIMIT`. En IPv6 se cuenta el bloque /64 (`ipKey`).
+- **Cabeceras**: `public/_headers` (política de contenido, sin marcos). Un
+  recurso externo nuevo (fuente, imagen, API) hay que añadirlo ahí. No entra en
+  la lista del service worker porque Cloudflare no lo sirve.
+- **Lo que queda**: en el plan gratis, quien insista puede agotar las
+  peticiones diarias; frenarlo exige dominio propio (reglas de Cloudflare) o el
+  plan de pago.
+
 ## Riesgos y compensaciones
 
 - El motor *lite* es más débil que Stockfish completo, pero sigue siendo muy

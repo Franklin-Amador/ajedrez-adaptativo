@@ -358,6 +358,8 @@ describe('invitaciones a una partida', () => {
     expect((await poll(bea)).invites).toHaveLength(1);
     await ana.call('POST', '/api/invite/cancel', { id });
     expect((await poll(bea)).invites).toEqual([]);
+    expect((await poll(ana)).sent).toEqual([]);
+    expect((await bea.call('POST', '/api/invite/answer', { id, accept: true })).status).toBe(404);
   });
 
   it('bloquea peticiones desde otra web', async () => {

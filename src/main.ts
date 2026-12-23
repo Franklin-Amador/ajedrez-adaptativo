@@ -35,13 +35,16 @@ import {
   accountsSupported,
   addPasskey,
   cachedUser,
+  closeOtherSessions,
   deleteAccount,
   lastSync,
+  listPasskeys,
   login,
   logout,
   recover,
   refreshUser,
   register,
+  removePasskey,
   rotateRecoveryCode,
   sync,
   pushDaily,
@@ -1710,6 +1713,11 @@ function renderAccount() {
     $('acc-code-value').textContent = pendingCode.code;
     $('acc-code-addkey').hidden = !pendingCode.fromRecovery;
   }
+  if (!user) {
+    // Que no quede a la vista la lista de la cuenta anterior.
+    $<HTMLDetailsElement>('acc-keys').open = false;
+    $('acc-key-list').replaceChildren();
+  }
   if (user) {
     $('acc-name').textContent = user;
     $('acc-sync-status').textContent = syncText();
@@ -1850,10 +1858,53 @@ $('acc-code-addkey').addEventListener('click', () =>
 );
 
 $('acc-code-done').addEventListener('click', () => {
+  const recovered = pendingCode?.fromRecovery;
   pendingCode = null;
   accMsg('');
   renderAccount();
+  // Tras recuperar la cuenta, lo siguiente es quitar la llave perdida.
+  if (recovered) accKeys.open = true;
 });
+
+const accKeys = $<HTMLDetailsElement>('acc-keys');
+
+async function renderKeys() {
+  const day = (ms: number) => new Date(ms).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
+  const keys = await listPasskeys();
+  $('acc-key-list').replaceChildren(
+    ...keys.map((k) => {
+      const li = document.createElement('li');
+      const text = document.createElement('span');
+      text.textContent = `Llave del ${day(k.createdAt)}`;
+      const used = document.createElement('small');
+      used.textContent = k.lastUsedAt ? `Usada por última vez el ${day(k.lastUsedAt)}` : 'Sin usar desde que se creó';
+      text.append(used);
+      const b = twoStep('Quitar', '¿Seguro?', () =>
+        accAction(async () => {
+          await removePasskey(k.id);
+          await renderKeys();
+          return keys.length > 1
+            ? 'Llave quitada. Se cerró la sesión en los demás dispositivos.'
+            : 'Llave quitada. Era la única: añade otra en este dispositivo o guarda bien tu código de recuperación.';
+        }),
+        'ghost danger',
+      );
+      li.append(text, b);
+      return li;
+    }),
+  );
+}
+
+accKeys.addEventListener('toggle', () => {
+  if (accKeys.open) void accAction(renderKeys);
+});
+
+$('acc-close-others').addEventListener('click', () =>
+  accAction(async () => {
+    await closeOtherSessions();
+    return 'Sesión cerrada en los demás dispositivos.';
+  }),
+);
 
 function syncSummary(r: SyncResult): string {
   if (!r.uploaded && !r.downloaded) return 'Todo estaba al día.';
@@ -1874,6 +1925,7 @@ $('acc-sync').addEventListener('click', () =>
 $('acc-addkey').addEventListener('click', () =>
   accAction(async () => {
     await addPasskey();
+    if (accKeys.open) await renderKeys();
     return 'Llave añadida a tu cuenta.';
   }),
 );

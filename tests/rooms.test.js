@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RoomManager, applyMessage, cleanClock } from '../server/rooms.js';
+import { MessageLimiter, RoomManager, applyMessage, cleanClock } from '../server/rooms.js';
 
 function seq(values) {
   let i = 0;
@@ -34,7 +34,7 @@ describe('salas', () => {
     const { rm, room } = setup();
     expect(rm.move(room, 'b', 'e7e5', 0).error).toMatch(/turno/);
     expect(rm.move(room, 'w', 'e2e5', 0).error).toMatch(/ilegal/);
-    expect(rm.move(room, 'w', 'e2e4', 1500)).toEqual({});
+    expect(rm.move(room, 'w', 'e2e4', 1500)).toEqual({ changed: true });
     expect(room.moves).toEqual([{ san: 'e4', uci: 'e2e4', timeMs: 1500 }]);
   });
 
@@ -47,7 +47,7 @@ describe('salas', () => {
   it('detecta el mate (mate del pastor)', () => {
     const { rm, room } = setup();
     for (const [c, u] of [['w', 'e2e4'], ['b', 'e7e5'], ['w', 'f1c4'], ['b', 'b8c6'], ['w', 'd1h5'], ['b', 'g8f6'], ['w', 'h5f7']]) {
-      expect(rm.move(room, c, u, 0)).toEqual({});
+      expect(rm.move(room, c, u, 0)).toEqual({ changed: true });
     }
     expect([room.result, room.termination]).toEqual(['1-0', 'checkmate']);
     expect(rm.move(room, 'b', 'e8e7', 0).error).toMatch(/terminó/);
@@ -109,7 +109,7 @@ describe('salas', () => {
     const back = other.restore(data);
     expect(back.chess.fen()).toBe(room.chess.fen());
     expect(other.rejoin(room.code, a.token).color).toBe('w');
-    expect(other.move(back, 'b', 'b8c6', 0)).toEqual({});
+    expect(other.move(back, 'b', 'b8c6', 0)).toEqual({ changed: true });
   });
 
   it('crea con un código dado y no pisa una sala existente', () => {
@@ -216,10 +216,10 @@ describe('revancha', () => {
     const { rm, a, b, room } = setup();
     expect(rm.offerRematch(room, 'w').error).toMatch(/terminar/);
     rm.resign(room, 'b');
-    expect(rm.offerRematch(room, 'w')).toEqual({});
+    expect(rm.offerRematch(room, 'w')).toEqual({ changed: true });
     expect(rm.publicState(room).rematch).toBe('w');
     expect(rm.offerRematch(room, 'w')).toEqual({}); // pedirla dos veces no la acepta
-    expect(rm.offerRematch(room, 'b')).toEqual({ restarted: true });
+    expect(rm.offerRematch(room, 'b')).toEqual({ changed: true, restarted: true });
     const st = rm.publicState(room);
     expect(st).toMatchObject({ result: '*', termination: 'ongoing', moves: [], rematch: null, gameNo: 2 });
     expect(st.players).toEqual({ w: { name: 'Beto', connected: true }, b: { name: 'Ana', connected: true } });
@@ -277,10 +277,10 @@ describe('ajedrez 960 en salas', () => {
     data.startFen = 'rk5r/pppppppp/8/8/8/8/PPPPPPPP/RK5R w HAha - 0 1';
     const rm2 = new RoomManager();
     const r = rm2.restore(data);
-    expect(rm2.move(r, 'w', 'b1a1', 0)).toEqual({}); // largo: rey sobre su torre
-    expect(rm2.move(r, 'b', 'b8g8', 0)).toEqual({}); // corto: rey a g8
+    expect(rm2.move(r, 'w', 'b1a1', 0)).toEqual({ changed: true }); // largo: rey sobre su torre
+    expect(rm2.move(r, 'b', 'b8g8', 0)).toEqual({ changed: true }); // corto: rey a g8
     expect(r.moves.map((m) => [m.san, m.uci])).toEqual([['O-O-O', 'b1a1'], ['O-O', 'b8h8']]);
-    expect(rm2.move(r, 'w', 'c1b1', 0)).toEqual({});
+    expect(rm2.move(r, 'w', 'c1b1', 0)).toEqual({ changed: true });
     const back = new RoomManager().restore(rm2.serialize(r));
     expect(back.chess.fen()).toBe(r.chess.fen());
     expect(back.chess.get('f8')).toEqual({ type: 'r', color: 'b' });
@@ -297,5 +297,50 @@ describe('ajedrez 960 en salas', () => {
     rm.offerRematch(room, 'w');
     expect(room.startFen).not.toBe(first);
     expect(rm.publicState(room).fen.split(' ')[0]).toBe(room.startFen.split(' ')[0]);
+  });
+});
+
+describe('abusos', () => {
+  it('lo que no cambia la sala no se guarda: solo se reenvía el estado a quien lo mandó', () => {
+    const { rm, room } = setup();
+    const seat = { room, color: 'w' };
+    for (const msg of [{ t: 'draw-decline' }, { t: 'draw-accept' }, { t: 'move', uci: 'e2e5' }]) {
+      const r = applyMessage(rm, seat, msg);
+      expect(r.changed).toBeUndefined();
+      expect(r.resync).toBe(room);
+    }
+    expect(applyMessage(rm, seat, { t: 'rematch' }).changed).toBeUndefined();
+  });
+
+  it('una oferta de tablas por jugada', () => {
+    const { rm, room } = setup();
+    expect(rm.offerDraw(room, 'w')).toEqual({ changed: true });
+    expect(rm.offerDraw(room, 'w')).toEqual({});
+    rm.declineDraw(room, 'b');
+    expect(rm.offerDraw(room, 'w').error).toMatch(/próxima jugada/);
+    rm.move(room, 'w', 'e2e4', 0);
+    expect(rm.offerDraw(room, 'w')).toEqual({ changed: true });
+  });
+
+  it('un mensaje con objetos en lugar de texto no lanza', () => {
+    const { rm, room } = setup();
+    const bad = { toString: null, valueOf: null };
+    expect(applyMessage(rm, null, { t: 'create', name: bad }).seat.room.players).toBeTruthy();
+    expect(applyMessage(rm, null, { t: 'join', code: bad }).error).toBeTruthy();
+    expect(applyMessage(rm, null, { t: 'rejoin', code: bad, token: bad }).error).toBeTruthy();
+    expect(applyMessage(rm, { room, color: 'w' }, { t: 'move', uci: bad, timeMs: 1 }).error).toMatch(/ilegal/);
+  });
+
+  it('frena a quien manda mensajes sin parar, y no a una partida rápida', () => {
+    let t = 0;
+    const flood = new MessageLimiter(() => t);
+    let ok = 0;
+    for (let i = 0; i < 1000; i++) if (flood.allow()) ok++;
+    expect(ok).toBe(30);
+    const bullet = new MessageLimiter(() => t);
+    for (let i = 0; i < 300; i++) {
+      t += 400;
+      expect(bullet.allow()).toBe(true);
+    }
   });
 });

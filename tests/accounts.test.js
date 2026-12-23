@@ -3,8 +3,10 @@
 // igual que un teléfono (ES256, atestación "none").
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { handleApi, newRecoveryCode } from '../worker/accounts.js';
+import { handleApi, ipKey, newRecoveryCode } from '../worker/accounts.js';
 import { FakeAuthenticator, ORIGIN, client, fakeD1, login, register } from './api-helpers.js';
+
+const game = (id, extra = {}) => ({ id, startedAt: '2026-12-01T10:00:00.000Z', moves: [], ...extra });
 
 // --- Pruebas ------------------------------------------------------------------
 
@@ -148,7 +150,7 @@ describe('recuperación y gestión de la cuenta', () => {
     const c = client(env);
     const auth = new FakeAuthenticator();
     await register(c, auth, 'ana');
-    await c.call('POST', '/api/games', { games: [{ id: 'g1', moves: [] }] });
+    await c.call('POST', '/api/games', { games: [game('g1')] });
     expect((await c.call('POST', '/api/account/delete', { username: 'otra' })).status).toBe(400);
     expect((await c.call('POST', '/api/account/delete', { username: 'ana' })).status).toBe(200);
     for (const t of ['users', 'credentials', 'sessions', 'games']) expect(env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n).toBe(0);
@@ -164,18 +166,18 @@ describe('sincronización', () => {
     await register(ana, new FakeAuthenticator(), 'ana');
     const bea = client(env);
     await register(bea, new FakeAuthenticator(), 'bea');
-    const up = await ana.call('POST', '/api/games', { games: [{ id: 'g1', result: '1-0' }, { id: 'g2', result: '0-1' }] });
+    const up = await ana.call('POST', '/api/games', { games: [game('g1'), game('g2')] });
     expect(up.data.saved).toHaveLength(2);
     const list = await ana.call('GET', '/api/sync');
     expect(list.data.games.map((g) => g.id).sort()).toEqual(['g1', 'g2']);
     const got = await ana.call('POST', '/api/games/get', { ids: ['g1'] });
-    expect(got.data.games[0].game).toEqual({ id: 'g1', result: '1-0' });
+    expect(got.data.games[0].game).toEqual(game('g1'));
     // Otra cuenta no ve ni descarga las partidas de ana.
     expect((await bea.call('GET', '/api/sync')).data.games).toEqual([]);
     expect((await bea.call('POST', '/api/games/get', { ids: ['g1'] })).data.games).toEqual([]);
     // Volver a subir una partida cambiada actualiza su huella.
     const rev1 = list.data.games.find((g) => g.id === 'g1').rev;
-    await ana.call('POST', '/api/games', { games: [{ id: 'g1', result: '1-0', analizada: true }] });
+    await ana.call('POST', '/api/games', { games: [game('g1', { analizada: true })] });
     const rev2 = (await ana.call('GET', '/api/sync')).data.games.find((g) => g.id === 'g1').rev;
     expect(rev2).not.toBe(rev1);
   });
@@ -186,8 +188,8 @@ describe('sincronización', () => {
     const c = client(env);
     await register(c, new FakeAuthenticator(), 'ana');
     expect((await c.call('POST', '/api/games', { games: [{ id: '../x' }] })).status).toBe(400);
-    expect((await c.call('POST', '/api/games', { games: [{ id: 'g', pad: 'x'.repeat(300 * 1024) }] })).status).toBe(413);
-    expect((await c.call('POST', '/api/games', { games: Array.from({ length: 26 }, (_, i) => ({ id: 'g' + i })) })).status).toBe(400);
+    expect((await c.call('POST', '/api/games', { games: [game('g', { pad: 'x'.repeat(300 * 1024) })] })).status).toBe(413);
+    expect((await c.call('POST', '/api/games', { games: Array.from({ length: 26 }, (_, i) => game('g' + i)) })).status).toBe(400);
   });
 
   it('guarda los ajustes con su fecha', async () => {
@@ -196,5 +198,114 @@ describe('sincronización', () => {
     await c.call('POST', '/api/settings', { settings: { theme: { board: 'arce', pieces: 'runas' } }, updatedAt: 1000 });
     const s = (await c.call('GET', '/api/sync')).data.settings;
     expect(s).toEqual({ data: { theme: { board: 'arce', pieces: 'runas' } }, updatedAt: 1000 });
+  });
+});
+
+describe('protecciones', () => {
+  const MIN = 60 * 1000;
+
+  it('recuperar la cuenta cierra las sesiones abiertas', async () => {
+    const perdido = client(env);
+    const r = await register(perdido, new FakeAuthenticator(), 'ana');
+    const nuevo = client(env);
+    await nuevo.call('POST', '/api/recover', { username: 'ana', code: r.data.recoveryCode });
+    expect((await perdido.call('GET', '/api/me')).data.user).toBeNull();
+    expect((await nuevo.call('GET', '/api/me')).data.user.username).toBe('ana');
+  });
+
+  it('quitar una llave: deja de entrar, cierra las demás sesiones y no toca las ajenas', async () => {
+    const vieja = new FakeAuthenticator();
+    const perdido = client(env);
+    const r = await register(perdido, vieja, 'ana');
+    const nuevo = client(env);
+    await nuevo.call('POST', '/api/recover', { username: 'ana', code: r.data.recoveryCode });
+    await login(perdido, vieja); // la llave perdida aún vale
+    const { passkeys } = (await nuevo.call('GET', '/api/passkeys')).data;
+    expect(passkeys).toHaveLength(1);
+    expect(Object.keys(passkeys[0]).sort()).toEqual(['createdAt', 'id', 'lastUsedAt']);
+    const bea = client(env);
+    await register(bea, new FakeAuthenticator(), 'bea');
+    expect((await bea.call('POST', '/api/passkey/delete', { id: passkeys[0].id })).status).toBe(404);
+    expect((await nuevo.call('POST', '/api/passkey/delete', { id: passkeys[0].id })).status).toBe(200);
+    expect((await perdido.call('GET', '/api/me')).data.user).toBeNull();
+    expect((await login(client(env), vieja)).status).toBe(404);
+    expect((await nuevo.call('GET', '/api/me')).data.user.username).toBe('ana');
+    expect((await bea.call('GET', '/api/me')).data.user.username).toBe('bea');
+  });
+
+  it('lo delicado pide la llave si la sesión no es reciente', async () => {
+    let t = Date.now();
+    const c = client(env, () => t);
+    const auth = new FakeAuthenticator();
+    await register(c, auth, 'ana');
+    t += 11 * MIN;
+    for (const [path, body] of [
+      ['/api/recovery-code', {}],
+      ['/api/passkey/options', {}],
+      ['/api/passkey/delete', { id: 'x' }],
+      ['/api/account/delete', { username: 'ana' }],
+    ]) {
+      const r = await c.call('POST', path, body);
+      expect([path, r.status, r.data.confirm]).toEqual([path, 403, true]);
+    }
+    // La llave de otra cuenta no sirve para confirmar.
+    const beaKey = new FakeAuthenticator();
+    await register(client(env, () => t), beaKey, 'bea');
+    const confirm = async (key) => {
+      const o = await c.call('POST', '/api/login/options', {});
+      return c.call('POST', '/api/confirm', { challengeId: o.data.challengeId, response: await key.get(o.data.options) });
+    };
+    expect((await confirm(beaKey)).status).toBe(403);
+    expect((await c.call('POST', '/api/recovery-code', {})).status).toBe(403);
+    expect((await confirm(auth)).status).toBe(200);
+    expect((await c.call('POST', '/api/recovery-code', {})).status).toBe(200);
+    // Lo de todos los días no lo pide.
+    t += 60 * MIN;
+    expect((await c.call('GET', '/api/sync')).status).toBe(200);
+  });
+
+  it('un reto no vale para dos inicios de sesión a la vez', async () => {
+    const auth = new FakeAuthenticator();
+    await register(client(env), auth, 'ana');
+    const o = await client(env).call('POST', '/api/login/options', {});
+    const body = { challengeId: o.data.challengeId, response: await auth.get(o.data.options) };
+    const out = await Promise.all([1, 2].map(() => client(env).call('POST', '/api/login/verify', body)));
+    expect(out.map((r) => r.status).sort()).toEqual([200, 400]);
+  });
+
+  it('la copia solo admite partidas y tiene tope por cuenta y para toda la base', async () => {
+    const c = client(env);
+    await register(c, new FakeAuthenticator(), 'ana');
+    expect((await c.call('POST', '/api/games', { games: [{ id: 'foto', datos: 'x' }] })).status).toBe(400);
+    const pad = 'x'.repeat(255 * 1024);
+    let status = 200;
+    let saved = 0;
+    for (let i = 0; status === 200 && i < 20; i++) {
+      status = (await c.call('POST', '/api/games', { games: Array.from({ length: 10 }, (_, k) => game(`g${i}-${k}`, { pad })) })).status;
+      if (status === 200) saved += 10;
+    }
+    expect(status).toBe(413);
+    expect(saved).toBe(120); // 30 MB
+    // Sustituir una que ya está no cuenta dos veces.
+    expect((await c.call('POST', '/api/games', { games: [game('g0-0', { pad: 'y' })] })).status).toBe(200);
+    // Base casi llena: no admite copias, pero la cuenta sigue funcionando.
+    const { prepare } = env.DB;
+    env.DB.prepare = (sql) => {
+      const s = prepare(sql);
+      if (!sql.includes('octet_length')) return s;
+      return { bind: (...a) => ({ all: async () => ({ ...(await s.bind(...a).all()), meta: { size_after: 450 * 1024 * 1024 } }) }) };
+    };
+    expect((await c.call('POST', '/api/games', { games: [game('otra')] })).status).toBe(507);
+    expect((await c.call('GET', '/api/sync')).status).toBe(200);
+  });
+
+  it('tope general por IP, contando el bloque entero en IPv6', async () => {
+    const key = (ip) => ipKey(new Request(ORIGIN, { headers: { 'CF-Connecting-IP': ip } }));
+    expect(key('203.0.113.7')).toBe('203.0.113.7');
+    expect(key('2001:db8:1:2:aaaa::1')).toBe(key('2001:0db8:0001:0002:ffff:1:2:3'));
+    expect(key('2001:db8::1')).toBe('2001:db8:0:0');
+    expect(key('2001:db8:1:3::1')).not.toBe(key('2001:db8:1:2::1'));
+    env.API_LIMIT = { limit: async () => ({ success: false }) };
+    expect((await client(env).call('GET', '/api/me')).status).toBe(429);
   });
 });

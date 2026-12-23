@@ -155,7 +155,7 @@ export function cleanProfile(body) {
 
 export function makeSocialRoutes({ ApiError, json, requireUser }) {
   async function findUser(env, raw) {
-    const username = String(raw ?? '').trim().toLowerCase();
+    const username = (typeof raw === 'string' ? raw : '').trim().toLowerCase();
     if (!USERNAME_RE.test(username)) throw new ApiError(400, 'Escribe el nombre de usuario exacto.');
     const user = await env.DB.prepare('SELECT id, username, created_at FROM users WHERE username = ?').bind(username).first();
     if (!user) throw new ApiError(404, 'No hay ninguna cuenta con ese nombre.');
@@ -337,7 +337,7 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
         invites: inv
           .filter((i) => i.from_id !== me.id && i.status === 'pending')
           .map((i) => ({ id: i.id, from: i.from_name, code: i.room_code, createdAt: i.created_at })),
-        sent: inv.filter((i) => i.from_id === me.id).map((i) => ({ id: i.id, to: i.to_name, status: i.status })),
+        sent: inv.filter((i) => i.from_id === me.id && i.status !== 'cancelled').map((i) => ({ id: i.id, to: i.to_name, status: i.status })),
       });
     },
 
@@ -423,7 +423,7 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
     'POST /api/invite': async ({ request, env, now, body, waitUntil }) => {
       const me = await requireUser(request, env, now);
       const other = await otherUser(env, me, body.username);
-      const code = String(body.code ?? '').toUpperCase();
+      const code = typeof body.code === 'string' ? body.code.toUpperCase() : '';
       if (!CODE_RE.test(code)) throw new ApiError(400, 'Código de sala no válido.');
       const row = await friendship(env, me.id, other.id);
       if (row?.status !== 'accepted' || (await blockBetween(env, me.id, other.id)))
@@ -469,7 +469,9 @@ export function makeSocialRoutes({ ApiError, json, requireUser }) {
     'POST /api/invite/cancel': async ({ request, env, now, body }) => {
       const me = await requireUser(request, env, now);
       if (typeof body.id !== 'string' || body.id.length > 64) throw new ApiError(400, 'Petición no válida.');
-      await env.DB.prepare('DELETE FROM invites WHERE id = ? AND from_id = ?').bind(body.id, me.id).run();
+      // No se borra hasta que caduque: así invitar y cancelar sin parar no hace
+      // sonar el teléfono del otro cada vez (RING_AGAIN_MS).
+      await env.DB.prepare("UPDATE invites SET status = 'cancelled' WHERE id = ? AND from_id = ? AND status = 'pending'").bind(body.id, me.id).run();
       return json({ ok: true });
     },
   };
