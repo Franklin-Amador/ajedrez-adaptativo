@@ -249,7 +249,7 @@ en `0003_avatar.sql`).
 - Dos personas en el mismo teléfono, cada una con su panel, sin conexión ni cuenta.
 - IA que te conoce: elige jugadas igual de buenas que te llevan a tus puntos débiles.
 - Funciona sin conexión contra la IA (PWA instalable) e importa historiales.
-- 38 logros (7 de ajedrez 960); 15 tableros y 16 juegos de piezas, algunos desbloqueables.
+- 38 logros (7 de ajedrez 960); 16 tableros y 16 juegos de piezas, algunos desbloqueables.
 - Animaciones, sonidos sintetizados (se pueden silenciar) y confeti.
 - Cuentas opcionales con llave de acceso y copia en la nube.
 - Perfil con avatares y banners desbloqueables, y amigos: en línea, invitar a jugar y bloquear.

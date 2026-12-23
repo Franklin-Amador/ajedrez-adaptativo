@@ -49,6 +49,7 @@ export const BOARD_THEMES: BoardTheme[] = [
   { id: 'volcan', name: 'Volcán', light: '#d5c5b4', dark: '#2f2829', art: 'volcan', unlock: 'enroque' },
   { id: 'glaciar', name: 'Glaciar', light: '#e9f3f7', dark: '#5590b0', art: 'glaciar', unlock: 'ojo' },
   { id: 'desierto', name: 'Desierto', light: '#f1dcae', dark: '#b06d42', art: 'desierto', unlock: 'coronar' },
+  { id: 'tableta', name: 'Tableta', light: '#f7e8ce', dark: '#a96c45', art: 'tableta' },
 ];
 
 export const PIECE_THEMES: PieceTheme[] = [

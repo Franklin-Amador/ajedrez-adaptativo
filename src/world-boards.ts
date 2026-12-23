@@ -4,7 +4,7 @@
 
 import { rng } from './textures';
 
-export type BoardArt = 'abismo' | 'cosmos' | 'jardin' | 'vitral' | 'volcan' | 'nogal' | 'oceano' | 'marmol' | 'noche' | 'coral' | 'glaciar' | 'desierto';
+export type BoardArt = 'abismo' | 'cosmos' | 'jardin' | 'vitral' | 'volcan' | 'nogal' | 'oceano' | 'marmol' | 'noche' | 'coral' | 'glaciar' | 'desierto' | 'tableta';
 
 const f = (n: number) => n.toFixed(1);
 const pt = (p: number[]) => p.map(f).join(' ');
@@ -322,7 +322,42 @@ function desierto(light: string, dark: string): string {
   return twoLayers(fill(light) + sand, fill('#8f5330') + mud);
 }
 
-const DRAW: Record<BoardArt, (light: string, dark: string) => string> = { abismo, cosmos, jardin, vitral, volcan, nogal, oceano, marmol, noche, coral, glaciar, desierto };
+/** Lo que va grabado en las onzas de la tableta. */
+const STAMPS = [
+  // Remolino
+  'M50 50c0-5 8-5 8 1 0 9-15 10-17-1-2-14 18-20 26-7 8 16-8 31-24 26-19-6-21-31-6-41',
+  // Corazón
+  'M50 71C33 59 27 49 32 40c5-8 15-6 18 2 3-8 13-10 18-2 5 9-1 19-18 31z',
+  // Estrella
+  'M50 27l6 16 17 1-13 11 4 17-14-9-14 9 4-17-13-11 17-1z',
+  // Olas
+  'M27 40q11.5-11 23 0t23 0M27 52q11.5-11 23 0t23 0M27 64q11.5-11 23 0t23 0',
+  // Grano de cacao
+  'M31 69c-7-8-1-23 10-32s25-12 30-5-1 22-11 31-23 13-29 6zM35 64c6 1 9-3 10-8s5-7 10-7 8-4 9-11',
+  // Flor
+  'M50 28v44M28 50h44M34.5 34.5l31 31M65.5 34.5l-31 31M50 38a12 12 0 1 1 0 24a12 12 0 1 1 0-24z',
+];
+
+/** Una tableta: onzas de chocolate blanco y con leche, con su bisel y un dibujo grabado. */
+function tableta(light: string, dark: string): string {
+  const white = { groove: '#e3c9a2', top: '#fffaf0', left: '#fbf0dc', right: '#ecd7b5', bottom: '#dfc498', face: light, shine: '#fffaf0', shade: '#e6cfa8', gloss: '#fff' };
+  const milk = { groove: '#6e3f25', top: '#cf9468', left: '#bd8058', right: '#935936', bottom: '#7f4a2b', face: dark, shine: '#bf835b', shade: '#935a37', gloss: '#ffe3c4' };
+  let s = '';
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      const c = (x + y) % 2 ? milk : white;
+      const stamp = STAMPS[(x * 2 + y * 3) % STAMPS.length];
+      s +=
+        `<g transform="translate(${x * 100} ${y * 100})"><rect width="100" height="100" fill="${c.groove}"/>` +
+        `<path d="M2 2h96L87 13H13z" fill="${c.top}"/><path d="M2 2v96l11-11V13z" fill="${c.left}"/>` +
+        `<path d="M98 2v96L87 87V13z" fill="${c.right}"/><path d="M2 98h96L87 87H13z" fill="${c.bottom}"/>` +
+        `<rect x="13" y="13" width="74" height="74" rx="4" fill="${c.face}"/><path d="M13 45 45 13h16L13 61z" fill="${c.gloss}" opacity=".13"/>` +
+        `<g fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="${stamp}" stroke="${c.shine}" transform="translate(1.4 1.6)"/><path d="${stamp}" stroke="${c.shade}"/></g></g>`;
+    }
+  return s;
+}
+
+const DRAW: Record<BoardArt, (light: string, dark: string) => string> = { abismo, cosmos, jardin, vitral, volcan, nogal, oceano, marmol, noche, coral, glaciar, desierto, tableta };
 
 /** SVG completo del tablero pintado. */
 export function boardArtSvg(art: BoardArt, light: string, dark: string): string {

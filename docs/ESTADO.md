@@ -25,7 +25,7 @@ trabajo.
 | Historial | Estadísticas, exportar JSON/PGN, importar JSON validado |
 | Logros | 38 (7 de ajedrez 960), calculados del historial, del reto diario y de los aciertos del entrenador de amenazas; algunos desbloquean temas, banners y avatares |
 | Interfaz | Estilo «Pulido» (opción A de `docs/propuestas/estilo.html`): tarjetas con relieve, barra de pestañas flotante, tu avatar en el inicio; en la partida, una barra por jugador (avatar, nombre, reloj) encima y debajo del tablero, jugadas en una fila deslizable en el móvil y acciones con icono |
-| Apariencia | 15 tableros (Salvia liso, Arce y Pizarra con textura y los demás pintados por código en `src/world-boards.ts`) y 16 juegos de piezas, cada uno con su dibujo |
+| Apariencia | 16 tableros (Salvia liso, Arce y Pizarra con textura y los demás pintados por código en `src/world-boards.ts`) y 16 juegos de piezas, cada uno con su dibujo |
 | Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
 | Perfil | Avatar (12 emblemas: 5 libres, 7 por logro), banner (12: 4 libres, 8 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
@@ -192,9 +192,9 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     siete; y ocho logros. Los dos del entrenador de amenazas cuentan los aciertos
     de cada dispositivo (`hits` en `ajedrez.threats`). Hay que publicar el Worker a
     la vez que la app: sus listas de `worker/social.js` van juntas.
-26. **Tablero de Dulces**: el usuario pidió mejorarlo; opciones en
-    `docs/propuestas/dulces.html`, pendientes de que elija. Las piezas Dulces ya
-    están en la app.
+26. **Tablero de Dulces** (integrado en local, **sin publicar**): el usuario
+    eligió D1, «Tableta», en `docs/propuestas/dulces.html`. Es libre, como las
+    piezas Dulces. Falta mirarlo en el teléfono.
 
 14. ~~Recompensa por racha del reto~~: hecha el 2026-12-14. El usuario eligió
     la llama junto al nombre (C) entre avatar, banner y llama
