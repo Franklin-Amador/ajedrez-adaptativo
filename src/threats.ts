@@ -190,6 +190,8 @@ export interface ThreatState {
   due: Record<string, string>;
   /** Posiciones hechas. */
   done: number;
+  /** Posiciones en las que señalaste bien todo (para los logros). */
+  hits: number;
   /** Las últimas: ¿señalaste bien todo? */
   recent: boolean[];
 }
@@ -201,11 +203,13 @@ export function loadThreats(): ThreatState {
   } catch {
     // Guardado roto: se empieza de cero.
   }
+  const whole = (n: unknown) => (Number.isInteger(n) && (n as number) >= 0 ? (n as number) : 0);
   const due: Record<string, string> = {};
   if (raw.due && typeof raw.due === 'object') for (const [k, v] of Object.entries(raw.due)) if (typeof v === 'string') due[k] = v;
   return {
     due,
-    done: Number.isInteger(raw.done) && raw.done! >= 0 ? raw.done! : 0,
+    done: whole(raw.done),
+    hits: whole(raw.hits),
     recent: Array.isArray(raw.recent) ? raw.recent.map(Boolean).slice(-RECENT) : [],
   };
 }
@@ -221,6 +225,7 @@ export function recordThreat(s: ThreatState, id: string, seen: boolean, clean: b
   return {
     due: Object.fromEntries(entries.slice(-KEEP)),
     done: s.done + 1,
+    hits: s.hits + (seen ? 1 : 0),
     recent: [...s.recent, seen].slice(-RECENT),
   };
 }

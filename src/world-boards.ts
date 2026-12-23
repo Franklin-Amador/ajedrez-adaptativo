@@ -4,7 +4,7 @@
 
 import { rng } from './textures';
 
-export type BoardArt = 'abismo' | 'cosmos' | 'jardin' | 'vitral' | 'volcan' | 'nogal' | 'oceano' | 'marmol' | 'noche' | 'coral';
+export type BoardArt = 'abismo' | 'cosmos' | 'jardin' | 'vitral' | 'volcan' | 'nogal' | 'oceano' | 'marmol' | 'noche' | 'coral' | 'glaciar' | 'desierto';
 
 const f = (n: number) => n.toFixed(1);
 const pt = (p: number[]) => p.map(f).join(' ');
@@ -254,7 +254,75 @@ function coral(light: string, dark: string): string {
   return twoLayers(skin(0, light, '#f8e6dc', '#e9c3b1', '#eccab9'), skin(1, dark, '#cb7362', '#e2a08d', '#a64c3e'));
 }
 
-const DRAW: Record<BoardArt, (light: string, dark: string) => string> = { abismo, cosmos, jardin, vitral, volcan, nogal, oceano, marmol, noche, coral };
+/** Hielo agrietado, con las grietas siguiendo de una casilla a otra; las claras, nieve barrida por el viento. */
+function glaciar(light: string): string {
+  const r = rng(8);
+  let snow = '';
+  let cracks = '';
+  let bubbles = '';
+  for (let i = 0; i < 150; i++) {
+    const [x, y, w] = [r() * 800, r() * 800, 20 + r() * 60];
+    snow += `<path d="M${f(x)} ${f(y)}q${f(w / 2)} ${f(-6 - r() * 8)} ${f(w)} 0" fill="none" stroke="#c5dde8" stroke-width="${f(1.6 + r() * 2)}" stroke-linecap="round"/>`;
+  }
+  for (let i = 0; i < 70; i++) {
+    const [x, y, k] = [r() * 800, r() * 800, 2 + r() * 3];
+    snow += `<path d="M${f(x - k)} ${f(y)}h${f(2 * k)}M${f(x)} ${f(y - k)}v${f(2 * k)}" stroke="#a9cbdb" stroke-width="1.3"/>`;
+  }
+  const crack = (x: number, y: number, angle: number, length: number, width: number, forks: number) => {
+    let d = `M${f(x)} ${f(y)}`;
+    while (length > 0) {
+      const step = 16 + r() * 30;
+      angle += (r() - 0.5) * 0.9;
+      x += Math.cos(angle) * step;
+      y += Math.sin(angle) * step;
+      length -= step;
+      d += `L${f(x)} ${f(y)}`;
+      if (forks && r() < 0.42) crack(x, y, angle + (r() < 0.5 ? -1 : 1) * (0.6 + r() * 0.5), length * 0.45, width * 0.6, forks - 1);
+    }
+    cracks += `<path d="${d}" fill="none" stroke="#eaf7fc" stroke-width="${f(width)}" stroke-linejoin="round" opacity=".62"/>`;
+  };
+  for (let i = 0; i < 15; i++) crack(r() * 800, r() * 800, r() * 6.28, 520, 3.2, 2);
+  for (let i = 0; i < 150; i++) {
+    const size = 1.5 + r() * 4;
+    bubbles += `<circle cx="${f(r() * 800)}" cy="${f(r() * 800)}" r="${f(size)}" fill="#cfeaf5" opacity=".4"/>`;
+  }
+  const ice =
+    '<defs><linearGradient id="hielo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ea6c2"/><stop offset=".5" stop-color="#5590b0"/><stop offset="1" stop-color="#43799c"/></linearGradient></defs>';
+  return ice + twoLayers(fill(light) + snow, `${fill('url(#hielo)')}${bubbles}${cracks}`);
+}
+
+/** Barro seco cuarteado; las claras, arena rizada por el viento. */
+function desierto(light: string, dark: string): string {
+  const r = rng(27);
+  let sand = '';
+  for (let y = -20; y < 830; y += 13) {
+    let d = `M-20 ${f(y + r() * 4)}`;
+    for (let x = -20; x < 820; x += 80) d += `q20 ${f(-7 - r() * 6)} 40 0t40 0`;
+    sand += `<path d="${d}" fill="none" stroke="${r() < 0.5 ? '#dcbd84' : '#e3c891'}" stroke-width="${f(1.8 + r() * 2.4)}"/>`;
+  }
+  // Las losas son una rejilla de 20x20 con las esquinas movidas y un hueco entre ellas.
+  const n = 20;
+  const side = 800 / n;
+  const colors = ['#b8764a', dark, '#bd7e52', '#a9673d'];
+  const nodes = Array.from({ length: n + 2 }, (_, y) =>
+    Array.from({ length: n + 2 }, (_, x) => [(x - 0.5 + (y % 2) * 0.5) * side + (r() - 0.5) * side * 0.55, (y - 0.5) * side + (r() - 0.5) * side * 0.55]),
+  );
+  let mud = '';
+  for (let y = 0; y <= n; y++)
+    for (let x = 0; x <= n; x++) {
+      const slab = [nodes[y][x], nodes[y][x + 1], nodes[y + 1][x + 1], nodes[y + 1][x]];
+      const cx = slab.reduce((sum, p) => sum + p[0], 0) / 4;
+      const cy = slab.reduce((sum, p) => sum + p[1], 0) / 4;
+      const inner = slab.map(([a, b]) => {
+        const k = Math.max(0, 1 - 2.6 / (Math.hypot(a - cx, b - cy) || 1));
+        return pt([cx + (a - cx) * k, cy + (b - cy) * k]);
+      });
+      mud += `<path d="M${inner.join('L')}z" fill="${colors[Math.floor(r() * colors.length)]}"/>`;
+    }
+  return twoLayers(fill(light) + sand, fill('#8f5330') + mud);
+}
+
+const DRAW: Record<BoardArt, (light: string, dark: string) => string> = { abismo, cosmos, jardin, vitral, volcan, nogal, oceano, marmol, noche, coral, glaciar, desierto };
 
 /** SVG completo del tablero pintado. */
 export function boardArtSvg(art: BoardArt, light: string, dark: string): string {

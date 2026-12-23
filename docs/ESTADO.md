@@ -23,12 +23,12 @@ trabajo.
 | Multijugador | Red local (`npm run serve`) e internet (Durable Objects): salas de 6 caracteres, reconexión, tablas, enlaces de invitación, reloj con el servidor como autoridad (alarma del DO), revancha con colores cambiados, límite de 20 conexiones por minuto e IP |
 | Sin conexión | PWA instalable; el service worker precachea todo el build |
 | Historial | Estadísticas, exportar JSON/PGN, importar JSON validado |
-| Logros | 30 (7 de ajedrez 960), calculados del historial y del reto diario; algunos desbloquean temas |
+| Logros | 38 (7 de ajedrez 960), calculados del historial, del reto diario y de los aciertos del entrenador de amenazas; algunos desbloquean temas, banners y avatares |
 | Interfaz | Estilo «Pulido» (opción A de `docs/propuestas/estilo.html`): tarjetas con relieve, barra de pestañas flotante, tu avatar en el inicio; en la partida, una barra por jugador (avatar, nombre, reloj) encima y debajo del tablero, jugadas en una fila deslizable en el móvil y acciones con icono |
-| Apariencia | 13 tableros (Salvia liso, Arce y Pizarra con textura y los demás pintados por código en `src/world-boards.ts`) y 13 juegos de piezas, cada uno con su dibujo |
+| Apariencia | 15 tableros (Salvia liso, Arce y Pizarra con textura y los demás pintados por código en `src/world-boards.ts`) y 16 juegos de piezas, cada uno con su dibujo |
 | Vida | Piezas que se deslizan, captura que se desvanece, destello de jaque, sonidos Web Audio, confeti |
 | Cuentas | Llave de acceso + código de recuperación; sincroniza partidas terminadas, logros vistos, apariencia y banner; borrar cuenta desde la app |
-| Perfil | Avatar (8 emblemas: 4 libres, 4 por logro), banner (8: 3 libres, 5 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
+| Perfil | Avatar (12 emblemas: 5 libres, 7 por logro), banner (12: 4 libres, 8 por logro), estadísticas y logros; perfil público mínimo en D1 que solo ven los amigos |
 | Amigos | Solicitud por nombre exacto, aceptar/rechazar/eliminar/bloquear, en línea, ver perfil de un amigo, invitar a una sala con aviso |
 | Avisos | Notificación cuando un amigo te invita, con la app cerrada; se activa en Amigos (Web Push, `worker/push.js`) |
 | Dos en un teléfono | Opción B de `docs/propuestas/dos-jugadores.html`, un panel por jugador y el de arriba girado; nombres, reloj, 960, tablas y deshacer con permiso del otro, revancha; no cuenta como partida tuya |
@@ -37,7 +37,7 @@ trabajo.
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 | Entrenador de amenazas | Posiciones de tus partidas donde fallaste con piezas en peligro: primero las señalas y luego juegas, con Stockfish de juez (opción A con entrada 1 de `docs/propuestas/amenazas.html`). Se entra desde la tarjeta del reto y desde el resumen. **Sin publicar** |
 
-Pruebas: `npm test` (225, incluidas las del entrenador de amenazas, las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (229, incluidas las del entrenador de amenazas, las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
 **Avisos de invitación con la app cerrada publicados el 2026-12-20** (versión
 `97526fb3`, migración `0006_avisos` aplicada en remoto y secreto nuevo
@@ -185,11 +185,16 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     Falta publicarlo y probarlo en el teléfono con sus partidas reales.
 24. **Tablero Coral rehecho** (en local, **sin publicar**): el usuario eligió C2,
     «Pólipos», en `docs/propuestas/coral.html`. Falta mirarlo en el teléfono.
-25. **Colección nueva** (propuesta, pendiente de que elija): tres mundos (Hielo,
-    Dulces y Desierto) con piezas, tablero, banner y avatar, y ocho logros, dos de
-    ellos del entrenador de amenazas, en `docs/propuestas/coleccion.html`. Al
-    integrarlos hay que añadir los ids a `worker/social.js`, y el entrenador tiene
-    que empezar a guardar los aciertos (hoy `done` cuenta intentos).
+25. **Colección nueva** (integrada en local, **sin publicar**; sin migración). El
+    usuario aprobó `docs/propuestas/coleccion.html` entera: piezas Invierno,
+    Dulces y Desierto; tableros Glaciar y Desierto; banners Iceberg, Pastelería,
+    Caravana y Treinta faroles; avatares Narval, Fresa, Zorro fénec y Escalera de
+    siete; y ocho logros. Los dos del entrenador de amenazas cuentan los aciertos
+    de cada dispositivo (`hits` en `ajedrez.threats`). Hay que publicar el Worker a
+    la vez que la app: sus listas de `worker/social.js` van juntas.
+26. **Tablero de Dulces**: el usuario pidió mejorarlo; opciones en
+    `docs/propuestas/dulces.html`, pendientes de que elija. Las piezas Dulces ya
+    están en la app.
 
 14. ~~Recompensa por racha del reto~~: hecha el 2026-12-14. El usuario eligió
     la llama junto al nombre (C) entre avatar, banner y llama

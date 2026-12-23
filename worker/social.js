@@ -23,6 +23,10 @@ export const BANNER_UNLOCKS = {
   mosaico: 'racha',
   corona: 'mate',
   constelacion: 'maestro',
+  iceberg: 'imparable',
+  pasteleria: null,
+  caravana: 'cien',
+  faroles: 'reto30',
 };
 
 /** Avatares (emblemas) y el logro que desbloquea cada uno (igual que src/avatars.ts). */
@@ -35,6 +39,10 @@ export const AVATAR_UNLOCKS = {
   cumbre: 'mate',
   arena: 'racha',
   escudo: 'maestro',
+  narval: 'coz',
+  fresa: null,
+  fenec: 'gigante',
+  escalera: 'reto7',
 };
 
 /** Ids de src/achievements.ts: lo demás se descarta al guardar el perfil. */
@@ -43,6 +51,7 @@ export const ACHIEVEMENT_IDS = new Set([
   'remontada', 'bicolor', 'racha', 'maraton', 'tablas', 'social', 'duelo', 'constancia', 'dedicacion',
   'reto', 'reto7', 'reto30', 'caos', 'bullet', 'golpe',
   'explorador', 'domador', 'enroque', 'gemelos', 'rincon', 'mundos',
+  'ojo', 'vigia', 'firme', 'coronar', 'gigante', 'coz', 'imparable', 'cien',
 ]);
 
 export const ONLINE_MS = 120_000; // la app consulta cada 10-30 s mientras está a la vista

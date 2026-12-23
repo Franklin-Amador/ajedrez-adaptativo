@@ -66,6 +66,8 @@ describe('perfil público', () => {
     for (const [id, unlock] of Object.entries(BANNER_UNLOCKS)) {
       expect(banners).toMatch(new RegExp(`id: '${id}',[^\\n]*unlock: ${unlock ? `'${unlock}'` : 'null'}`));
     }
+    const inApp = [...banners.matchAll(/\{ id: '(\w+)', name: '[^']+', unlock:/g)].map((m) => m[1]);
+    expect(inApp.sort()).toEqual(Object.keys(BANNER_UNLOCKS).sort());
     const ach = readFileSync(new URL('../src/achievements.ts', import.meta.url), 'utf8');
     const ids = [...ach.matchAll(/\{ id: '([a-z0-9]+)', title/g)].map((m) => m[1]);
     expect(new Set(ids)).toEqual(ACHIEVEMENT_IDS);

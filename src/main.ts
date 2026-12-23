@@ -1412,7 +1412,7 @@ const unlocked = () => new Set(achievements.filter((a) => a.done).map((a) => a.i
 /** Recalcula los logros desde el historial. Devuelve los recién conseguidos. */
 async function refreshAchievements(): Promise<AchievementState[]> {
   try {
-    achievements = evaluate(await allGames(), loadDaily());
+    achievements = evaluate(await allGames(), loadDaily(), loadThreats().hits);
   } catch {
     return [];
   }
@@ -1421,11 +1421,14 @@ async function refreshAchievements(): Promise<AchievementState[]> {
   return fresh;
 }
 
-/** Qué desbloquea cada logro (temas de apariencia). */
+/** Qué desbloquea cada logro: temas de apariencia, banners y avatares. */
 function rewardOf(id: string): string | null {
   const b = BOARD_THEMES.find((t) => t.unlock === id);
   const p = PIECE_THEMES.find((t) => t.unlock === id);
-  return [b && `tablero ${b.name}`, p && `piezas ${p.name}`].filter(Boolean).join(' y ') || null;
+  const banner = BANNERS.find((t) => t.unlock === id);
+  const avatar = AVATARS.find((t) => t.unlock === id);
+  const parts = [b && `tablero ${b.name}`, p && `piezas ${p.name}`, banner && `banner ${banner.name}`, avatar && `avatar ${avatar.name}`].filter(Boolean);
+  return parts.length ? new Intl.ListFormat('es').format(parts as string[]) : null;
 }
 
 function achievementTitle(id: string): string {
@@ -3038,6 +3041,8 @@ interface ThreatView {
   recorded: boolean;
   /** Quedan más después de esta. */
   more: boolean;
+  /** Logros recién conseguidos con esta posición. */
+  fresh: AchievementState[];
 }
 
 let th: ThreatView | null = null;
@@ -3075,7 +3080,7 @@ async function openThreat(gameId?: string) {
   if (!task) return exitThreat(true);
   if (review) exitReview();
   if (pz) exitPuzzle();
-  th = { task, gameId, step: 'mark', marks: new Set(), marked: null, busy: false, shown: null, result: null, recorded: false, more: false };
+  th = { task, gameId, step: 'mark', marks: new Set(), marked: null, busy: false, shown: null, result: null, recorded: false, more: false, fresh: [] };
   document.body.classList.add('puzzle-mode');
   showView('game');
 }
@@ -3154,6 +3159,7 @@ function renderThreat() {
   const played = $('th-played');
   played.hidden = !over;
   played.textContent = `En la partida jugaste ${task.playedSan}.`;
+  $('th-new-ach').replaceChildren(...(over && t.fresh.length ? [newAchievementsBlock(t.fresh)] : []));
 
   const main = $<HTMLButtonElement>('th-main');
   const alt = $<HTMLButtonElement>('th-alt');
@@ -3179,6 +3185,7 @@ async function recordThreatView(t: ThreatView, played: boolean) {
     t.recorded = true;
     const seen = !!t.marked?.ok;
     saveThreats(recordThreat(loadThreats(), t.task.id, seen, seen && played));
+    if (seen) t.fresh = await refreshAchievements();
   }
   t.more = (await threatsLeft(t.gameId)) > 0;
 }

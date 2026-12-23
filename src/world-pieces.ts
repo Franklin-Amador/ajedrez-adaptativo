@@ -1,5 +1,5 @@
 // Piezas con mundo propio (abismo, cosmos, jardín, bosque, templo, tesoro,
-// robots y runas), originales y en un viewBox de 100x100. `.gem` es el toque de color del mundo; `.eye` y `.detail`, como
+// robots, runas, invierno, dulces y desierto), originales y en un viewBox de 100x100. `.gem` es el toque de color del mundo; `.eye` y `.detail`, como
 // en el resto de juegos (ver pieces.ts).
 
 import type { PieceType } from './pieces';
@@ -128,4 +128,56 @@ export const RUNAS: Record<PieceType, string> = {
   b: HIERBA + '<path d="M30 86c0-26 4-52 18-73 4-3 7 1 9 5 11 20 15 44 14 68z"/><path class="rune" d="M41 45l19 22M60 45 41 67"/>',
   q: HIERBA + '<path d="M28 86c1-20-2-42-8-62l14 10 6-18 11 13 11-15 5 19 14-9c-7 20-9 42-9 62z"/><path class="rune" d="M50 41v32M35 57h30M40 47l20 20M60 47 40 67"/>',
   k: HIERBA + '<path d="M29 86c-1-18 0-36 3-52l10-3V21l-9-1 1-10h9l1-6h12l1 7 9 1-1 10-9 1v9l12 3c4 18 4 34 3 51z"/><path class="rune" d="M43 49h14v14H43zM50 41v-3M50 71v4M35 56h-2M65 56h2"/>',
+};
+
+// Hielo: el invierno
+const NIEVE = '<path d="M13 90c2-7 9-10 16-8 5-5 13-5 18-1 6-4 15-4 20 1 9-2 18 1 20 8z"/>';
+const flakeArm = '<path d="M45 43V21l-9-6 5-7 9 6 9-6 5 7-9 6v21z"/>';
+export const INVIERNO: Record<PieceType, string> = {
+  // Muñeco de nieve
+  p: NIEVE + '<circle cx="50" cy="65" r="17"/><circle cx="50" cy="40" r="12.5"/><path class="gem" d="M37 49q13 7 26 0l1 6q-14 7-28 0z"/><path class="gem" d="M56 53l9 12-7 3-7-13z"/><circle class="eye" cx="46" cy="37" r="2.2"/><circle class="eye" cx="55" cy="37" r="2.2"/><circle class="eye" cx="48" cy="72" r="2.2"/>',
+  // Torre de hielo
+  r: NIEVE + '<path d="M31 83 34 46h32l3 37z"/><path d="M27 20h11v9h7v-9h10v9h7v-9h11v26l-4 10-5-10-6 14-6-14-5 9-5-9-6 13-6-13h-3z"/><path class="gem" d="M43 83V71c0-9 14-9 14 0v12z"/>',
+  // Narval
+  n: NIEVE + '<path class="gem" d="M30 45 7 9l31 28z"/><path d="M68 47c5-8 5-16-1-23 8-1 13 2 15 7 3-5 8-7 14-6-3 7-7 10-12 11 1 9-1 16-5 21z"/><path d="M20 60c0-17 13-28 30-28 20 0 34 13 33 30-1 9-4 16-9 21H36c3-3 4-6 4-9-10 1-19-4-20-14z"/><path d="M50 66c8 1 12 6 11 15-8 0-13-6-11-15z"/><path class="detail" d="M22 64q7 3 13-1M17 20l7-3M22 29l8-4"/><circle class="eye" cx="35" cy="53" r="3.2"/>',
+  // Pingüino
+  b: NIEVE + both('<path d="M32 42 17 63c4 3 9 2 14-2z"/>') + '<path d="M50 20c14 0 19 10 20 23 1 8 3 14 1 23-2 10-8 15-21 15s-19-5-21-15c-2-9 0-15 1-23 1-13 6-23 20-23z"/><path class="detail" d="M50 44c-8-6-14 0-13 10 0 14 4 21 13 21s13-7 13-21c1-10-5-16-13-10z"/><path class="gem" d="M34 26 50 6l16 20q-16-6-32 0z"/><circle cx="50" cy="7" r="4.5"/><path class="gem" d="M44 41h12l-6 8z"/><circle class="eye" cx="42" cy="34" r="2.6"/><circle class="eye" cx="58" cy="34" r="2.6"/>',
+  // Copo de nieve: sus seis brazos
+  q: NIEVE + [0, 60, 120, 180, 240, 300].map((a) => `<g transform="rotate(${a} 50 43)">${flakeArm}</g>`).join('') + '<path d="M50 28l13 7.5v15L50 58l-13-7.5v-15z"/><circle class="gem" cx="50" cy="43" r="7"/>',
+  // Oso polar
+  k: NIEVE + '<circle cx="29" cy="37" r="9"/><circle cx="71" cy="37" r="9"/><path class="gem" d="M35 32 31 9l11 8 8-14 8 14 11-8-4 23q-15-7-30 0z"/><path d="M23 56c0-18 12-28 27-28s27 10 27 28c0 17-11 27-27 27S23 73 23 56z"/><ellipse cx="50" cy="65" rx="13" ry="10"/><path class="eye" d="M44 58h12l-6 7z"/><path class="detail" d="M50 64v5M44 71q6 3 12 0"/><circle class="eye" cx="39" cy="49" r="3.2"/><circle class="eye" cx="61" cy="49" r="3.2"/>',
+};
+
+// Dulces: la pastelería
+const BLONDA = '<path d="M18 81h64l6 5q-4 5-8 2-4 4-8 0-4 4-8 0-5 4-9 0-5 4-10 0-4 4-9 0-4 4-8 0-4 4-8 0-4 3-8-2z"/>';
+export const DULCES: Record<PieceType, string> = {
+  // Magdalena
+  p: BLONDA + '<path d="M33 60h34l-5 22H38z"/><path class="detail" d="M43 62l2 19M50 62v19M57 62l-2 19"/><path d="M29 61c-3-8 3-13 8-13 0-9 6-13 13-13s13 4 13 13c5 0 11 5 8 13z"/><path class="detail" d="M38 49q9 5 17 1"/><circle class="gem" cx="50" cy="31" r="7"/>',
+  // Torre de tarta
+  r: BLONDA + '<path d="M30 82V46h40v36z"/><path d="M26 46V20h11v9h8v-9h10v9h8v-9h11v26z"/><path class="gem" d="M26 41h48v9q-4 7-8 0-4 12-8 0-4 7-8 0-4 12-8 0-4 7-8 0-4 8-8 0z"/><path class="detail" d="M30 71h40"/><circle class="eye" cx="40" cy="64" r="2.2"/><circle class="eye" cx="50" cy="64" r="2.2"/><circle class="eye" cx="60" cy="64" r="2.2"/>',
+  // Caballo con crin de merengue
+  n: BLONDA + '<path d="M32 82c0-10 5-15 9-21-7 0-10 3-15 3-6-1-9-7-7-12l17-18c2-7 6-10 10-12l3-13 10 12c12 6 18 20 17 36-1 9-1 17 0 25z"/><circle class="gem" cx="62" cy="21" r="6.5"/><circle class="gem" cx="71" cy="31" r="7"/><circle class="gem" cx="76" cy="44" r="7"/><circle class="gem" cx="78" cy="58" r="7"/><circle class="gem" cx="78" cy="72" r="7"/><path class="detail" d="M22 55l8 1M38 78l5-5 5 5 5-5 5 5 5-5"/><circle class="eye" cx="45" cy="34" r="3.2"/><circle class="eye" cx="26" cy="49" r="1.8"/>',
+  // Helado
+  b: BLONDA + '<path d="M35 60h30l-6 22H41z"/><path class="detail" d="M40 62l15 19M60 62 45 81"/><path d="M30 61c-4-10 3-14 7-14-3-9 3-13 7-13-3-10 2-18 9-27 0 9 9 14 4 26 6 1 9 8 6 14 6 0 11 6 7 14z"/><path class="detail" d="M37 48q12 6 25 0M44 35q7 4 12-1"/><circle class="gem" cx="41" cy="54" r="2.6"/><circle class="gem" cx="52" cy="56" r="2.6"/><circle class="gem" cx="61" cy="54" r="2.6"/><circle class="gem" cx="47" cy="42" r="2.6"/><circle class="gem" cx="56" cy="43" r="2.6"/>',
+  // Fresa
+  q: BLONDA + '<path d="M50 83C30 75 20 58 24 45c3-10 14-12 26-8 12-4 23-2 26 8 4 13-6 30-26 38z"/><path class="gem" d="M50 41 34 47l3-14-16-5 16-5-3-15 12 9 4-14 4 14 12-9-3 15 16 5-16 5 3 14z"/><ellipse class="eye" cx="33" cy="55" rx="1.8" ry="2.8"/><ellipse class="eye" cx="43" cy="62" rx="1.8" ry="2.8"/><ellipse class="eye" cx="57" cy="62" rx="1.8" ry="2.8"/><ellipse class="eye" cx="67" cy="55" rx="1.8" ry="2.8"/><ellipse class="eye" cx="50" cy="72" rx="1.8" ry="2.8"/><ellipse class="eye" cx="39" cy="71" rx="1.8" ry="2.8"/><ellipse class="eye" cx="61" cy="71" rx="1.8" ry="2.8"/><ellipse class="eye" cx="50" cy="52" rx="1.8" ry="2.8"/>',
+  // Galleta de jengibre
+  k: BLONDA + '<path d="M41 47h18c9 0 19-3 23 3s-3 11-13 10l-4 1 4 15c1 8-11 9-13 2l-6-9-6 9c-2 7-14 6-13-2l4-15-4-1c-10 1-17-4-13-10s14-3 23-3z"/><circle cx="50" cy="37" r="15.5"/><path class="gem" d="M36 27 32 6l10 8 8-13 8 13 10-8-4 21q-14-6-28 0z"/><circle class="eye" cx="44" cy="37" r="2.6"/><circle class="eye" cx="56" cy="37" r="2.6"/><path class="detail" d="M43 44q7 5 14 0M22 53l4 4M78 53l-4 4"/><circle class="gem" cx="50" cy="57" r="3"/><circle class="gem" cx="50" cy="66" r="3"/>',
+};
+
+// Desierto
+const DUNA = '<path d="M9 90c8-9 21-12 35-10 11 2 17 0 24-1 11-1 20 4 23 11z"/>';
+export const DESIERTO: Record<PieceType, string> = {
+  // Ánfora
+  p: DUNA + '<path d="M42 40h16c-1 6 13 10 13 23 0 10-8 16-13 19H42c-5-3-13-9-13-19 0-13 14-17 13-23z"/><path class="gem" d="M30 57h40q3 7-1 13H31q-4-6-1-13z"/><rect x="37" y="34" width="26" height="7" rx="3"/><path class="detail" d="M38 39c-11-1-16 8-10 17M62 39c11-1 16 8 10 17M34 67l5-6 5.5 6 5.5-6 5.5 6 5.5-6 5 6"/>',
+  // Torreón
+  r: DUNA + '<path d="M29 83 34 45h32l5 38z"/><path d="M28 46V20h10v9h7v-9h10v9h7v-9h10v26z"/><path class="detail" d="M23 53h12M65 53h12"/><path class="gem" d="M43 83V70c0-9 14-9 14 0v13z"/><circle class="eye" cx="50" cy="54" r="3.6"/>',
+  // Dromedario
+  n: DUNA + '<path d="M12 33c1-8 8-13 17-13l3-9 6 9c5 4 7 9 6 15 1 11 3 19 8 21 1-16 8-26 16-26 9 0 15 11 17 27 1 11 1 19 0 27H74l-3-13H52l-2 13H38l-2-17c-6-8-9-17-9-26-5 2-11 2-14-1-2-2-2-5-1-7z"/><path class="gem" d="M54 45c4-11 9-15 14-15s10 5 14 16l2 12q-16 7-32 0z"/><path class="detail" d="M13 35l9-1"/><circle class="eye" cx="29" cy="28" r="3"/>',
+  // Cobra
+  b: DUNA + '<path d="M73 74c9 0 15-6 12-15-4 4-9 4-13 2z"/><path d="M22 83c-4-10 3-17 13-17h30c10 0 17 7 13 17z"/><path d="M50 7c8 0 12 5 13 12 11 5 16 15 13 25-3 9-12 14-13 26H37c-1-12-10-17-13-26-3-10 2-20 13-25 1-7 5-12 13-12z"/><path class="gem" d="M42 36h16l3 11-4 23H43l-4-23z"/><path class="detail" d="M40 47h20M41 55h18M43 63h14M31 34q-3 8 5 15M69 34q3 8-5 15M50 25v5l-4 4M50 30l4 4M27 76h40"/><circle class="eye" cx="44" cy="18" r="2.6"/><circle class="eye" cx="56" cy="18" r="2.6"/>',
+  // Zorro fénec
+  q: DUNA + '<path d="M50 82C33 82 24 70 25 57L11 9c15 4 26 15 31 28q8-2 16 0C63 24 74 13 89 9L75 57c1 13-8 25-25 25z"/>' + both('<path class="gem" d="M19 18c8 5 14 13 17 23l-7 9z"/>') + '<path class="gem" d="M50 36l6 8-6 9-6-9z"/><path class="detail" d="M28 63q12 0 19 9M72 63q-12 0-19 9"/><circle class="eye" cx="38" cy="57" r="3.6"/><circle class="eye" cx="62" cy="57" r="3.6"/><path class="eye" d="M45 71h10l-5 6z"/>',
+  // Faraón
+  k: DUNA + '<path d="M50 13c17 0 25 10 26 25l11 45H66l-3-14H37l-3 14H13l11-45c1-15 9-25 26-25z"/><path class="detail" d="M27 33l8 5M24 45l10 3M22 56l12 2M19 68l14-1M73 33l-8 5M76 45l-10 3M78 56l-12 2M81 68l-14-1"/><path d="M35 38q15-10 30 0v16c0 11-7 18-15 18s-15-7-15-18z"/><path class="gem" d="M50 2c6 4 8 9 6 15l-2 9h-8l-2-9c-2-6 0-11 6-15z"/><path class="gem" d="M45 70h10l-1 16h-8z"/><path class="eye" d="M38 48q5-5 10 0-5 4-10 0zM52 48q5-5 10 0-5 4-10 0z"/><path class="detail" d="M45 62q5 3 10 0"/>',
 };

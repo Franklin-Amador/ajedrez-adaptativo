@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { evaluate, takeNew } from '../src/achievements';
-import type { GameRecord } from '../src/types';
+import { AVATARS } from '../src/avatars';
+import { BANNERS } from '../src/banners';
+import { BOARD_THEMES, PIECE_THEMES } from '../src/themes';
+import type { GameRecord, MoveRecord } from '../src/types';
 // @ts-expect-error el Worker es JavaScript sin tipos
 import { ACHIEVEMENT_IDS } from '../worker/social.js';
 
@@ -13,6 +16,7 @@ function g(over: Partial<GameRecord>): GameRecord {
     ...over,
   };
 }
+const mv = (over: Partial<MoveRecord>): MoveRecord => ({ ply: 1, color: 'w', by: 'player', san: 'e4', uci: 'e2e4', fenBefore: '', timeMs: 1000, ...over });
 const state = (games: GameRecord[]) => Object.fromEntries(evaluate(games).map((a) => [a.id, a]));
 
 describe('logros', () => {
@@ -31,7 +35,7 @@ describe('logros', () => {
   });
 
   it('960, bullet y mate rápido', () => {
-    const moves = (n: number) => Array.from({ length: n * 2 }, (_, i) => ({ by: i % 2 ? 'engine' : 'player' }) as GameRecord['moves'][number]);
+    const moves = (n: number) => Array.from({ length: n * 2 }, (_, i) => ({ by: i % 2 ? 'engine' : 'player', san: 'Qh5' }) as GameRecord['moves'][number]);
     const none = state([
       g({ variant: '960', result: '0-1' }),
       g({ timeControl: '3+2' }),
@@ -73,6 +77,49 @@ describe('logros', () => {
 
   it('el servidor conoce todos los logros', () => {
     expect(evaluate([]).map((a) => a.id).filter((id) => !ACHIEVEMENT_IDS.has(id))).toEqual([]);
+  });
+
+  it('mates con peón y con caballo, y coronar', () => {
+    const last = (san: string, over: Partial<GameRecord> = {}) => g({ termination: 'checkmate', moves: [mv({ san: 'e4' }), mv({ san })], ...over });
+    const s = (x: GameRecord) => state([x]);
+    expect(s(last('g6#')).gigante.done).toBe(true);
+    expect(s(last('gxh6#')).gigante.done).toBe(true);
+    expect(s(last('Nf7#')).coz.done).toBe(true);
+    expect(s(last('Nf7#')).gigante.done).toBe(false);
+    // Coronando, el mate lo da la dama.
+    expect(s(last('e8=Q#'))).toMatchObject({ gigante: { done: false }, coronar: { done: true } });
+    // Perdida, no cuenta; y coronó el rival, tampoco.
+    expect(s(last('Nf7#', { result: '0-1' })).coz.done).toBe(false);
+    expect(s(g({ moves: [mv({ san: 'e1=Q', by: 'engine' })] })).coronar.done).toBe(false);
+    expect(s(g({ result: '0-1', moves: [mv({ san: 'e8=Q' })] })).coronar.done).toBe(false);
+  });
+
+  it('piezas a salvo: ganar 20 jugadas analizadas sin error grave', () => {
+    const cp = (value: number) => ({ cp: value });
+    const game = (moves: number, bad: number, over: Partial<GameRecord> = {}) =>
+      g({ moves: Array.from({ length: moves }, (_, i) => mv({ ply: 2 * i + 1, evalBefore: cp(0), evalAfter: cp(i === 3 ? bad : 0) })), ...over });
+    const done = (x: GameRecord) => state([x]).firme.done;
+    expect(done(game(20, 0))).toBe(true);
+    expect(done(game(20, -900))).toBe(false);
+    expect(done(game(19, 0))).toBe(false);
+    expect(done(game(20, 0, { result: '0-1' }))).toBe(false);
+  });
+
+  it('cinco seguidas, cien partidas y aciertos del entrenador', () => {
+    const five = state(Array.from({ length: 5 }, () => g({})));
+    expect(five.imparable.done).toBe(true);
+    expect(five.cien.progress).toEqual({ current: 5, target: 100 });
+    const hits = (n: number) => Object.fromEntries(evaluate([], {}, n).map((a) => [a.id, a]));
+    expect(hits(0).ojo.done).toBe(false);
+    expect(hits(1).ojo.done).toBe(true);
+    expect(hits(24).vigia).toMatchObject({ done: false, progress: { current: 24, target: 25 } });
+    expect(hits(25).vigia.done).toBe(true);
+  });
+
+  it('todo lo que se desbloquea apunta a un logro que existe', () => {
+    const ids = new Set(evaluate([]).map((a) => a.id));
+    const locks = [...BOARD_THEMES, ...PIECE_THEMES, ...BANNERS, ...AVATARS].map((x) => x.unlock).filter((u): u is string => !!u);
+    expect(locks.filter((u) => !ids.has(u))).toEqual([]);
   });
 
   it('las partidas sin terminar no cuentan', () => {

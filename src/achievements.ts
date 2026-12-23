@@ -1,6 +1,7 @@
 // Logros. Se calculan siempre a partir del historial (no se guardan aparte):
 // así cuentan también las partidas importadas y no se pueden "perder". Los
-// del reto diario salen de los resultados por día (src/daily.ts).
+// del reto diario salen de los resultados por día (src/daily.ts) y los del
+// entrenador de amenazas, de sus aciertos (src/threats.ts).
 
 import { reviewGame } from './review';
 import type { PieceType } from './pieces';
@@ -52,10 +53,20 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'reto', title: 'Primer reto', description: 'Resuelve un reto diario.', icon: 'p' },
   { id: 'reto7', title: 'Semana redonda', description: 'Resuelve el reto diario 7 días seguidos.', icon: 'b' },
   { id: 'reto30', title: 'Un mes sin fallar', description: 'Resuelve el reto diario 30 días seguidos.', icon: 'q' },
+  { id: 'ojo', title: 'Ojo avizor', description: 'Acierta una posición del entrenador de amenazas.', icon: 'p' },
+  { id: 'vigia', title: 'Vigía', description: 'Acierta 25 posiciones del entrenador de amenazas.', icon: 'b' },
+  { id: 'firme', title: 'Piezas a salvo', description: 'Gana una partida de 20 jugadas o más sin ningún error grave.', icon: 'r' },
+  { id: 'coronar', title: 'Peón con ambiciones', description: 'Gana una partida en la que coronaste un peón.', icon: 'p' },
+  { id: 'gigante', title: 'Pequeño gigante', description: 'Da jaque mate con un peón.', icon: 'p' },
+  { id: 'coz', title: 'Coz final', description: 'Da jaque mate con un caballo.', icon: 'n' },
+  { id: 'imparable', title: 'Imparable', description: 'Gana 5 partidas seguidas.', icon: 'k' },
+  { id: 'cien', title: 'Centenario', description: 'Termina 100 partidas.', icon: 'q' },
 ];
 
 const won = (g: GameRecord) => (g.result === '1-0' && g.playerColor === 'w') || (g.result === '0-1' && g.playerColor === 'b');
 const myMoves = (g: GameRecord) => g.moves.filter((m) => m.by === 'player').length;
+/** Tu última jugada, si con ella diste mate. */
+const mateMove = (g: GameRecord) => (won(g) && g.termination === 'checkmate' && g.moves.at(-1)?.by === 'player' ? g.moves.at(-1)!.san : '');
 const LOSING_CP = -300;
 /** Tus piezas de atrás en la salida, de la columna a a la h ("rnkbqrbn"); '' si no es 960. */
 const myBackRank = (g: GameRecord) => {
@@ -63,8 +74,8 @@ const myBackRank = (g: GameRecord) => {
   return (rows?.[g.playerColor === 'w' ? 7 : 0] ?? '').toLowerCase();
 };
 
-/** Estado de todos los logros a partir del historial. */
-export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> = {}): AchievementState[] {
+/** Estado de todos los logros a partir del historial. `threatHits`: aciertos en el entrenador de amenazas. */
+export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> = {}, threatHits = 0): AchievementState[] {
   const finished = games.filter((g) => g.result !== '*' && isOwnGame(g)).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   const wins = finished.filter(won);
   const aiWins = wins.filter((g) => g.mode === 'vs-ai');
@@ -114,6 +125,15 @@ export function evaluate(games: GameRecord[], daily: Record<string, DailyEntry> 
     reto: flag(Object.values(daily).some((d) => d.status === 'ok')),
     reto7: count(dailyBest, 7),
     reto30: count(dailyBest, 30),
+    ojo: flag(threatHits > 0),
+    vigia: count(threatHits, 25),
+    firme: flag(reviews.some(({ g, rv }) => won(g) && myMoves(g) >= 20 && rv.analysed >= myMoves(g) && rv.counts.blunder === 0)),
+    coronar: flag(wins.some((g) => g.moves.some((m) => m.by === 'player' && m.san.includes('=')))),
+    // Si el peón corona al dar mate, el mate lo da la pieza nueva.
+    gigante: flag(wins.some((g) => /^[a-h][^=]*$/.test(mateMove(g)))),
+    coz: flag(wins.some((g) => mateMove(g).startsWith('N'))),
+    imparable: count(best, 5),
+    cien: count(finished.length, 100),
   };
   return ACHIEVEMENTS.map((a) => ({ ...a, ...result[a.id] }));
 }

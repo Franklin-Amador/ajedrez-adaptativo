@@ -364,7 +364,8 @@ el dispositivo y sin conexión.
   atacado, porque a veces lo mejor es ganar algo a cambio.
 - **Repetición.** Dominada si señalas todo y juegas bien a la primera; si no,
   vuelve a los 3 días. Progreso en `localStorage` (`ajedrez.threats`), sin
-  sincronizar, como la práctica.
+  sincronizar, como la práctica. `hits` cuenta las veces que señalaste bien todo:
+  de ahí salen los logros «Ojo avizor» y «Vigía», que por eso van por dispositivo.
 - **Coste.** Unos 10 ms por partida en el PC la primera vez; se reparte entre
   fotogramas y queda en memoria.
 - *Límite conocido*: que aciertes más aquí no prueba que falles menos en tus

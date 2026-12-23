@@ -124,10 +124,10 @@ describe('orden y repetición', () => {
 
   it('una de cada cuatro es tranquila, si queda alguna', () => {
     const all = { threats: [task('a')], calm: [task('t', { dangers: [] })] };
-    const at = (done: number) => nextThreat(all, { due: {}, done, recent: [] }, D)?.id;
+    const at = (done: number) => nextThreat(all, { due: {}, done, hits: 0, recent: [] }, D)?.id;
     expect([0, 1, 2, 3, 4].map(at)).toEqual(['a', 'a', 'a', 't', 'a']);
-    expect(nextThreat({ ...all, calm: [] }, { due: {}, done: 3, recent: [] }, D)?.id).toBe('a');
-    expect(nextThreat({ threats: [], calm: all.calm }, { due: {}, done: 3, recent: [] }, D)).toBeNull();
+    expect(nextThreat({ ...all, calm: [] }, { due: {}, done: 3, hits: 0, recent: [] }, D)?.id).toBe('a');
+    expect(nextThreat({ threats: [], calm: all.calm }, { due: {}, done: 3, hits: 0, recent: [] }, D)).toBeNull();
   });
 
   it('guarda y aguanta un guardado roto', () => {
@@ -136,8 +136,9 @@ describe('orden y repetición', () => {
     saveThreats(s);
     expect(loadThreats()).toEqual(s);
     expect(s.recent).toHaveLength(10);
+    expect(s.hits).toBe(6);
     localStorage.setItem('ajedrez.threats', '{"due":3,"done":"x","recent":7}');
-    expect(loadThreats()).toEqual({ due: {}, done: 0, recent: [] });
+    expect(loadThreats()).toEqual({ due: {}, done: 0, hits: 0, recent: [] });
     localStorage.setItem('ajedrez.threats', '{{');
     expect(loadThreats().done).toBe(0);
   });

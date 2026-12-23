@@ -3,7 +3,7 @@
 // Las claras van con relleno crema y trazo oscuro; las oscuras, al revés.
 
 import type { Color } from './types';
-import { BICHOS, BOSQUE, COSMOS, MAR, ROBOTS, RUNAS, TEMPLO, TESORO } from './world-pieces';
+import { BICHOS, BOSQUE, COSMOS, DESIERTO, DULCES, INVIERNO, MAR, ROBOTS, RUNAS, TEMPLO, TESORO } from './world-pieces';
 
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
@@ -91,10 +91,13 @@ const SETS = {
   templo: (t: PieceType) => TEMPLO[t],
   tesoro: (t: PieceType) => TESORO[t],
   robots: (t: PieceType) => ROBOTS[t],
+  invierno: (t: PieceType) => INVIERNO[t],
+  dulces: (t: PieceType) => DULCES[t],
+  desierto: (t: PieceType) => DESIERTO[t],
 };
 
 /** Juegos con más detalle: llevan el trazo algo más fino. */
-const FINE = new Set<string>(['mar', 'cosmos', 'bichos', 'bosque', 'templo', 'tesoro', 'robots', 'runas', 'origami']);
+const FINE = new Set<string>(['mar', 'cosmos', 'bichos', 'bosque', 'templo', 'tesoro', 'robots', 'runas', 'origami', 'invierno', 'dulces', 'desierto']);
 
 export type PieceSet = keyof typeof SETS;
 let currentSet: PieceSet = 'geo';

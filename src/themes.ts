@@ -47,6 +47,8 @@ export const BOARD_THEMES: BoardTheme[] = [
   { id: 'cosmos', name: 'Cosmos', light: '#b4aee0', dark: '#2b2460', art: 'cosmos', unlock: 'domador' },
   { id: 'vitral', name: 'Vitral', light: '#e6e2d8', dark: '#37476b', art: 'vitral', unlock: 'mundos' },
   { id: 'volcan', name: 'Volcán', light: '#d5c5b4', dark: '#2f2829', art: 'volcan', unlock: 'enroque' },
+  { id: 'glaciar', name: 'Glaciar', light: '#e9f3f7', dark: '#5590b0', art: 'glaciar', unlock: 'ojo' },
+  { id: 'desierto', name: 'Desierto', light: '#f1dcae', dark: '#b06d42', art: 'desierto', unlock: 'coronar' },
 ];
 
 export const PIECE_THEMES: PieceTheme[] = [
@@ -63,6 +65,9 @@ export const PIECE_THEMES: PieceTheme[] = [
   { id: 'bichos', name: 'Bichos', set: 'bichos', lightFill: '#fdf8e6', lightLine: '#2f3a22', darkFill: '#26301f', darkLine: '#eef0c4', lightGem: '#e2574c', darkGem: '#f0b429' },
   { id: 'mar', name: 'Criaturas', set: 'mar', lightFill: '#f4fbf6', lightLine: '#12384c', darkFill: '#0c2a3f', darkLine: '#9ff0df', lightGem: '#ff9d7a', darkGem: '#5ff2d6', unlock: 'explorador' },
   { id: 'astros', name: 'Astros', set: 'cosmos', lightFill: '#fbf6ff', lightLine: '#2b2460', darkFill: '#1a1440', darkLine: '#d9ceff', lightGem: '#f2b13c', darkGem: '#ff7ac8', unlock: 'domador' },
+  { id: 'invierno', name: 'Invierno', set: 'invierno', lightFill: '#f7fbfd', lightLine: '#1f3f54', darkFill: '#1f4560', darkLine: '#dff3fb', lightGem: '#ef8b43', darkGem: '#ffb066', unlock: 'vigia' },
+  { id: 'dulces', name: 'Dulces', set: 'dulces', lightFill: '#fff4e4', lightLine: '#5a2f22', darkFill: '#6b3624', darkLine: '#ffe6cf', lightGem: '#e4627c', darkGem: '#f59bb0' },
+  { id: 'desierto', name: 'Desierto', set: 'desierto', lightFill: '#fbeccb', lightLine: '#5a2c17', darkFill: '#4a2418', darkLine: '#f6d9a4', lightGem: '#d9653b', darkGem: '#e8a33d', unlock: 'firme' },
 ];
 
 /** Variables CSS de un juego de piezas. */
