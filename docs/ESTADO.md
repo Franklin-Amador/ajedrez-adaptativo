@@ -183,6 +183,9 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     entrada en la tarjeta del reto y en el resumen. Probado en el navegador con
     partidas falsas (blancas y negras, 320×568, 412×892, tumbado y escritorio).
     Falta publicarlo y probarlo en el teléfono con sus partidas reales.
+24. **Rehacer el tablero Coral**: al usuario le parece simple. Tres opciones en
+    `docs/propuestas/coral.html` (Arrecife, Pólipos y Gorgonias), pendientes de
+    que elija.
 
 14. ~~Recompensa por racha del reto~~: hecha el 2026-12-14. El usuario eligió
     la llama junto al nombre (C) entre avatar, banner y llama
