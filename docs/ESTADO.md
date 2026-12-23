@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-21 (IA ajustada con partidas reales publicada, versión `048a312d`). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-22 (repaso de seguridad publicado, versión `c9f4ebe7`). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -173,8 +173,8 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     unas 10 partidas nuevas de cada tipo, al mismo nivel, si «Contra la IA que
     te conoce» baja tu precisión frente a «Contra la IA normal».
 
-22. **Repaso de seguridad** (hecho en local el 2026-12-22, sin publicar): ver
-    «Seguridad» en `docs/ARQUITECTURA.md`. Sin migración. Añade el límite
+22. **Repaso de seguridad** (publicado el 2026-12-22, versión `c9f4ebe7`): ver
+    «Seguridad» en `docs/ARQUITECTURA.md`. Sin migración. Añadió el límite
     `API_LIMIT` en `wrangler.jsonc`. En Cuenta hay una sección nueva, «Mis llaves
     y otros dispositivos». Falta probarla en el teléfono.
 23. **Entrenador de amenazas**: posiciones de tus propias partidas donde había
