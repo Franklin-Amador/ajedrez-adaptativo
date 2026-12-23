@@ -210,15 +210,49 @@ const noche = (light: string, dark: string) =>
     return s;
   });
 
-/** Una rama de coral por casilla, cada una hacia un lado. */
-const coral = (light: string, dark: string) =>
-  grid(
-    light,
-    dark,
-    (x, y, d) =>
-      `<path transform="rotate(${((x * 3 + y * 2) % 4) * 90} 50 50)" d="M50 100V62M50 78 26 58V34M50 70 74 50V28M50 62V22M26 46 12 34M74 40 88 26M50 40 38 26M50 48 62 32" ` +
-      `fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="${d ? '#e09a88' : '#eecabb'}" stroke-width="6.5" opacity=".85"/>`,
-  );
+/** La piel de un coral vista de cerca: pólipos que siguen de una casilla a otra. */
+function coral(light: string, dark: string): string {
+  const r = rng(12);
+  const polyps: [number, number, number][] = [];
+  // De grandes a pequeños: cada tamaño rellena los huecos del anterior.
+  for (let size = 27; size >= 8; size -= 1.4)
+    for (let i = 0; i < 420; i++) {
+      const x = r() * 840 - 20;
+      const y = r() * 840 - 20;
+      if (polyps.every((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 > (p[2] + size + 2.5) ** 2)) polyps.push([x, y, size]);
+    }
+  // Los que no asoman en ninguna casilla de ese color no se dibujan, y los del
+  // mismo tamaño van en un solo trazo: así el SVG pesa un cuarto menos.
+  const shows = ([x, y, size]: [number, number, number], tone: number) => {
+    for (const cx of [x - size, x + size])
+      for (const cy of [y - size, y + size]) if ((Math.floor(cx / 100) + Math.floor(cy / 100)) % 2 === tone) return true;
+    return false;
+  };
+  const disc = (x: number, y: number, r: number) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
+  const skin = (tone: number, base: string, cup: string, ray: string, mouth: string) => {
+    let cups = '';
+    let mouths = '';
+    const rays = new Map<number, string>();
+    for (const p of polyps) {
+      if (!shows(p, tone)) continue;
+      const [x, y, size] = p;
+      const n = size > 19 ? 16 : size > 12 ? 12 : 8;
+      let d = '';
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 2 * Math.PI + x;
+        const from = size * (i % 2 ? 0.62 : 0.42);
+        const to = size * 0.93;
+        d += `M${f(x + Math.cos(a) * from)} ${f(y + Math.sin(a) * from)}L${f(x + Math.cos(a) * to)} ${f(y + Math.sin(a) * to)}`;
+      }
+      cups += disc(x, y, size);
+      mouths += disc(x, y, size * 0.3);
+      rays.set(size, (rays.get(size) ?? '') + d);
+    }
+    const strokes = [...rays].map(([size, d]) => `<path d="${d}" stroke="${ray}" stroke-width="${f(Math.max(1.4, size * 0.11))}" stroke-linecap="round"/>`);
+    return `${fill(base)}<path d="${cups}" fill="${cup}"/>${strokes.join('')}<path d="${mouths}" fill="${mouth}"/>`;
+  };
+  return twoLayers(skin(0, light, '#f8e6dc', '#e9c3b1', '#eccab9'), skin(1, dark, '#cb7362', '#e2a08d', '#a64c3e'));
+}
 
 const DRAW: Record<BoardArt, (light: string, dark: string) => string> = { abismo, cosmos, jardin, vitral, volcan, nogal, oceano, marmol, noche, coral };
 

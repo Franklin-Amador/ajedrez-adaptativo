@@ -41,7 +41,7 @@ export const BOARD_THEMES: BoardTheme[] = [
   { id: 'arce', name: 'Arce', light: '#ecd2a4', dark: '#b57d4d', texture: 'wood' },
   { id: 'pizarra', name: 'Pizarra', light: '#cfd3cc', dark: '#68766f', texture: 'stone', unlock: 'limpia' },
   { id: 'noche', name: 'Noche', light: '#b9b3d6', dark: '#453d6b', art: 'noche', unlock: 'veterano' },
-  { id: 'coral', name: 'Coral', light: '#f6dfd3', dark: '#cd7564', art: 'coral', unlock: 'brillante' },
+  { id: 'coral', name: 'Coral', light: '#f3d8ca', dark: '#b95c4c', art: 'coral', unlock: 'brillante' },
   { id: 'jardin', name: 'Jardín', light: '#e3e6b8', dark: '#5d8a55', art: 'jardin' },
   { id: 'abismo', name: 'Abismo', light: '#86c5c1', dark: '#17496a', art: 'abismo', unlock: 'explorador' },
   { id: 'cosmos', name: 'Cosmos', light: '#b4aee0', dark: '#2b2460', art: 'cosmos', unlock: 'domador' },
