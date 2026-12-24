@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-23 (en línea la versión `c5ceb7a6`: entrenador de remate). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-23 (en línea la versión `c426e580`: favoritas y versión de PC). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -37,8 +37,8 @@ trabajo.
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 | Entrenador de amenazas | Posiciones de tus partidas donde fallaste con piezas en peligro: primero las señalas y luego juegas, con Stockfish de juez (opción A con entrada 1 de `docs/propuestas/amenazas.html`). Se entra desde la tarjeta del reto y desde el resumen |
 | Entrenador de remate | Posiciones de tus partidas donde soltaste una ventaja clara, jugadas hasta el mate contra Stockfish, y 16 finales básicos de reserva (opción A con entrada 2 de `docs/propuestas/remate.html`). Se entra desde la fila de tres botones de la tarjeta del reto y desde el resumen |
-| Favoritas | Estrella en el historial, el resumen y las últimas partidas, y filtro «Favoritas». Se sincronizan con la cuenta dentro de los ajustes. **Sin publicar** |
-| Versión de PC | Opción A, «La mesa», de `docs/propuestas/escritorio.html`: barra lateral, inicio con un tablero en el que se juega, historial en dos columnas y partida con el tablero a la altura de la pantalla. Desde 900 px de ancho y 501 de alto. **Sin publicar** |
+| Favoritas | Estrella en el historial, el resumen y las últimas partidas, y filtro «Favoritas». Se sincronizan con la cuenta dentro de los ajustes. |
+| Versión de PC | Opción A, «La mesa», de `docs/propuestas/escritorio.html`: barra lateral, inicio con un tablero en el que se juega, historial en dos columnas y partida con el tablero a la altura de la pantalla. Desde 900 px de ancho y 501 de alto. |
 
 Pruebas: `npm test` (263, incluidas las del entrenador de amenazas, las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
@@ -211,8 +211,8 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     1280×800. Con un jugador torpe simulado en los finales básicos: 1097 jugadas,
     121 paradas, ninguna por una jugada que aún ganaba. En línea, 91 comprobaciones sin
     fallos y una jugada sin conexión. Falta el teléfono.
-29. **Favoritas y versión de PC** (hechas el 2026-12-23, **sin publicar**; sin
-    migración ni cambios en el Worker). El usuario pidió poder destacar partidas y
+29. **Favoritas y versión de PC** (publicadas el 2026-12-23, versión `c426e580`; sin
+    migración ni cambios en el Worker; la anterior era `c5ceb7a6`). El usuario pidió poder destacar partidas y
     dijo que en PC la web se sentía vacía; eligió «La mesa». En móvil solo cambian
     el historial (filas con «Ganada», «Perdida» o «Tablas», estrella y filtro) y la
     estrella del resumen: el resto salió idéntico píxel a píxel. Sincronización
