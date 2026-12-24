@@ -1,0 +1,287 @@
+<!doctype html>
+<!-- Propuestas del entrenador de remate. Maquetas que se pueden tocar, con
+     los colores de la app; no son la app. La posición es inventada, no de una
+     partida del usuario. El rival lo calcula la propia página.
+     Elegido: A con la entrada 2 -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrenador de remate: propuestas</title>
+<style>
+:root{--bg:#13191c;--surface:#1d2a2f;--surface-2:#26363c;--text:#ecebe4;--muted:#9fb0b3;--accent:#e0a458;--sq-dark:#6f8f88;--sq-light:#e6dcc6;--ok:#5dcaa5;--bad:#e07a6a;--line:#ffffff0f;--card:linear-gradient(180deg,#203038,#1a262b);--shadow:inset 0 1px 0 #ffffff10,0 10px 24px #0006;--primary:linear-gradient(180deg,#e9b46d,#d9964a)}
+*{box-sizing:border-box}
+body{background:#0c1012;color:var(--text);font-family:system-ui,sans-serif;margin:0;padding:24px;line-height:1.45}
+h1{font-size:22px;margin:0 0 6px}
+h1.part{margin-top:20px;padding-top:26px;border-top:1px solid #26363c}
+.intro{color:var(--muted);font-size:14px;margin:0 0 24px;max-width:820px}
+.intro b,.desc b{color:var(--text)}
+.opts{display:flex;gap:36px;flex-wrap:wrap;margin-bottom:36px}
+.opt{width:334px;max-width:100%}
+.desc{min-height:270px}
+.desc h2{font-size:18px;margin:0 0 6px}.desc h2 span{color:var(--accent)}
+.desc p{color:var(--muted);font-size:13.5px;margin:0 0 8px}
+.rec{display:inline-block;font-size:11.5px;font-weight:700;color:#1b1408;background:var(--accent);border-radius:999px;padding:2px 9px;margin-bottom:6px}
+.phone{width:100%;height:640px;background:var(--bg);border-radius:32px;border:8px solid #000;overflow:hidden;display:flex;flex-direction:column}
+.scroll{flex:1;overflow:auto;padding:14px 12px;display:flex;flex-direction:column;gap:11px}
+.scroll>*{flex:none}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.back{font-weight:600}.muted{color:var(--muted)}
+.chip{font-size:11.5px;background:#3a2a17;color:var(--accent);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.bd{position:relative;width:100%;aspect-ratio:1;border-radius:9px;overflow:hidden;touch-action:manipulation}
+.bd svg{width:100%;height:100%;display:block}
+.bd rect[data-s]{cursor:pointer}
+.bd .pc,.bd .ov{pointer-events:none}
+.ttl{font-size:18px;font-weight:700;margin:0;line-height:1.25}
+.sub{font-size:12.5px;color:var(--muted);margin:0}
+.steps{display:flex;gap:6px}
+.steps i{flex:1;height:4px;border-radius:4px;background:var(--surface-2)}.steps i.on{background:var(--accent)}
+.msg{border-radius:12px;padding:10px 12px;font-size:13.5px;background:var(--surface-2);margin:0}
+.msg.ok{background:#17352d;color:#c4efe1}.msg.bad{background:#3a2420;color:#f3c2b8}.msg.mid{background:#3a2f1b;color:#f3dcb8}
+.row{display:flex;gap:8px}
+button{font:inherit;font-weight:600;font-size:14px;border:0;border-radius:11px;min-height:44px;padding:8px 10px;flex:1;cursor:pointer;background:var(--primary);color:#1b1410}
+button.ghost{background:var(--surface-2);color:var(--text)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cardx{background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.cardx strong{font-size:16px}
+.go{background:var(--primary);color:#1b1408;border-radius:13px;padding:10px 13px;display:flex;justify-content:space-between;align-items:center}
+.go small,.big small{display:block;font-size:12px;color:#4a3415}
+.lk{color:var(--accent);font-weight:600;font-size:13.5px}
+.new{outline:2px dashed #e0a458aa;outline-offset:4px;border-radius:8px}
+.wk{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);text-align:center}
+.wk i{display:block;width:26px;height:26px;border-radius:50%;background:var(--accent);margin-bottom:3px}.wk i.n{background:none;border:2px solid var(--surface-2)}
+.big{border-radius:18px;padding:14px;min-height:88px;display:flex;flex-direction:column;justify-content:flex-end;flex:1;background:var(--card);border:1px solid var(--line)}
+.big.p{background:var(--primary);color:#1b1408}.big:not(.p) small{color:var(--muted)}
+.tabs{height:54px;background:var(--surface);display:flex;justify-content:space-around;align-items:center;font-size:11.5px;color:var(--muted);flex:none}.tabs b{color:var(--accent)}
+@media(max-width:760px){body{padding:16px}.desc{min-height:0}.opts{gap:28px}}
+.phone .scroll{gap:10px}
+.pick{display:flex;flex-direction:column;gap:8px}.pick button{flex:none;text-align:left;padding-left:14px}
+.tri{display:flex;gap:6px}.tri button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;line-height:1.2;padding:8px 4px;min-height:66px;min-width:0}
+.desc.entry{min-height:210px}@media(max-width:760px){.desc.entry{min-height:0!important}}
+.tri b{font-size:20px;color:var(--accent)}
+</style></head><body>
+
+<h1>1 · ¿Cómo quieres practicar el remate?</h1>
+<p class="intro">Las tres maquetas <b>se pueden tocar</b> y usan la misma posición inventada: tu rey y tu dama
+contra el rey rival. Juegas con blancas y puedes ganar en 2 jugadas. En la app saldrían primero
+posiciones de tus partidas y, cuando no queden, finales básicos.</p>
+
+<div class="opts">
+<section class="opt"><div class="desc"><span class="rec">Mi recomendación</span>
+<h2><span>A</span> · Hasta el mate</h2>
+<p>Juegas la posición entera y el rival se defiende lo mejor que puede. Si ahogas o sueltas la ventaja, se para, te enseña por qué y vuelves a justo antes.</p>
+<p><b>A favor:</b> practicas lo mismo que en una partida: encontrar la jugada y terminar.</p>
+<p><b>En contra:</b> es la más lenta. Con posiciones largas puede costar varios minutos.</p></div>
+<div class="phone"><div class="scroll" id="A"></div></div></section>
+
+<section class="opt"><div class="desc">
+<h2><span>B</span> · Con aviso</h2>
+<p>Igual que A, pero si tu jugada estropea la partida te lo dice antes de hacerla. Tú decides si la cambias.</p>
+<p><b>A favor:</b> frustra menos y ves el peligro antes de sufrirlo.</p>
+<p><b>En contra:</b> en una partida de verdad nadie avisa, así que enseña menos.</p></div>
+<div class="phone"><div class="scroll" id="B"></div></div></section>
+
+<section class="opt"><div class="desc">
+<h2><span>C</span> · ¿Cuál remata?</h2>
+<p>No se juega: te doy tres jugadas y eliges una. Una da mate en 2, una ahoga y otra solo alarga.</p>
+<p><b>A favor:</b> son unos segundos por posición.</p>
+<p><b>En contra:</b> no practicas buscar la jugada ni terminar, y al azar se acierta una de cada tres.</p></div>
+<div class="phone"><div class="scroll" id="C"></div></div></section>
+</div>
+
+<h1 class="part">2 · ¿Por dónde se entra?</h1>
+<p class="intro">Lo nuevo va marcado con una línea de puntos. Los números son inventados.</p>
+<div class="opts">
+<section class="opt"><div class="desc entry">
+<h2><span>1</span> · Otro enlace en la tarjeta del reto</h2>
+<p>El enlace nuevo va debajo de los que ya hay, y también en el resumen de la partida.</p>
+<p><b>A favor:</b> lo que ya conoces no cambia de sitio.</p>
+<p><b>En contra:</b> la tarjeta ya puede llevar tres enlaces. Con este serían cuatro y cuesta verlos.</p></div>
+<div class="phone"><div class="scroll">
+<div class="cardx"><div class="spread"><strong>Reto de hoy</strong><span class="chip">4 días seguidos</span></div>
+<div class="wk"><span><i></i>L</span><span><i></i>M</span><span><i class="n"></i>X</span><span><i class="n"></i>J</span><span><i class="n"></i>V</span><span><i class="n"></i>S</span><span><i class="n"></i>D</span></div>
+<div class="go"><div><b>Practicar más mates</b><small>Hoy: resuelto a la primera</small></div><span>›</span></div>
+<span class="lk">Ver el reto de hoy y a tus amigos ›</span>
+<span class="lk">2 mates que se te escaparon · Practicar ›</span>
+<span class="lk">12 posiciones con piezas en peligro · Entrenar ›</span>
+<span class="lk new">3 ventajas que se te escaparon · Rematar ›</span></div>
+<div class="muted" style="font-size:12px;margin-top:6px">Y en el resumen de cada partida:</div>
+<div class="cardx"><strong>Tablas por ahogado</strong><span class="muted" style="font-size:13px">41 jugadas · precisión 74 %</span>
+<span class="lk new">Se te escapó la ventaja · Rematarla ›</span>
+<div class="row"><button class="ghost" tabindex="-1">Repasar</button><button tabindex="-1">Revancha</button></div></div>
+</div></div></section>
+
+<section class="opt"><div class="desc entry"><span class="rec">Mi recomendación</span>
+<h2><span>2</span> · Fila de tres botones</h2>
+<p>Los tres entrenamientos pasan a una fila, cada uno con su número. El resumen de la partida conserva su enlace.</p>
+<p><b>A favor:</b> la tarjeta queda más corta y se ve de un vistazo lo que tienes pendiente.</p>
+<p><b>En contra:</b> los textos son muy cortos y explican menos. Además cambian dos enlaces que ya conoces.</p></div>
+<div class="phone"><div class="scroll">
+<div class="cardx"><div class="spread"><strong>Reto de hoy</strong><span class="chip">4 días seguidos</span></div>
+<div class="wk"><span><i></i>L</span><span><i></i>M</span><span><i class="n"></i>X</span><span><i class="n"></i>J</span><span><i class="n"></i>V</span><span><i class="n"></i>S</span><span><i class="n"></i>D</span></div>
+<div class="go"><div><b>Practicar más mates</b><small>Hoy: resuelto a la primera</small></div><span>›</span></div>
+<span class="lk">Ver el reto de hoy y a tus amigos ›</span>
+<div class="tri new"><button class="ghost" tabindex="-1"><b>2</b>Mates perdidos</button><button class="ghost" tabindex="-1"><b>12</b>Piezas en peligro</button><button class="ghost" tabindex="-1"><b>3</b>Rematar</button></div></div>
+<div class="muted" style="font-size:12px;margin-top:6px">Y en el resumen de cada partida:</div>
+<div class="cardx"><strong>Tablas por ahogado</strong><span class="muted" style="font-size:13px">41 jugadas · precisión 74 %</span>
+<span class="lk new">Se te escapó la ventaja · Rematarla ›</span>
+<div class="row"><button class="ghost" tabindex="-1">Repasar</button><button tabindex="-1">Revancha</button></div></div>
+</div></div></section>
+</div>
+
+<script id="engine">
+/* Ajedrez de rey y dama contra rey. Casilla = columna + 8 * fila (a1 = 0).
+   Estado: {wk, q, bk, w}; q = -1 si ya se han comido la dama. */
+const FEN='7k/8/5K2/8/8/3Q4/8/8 w - - 0 1';
+const sqName=s=>'abcdefgh'[s&7]+((s>>3)+1);
+const sqIndex=n=>n.charCodeAt(0)-97+8*(n[1]-1);
+const DIRS=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
+const STEP=[],RAYS=[];
+for(let s=0;s<64;s++){STEP[s]=[];RAYS[s]=[];for(const[df,dr]of DIRS){const ray=[];let f=(s&7)+df,r=(s>>3)+dr;while(f>=0&&f<8&&r>=0&&r<8){ray.push(f+8*r);f+=df;r+=dr}if(ray.length){STEP[s].push(ray[0]);RAYS[s].push(ray)}}}
+const adjacent=(a,b)=>a!==b&&Math.abs((a&7)-(b&7))<2&&Math.abs((a>>3)-(b>>3))<2;
+/* ¿La dama en q llega a t? La única pieza que puede taparla es block. */
+function queenSees(q,t,block){for(const ray of RAYS[q])for(const s of ray){if(s===t)return true;if(s===block)break}return false}
+const inCheck=p=>!p.w&&p.q>=0&&queenSees(p.q,p.bk,p.wk);
+function legalMoves(p){const out=[];
+  if(p.w){for(const to of STEP[p.wk])if(to!==p.q&&to!==p.bk&&!adjacent(to,p.bk))out.push({piece:'K',from:p.wk,to});
+    if(p.q>=0)for(const ray of RAYS[p.q])for(const to of ray){if(to===p.wk||to===p.bk)break;out.push({piece:'Q',from:p.q,to})}}
+  else for(const to of STEP[p.bk]){if(to===p.wk||adjacent(to,p.wk))continue;
+    if(to!==p.q&&p.q>=0&&queenSees(p.q,to,p.wk))continue;
+    out.push({piece:'K',from:p.bk,to,capture:to===p.q})}
+  return out}
+function play(p,m){const n={wk:p.wk,q:p.q,bk:p.bk,w:!p.w};
+  if(!p.w){n.bk=m.to;if(m.to===p.q)n.q=-1}else if(m.piece==='K')n.wk=m.to;else n.q=m.to;
+  return n}
+/* 'mate', 'stalemate', 'draw' (ya no hay dama) o null. */
+function status(p){if(p.q<0)return'draw';if(legalMoves(p).length)return null;return inCheck(p)?'mate':'stalemate'}
+function san(p,m){const n=play(p,m),s=status(n);return m.piece+(m.capture?'x':'')+sqName(m.to)+(s==='mate'?'#':inCheck(n)?'+':'')}
+function fromFen(f){const[board,turn]=f.split(' '),p={wk:-1,q:-1,bk:-1,w:turn==='w'};
+  board.split('/').forEach((row,i)=>{let c=0;for(const ch of row){if(+ch)c+=+ch;else{p[{K:'wk',Q:'q',k:'bk'}[ch]]=c+8*(7-i);c++}}});return p}
+const key=p=>p.wk+','+p.q+','+p.bk+','+(p.w?1:0);
+
+/* Tabla completa del final: medias jugadas hasta el mate desde cada posición,
+   calculada de los mates hacia atrás. Se hace una vez, al usarla. */
+let TB=null;
+function table(){if(TB)return TB;
+  const N=1<<18,dW=new Int8Array(N).fill(-1),dB=new Int8Array(N).fill(-1),left=new Uint8Array(N);
+  const id=(wk,q,bk)=>wk<<12|q<<6|bk;
+  let front=[];
+  for(let wk=0;wk<64;wk++)for(let q=0;q<64;q++)for(let bk=0;bk<64;bk++){
+    if(wk===q||wk===bk||q===bk||adjacent(wk,bk))continue;
+    const p={wk,q,bk,w:false},n=legalMoves(p).length,i=id(wk,q,bk);
+    left[i]=n;if(!n&&inCheck(p)){dB[i]=0;front.push(i)}}
+  for(let d=0;front.length;d+=2){const white=[];
+    const win=(wk,q,bk)=>{const i=id(wk,q,bk);if(dW[i]<0&&!queenSees(q,bk,wk)){dW[i]=d+1;white.push(i)}};
+    for(const i of front){const wk=i>>12,q=i>>6&63,bk=i&63;
+      for(const k of STEP[wk])if(k!==q&&k!==bk&&!adjacent(k,bk))win(k,q,bk);
+      for(const ray of RAYS[q])for(const s of ray){if(s===wk||s===bk)break;win(wk,s,bk)}}
+    front=[];
+    for(const i of white){const wk=i>>12,q=i>>6&63,bk=i&63;
+      for(const k of STEP[bk]){if(k===wk||k===q||adjacent(k,wk))continue;
+        const j=id(wk,q,k);if(!--left[j]){dB[j]=d+2;front.push(j)}}}}
+  return TB={dW,dB,id}}
+/* Medias jugadas hasta el mate; Infinity si es tablas. */
+function mateIn(p){if(p.q<0)return Infinity;const t=table(),d=(p.w?t.dW:t.dB)[t.id(p.wk,p.q,p.bk)];return d<0?Infinity:d}
+const centre=s=>Math.abs((s&7)-3.5)+Math.abs((s>>3)-3.5);
+/* La defensa: comer la dama si puede; si no, lo que más tarde en recibir mate
+   y, a igualdad, lo más cerca del centro. */
+function reply(p){let best=null,score=-1;
+  for(const m of legalMoves(p)){const d=mateIn(play(p,m)),v=(d===Infinity?1000:d)*100-centre(m.to);if(!best||v>score){best=m;score=v}}
+  return best}
+/* Por qué una jugada blanca suelta la ventaja: 'stalemate', 'hang', 'repeat',
+   'fifty' o null. seen: posiciones ya vistas. quiet: medias jugadas sin comer. */
+function trap(p,m,seen,quiet){const n=play(p,m),s=status(n);
+  if(s==='mate')return null;
+  if(s==='stalemate')return'stalemate';
+  if(legalMoves(n).some(x=>x.capture))return'hang';
+  if(seen.filter(k=>k===key(n)).length>=2)return'repeat';
+  if(quiet+1>=100)return'fifty';
+  return null}
+</script>
+<script>
+const P={k:'<path d="M36 82q2-19 8-30h12q6 11 8 30z"/><path d="M37 49q0-18 13-21q13 3 13 21z"/><path d="M47 28v-7h-6v-6h6V8h6v7h6v6h-6v7z"/>',q:'<path d="M32 82q3-20 10-30h16q7 10 10 30z"/><path d="M30 52l6-26 8 16 6-22 6 22 8-16 6 26z"/>'};
+const RED='#d9503c',GOLD='#e0a458';
+const xy=s=>[(s&7)*100+50,(7-(s>>3))*100+50];
+function board({pos,king,blocked=[],arrows=[],sel,dots=[],label},onTap){
+  let h='<svg viewBox="0 0 800 800" role="group" aria-label="'+label+'">';
+  for(let s=0;s<64;s++){const[x,y]=xy(s),dark=((s&7)+(s>>3))%2===0;
+    h+=`<rect data-s="${s}" x="${x-50}" y="${y-50}" width="100" height="100" fill="${dark?'var(--sq-dark)':'var(--sq-light)'}"/>`;
+    if(s===sel)h+=`<rect class="ov" x="${x-50}" y="${y-50}" width="100" height="100" fill="#e0a458aa"/>`;
+    const t=`class="ov" font-size="22" font-weight="700" fill="${dark?'#f4eedd':'#40564f'}"`;
+    if(s<8)h+=`<text ${t} x="${x+32}" y="${y+43}">${'abcdefgh'[s]}</text>`;
+    if(!(s&7))h+=`<text ${t} x="${x-45}" y="${y-27}">${(s>>3)+1}</text>`}
+  const piece=(s,type,white)=>{if(s<0)return;const[x,y]=xy(s);h+=`<g class="pc" transform="translate(${x-50} ${y-50})" fill="${white?'#fbf6ea':'#2b2b33'}" stroke="${white?'#2a2622':'#f0e9da'}" stroke-width="4" stroke-linejoin="round">${P[type]}</g>`};
+  piece(pos.wk,'k',true);piece(pos.q,'q',true);if(pos.bk!==pos.q)piece(pos.bk,'k',false);
+  for(const s of blocked){const[x,y]=xy(s),d=`M${x-24} ${y-24}l48 48M${x+24} ${y-24}l-48 48`;h+=`<g class="ov x" fill="none" stroke-linecap="round"><path d="${d}" stroke="#fff" stroke-width="17"/><path d="${d}" stroke="#a52a1a" stroke-width="9"/></g>`}
+  if(king!==undefined){const[x,y]=xy(king);h+=`<circle class="ov" cx="${x}" cy="${y}" r="45" fill="none" stroke="#13191c" stroke-width="13"/><circle class="ov" cx="${x}" cy="${y}" r="45" fill="none" stroke="${RED}" stroke-width="8" stroke-dasharray="22 13"/>`}
+  for(const s of dots){const[x,y]=xy(s);h+=`<circle class="ov" cx="${x}" cy="${y}" r="15" fill="#1d2a2f90" stroke="#ffffff8c" stroke-width="3"/>`}
+  for(const[a,b,col]of arrows){const[x1,y1]=xy(a),[x2,y2]=xy(b),d=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/d,uy=(y2-y1)/d,tx=x2-ux*22,ty=y2-uy*22,bx=tx-ux*40,by=ty-uy*40;
+    h+=`<g class="ov" opacity=".85"><path d="M${x1+ux*30} ${y1+uy*30}L${bx} ${by}" stroke="${col}" stroke-width="15" stroke-linecap="round"/><path d="M${tx} ${ty}L${bx-uy*24} ${by+ux*24}L${bx+uy*24} ${by-ux*24}z" fill="${col}"/></g>`}
+  const el=document.createElement('div');el.className='bd';el.innerHTML=h+'</svg>';
+  if(onTap)el.onclick=e=>{const s=e.target.dataset?.s;if(s!==undefined)onTap(+s)};return el}
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const btns=(...b)=>{const r=el('div','row');b.forEach(([t,f,g])=>{const x=el('button',g?'ghost':'',t);x.type='button';x.onclick=f;r.append(x)});return r};
+const head=(l,r)=>{const h=el('div','spread');h.append(el('span','back',l),el('span','chip',r));return h};
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' ni '+a[a.length-1];
+const times=n=>n===1?'1 vez':n+' veces';
+const plays=n=>n===1?'1 jugada':n+' jugadas';
+const STALE='Ahogado: el rey no está en jaque, pero no tiene a dónde ir. Son tablas.';
+const whereNot=p=>' No puede ir a '+list(STEP[p.bk].map(sqName))+'. Esas casillas llevan una X.';
+const WHY={hang:'El rey rival se la come porque tu rey no la defiende. Con el rey solo no se puede dar mate. Son tablas.',
+  repeat:'La misma posición ha salido tres veces. Son tablas.',fifty:'Van 50 jugadas sin comer nada. Son tablas.'};
+const WARN={stalemate:'Eso ahoga al rey. ¿Seguro?',hang:'Así pierdes la dama. ¿Seguro?',repeat:'Con eso la posición se repite tres veces y son tablas. ¿Seguro?',fifty:'Con eso se cumplen 50 jugadas sin comer y son tablas. ¿Seguro?'};
+const START=fromFen(FEN);
+
+/* A y B: se juega hasta el mate. warn = avisar antes (B). */
+function game(id,warn){const box=document.getElementById(id);let st,token=0;
+  const fresh=()=>{token++;st={pos:START,seen:[key(START)],quiet:0,moves:0,backs:0,sel:null,ask:null,busy:false,end:null,last:null,prev:[]};draw()};
+  function commit(m){const before={pos:st.pos,seen:[...st.seen],quiet:st.quiet,moves:st.moves,last:st.last};
+    const why=trap(st.pos,m,st.seen,st.quiet),text=san(st.pos,m),next=play(st.pos,m);
+    st.prev=[before];st.pos=next;st.seen.push(key(next));st.quiet++;st.moves++;st.sel=st.ask=null;st.last={mine:text,move:m};
+    if(status(next)==='mate'){st.end={kind:'mate'};return draw()}
+    if(why&&why!=='hang'){st.end={kind:why,m};return draw()}
+    st.busy=true;draw();const t=token;
+    setTimeout(()=>{if(t!==token)return;
+      const r=reply(st.pos),rt=san(st.pos,r),n=play(st.pos,r);st.pos=n;st.busy=false;st.seen.push(key(n));st.quiet++;st.last={mine:text,theirs:rt,move:r};
+      if(r.capture)st.end={kind:'hang',m:r};
+      else if(st.seen.filter(k=>k===key(n)).length>=3)st.end={kind:'repeat',m:r};
+      else if(st.quiet>=100)st.end={kind:'fifty',m:r};
+      draw()},550)}
+  function tap(s){if(st.busy||st.end||st.ask)return;
+    const m=st.sel===null?null:legalMoves(st.pos).find(x=>x.from===st.sel&&x.to===s);
+    if(m){if(warn&&trap(st.pos,m,st.seen,st.quiet)){st.ask=m;st.sel=null;return draw()}return commit(m)}
+    st.sel=(s===st.pos.wk||s===st.pos.q)&&s!==st.sel?s:null;draw()}
+  function back(){const b=st.prev.pop();Object.assign(st,b,{end:null,sel:null,ask:null,busy:false,backs:st.backs+1});draw()}
+  function draw(){const p=st.pos,e=st.end;
+    box.replaceChildren(head('‹ Inicio',e&&e.kind==='mate'?'Resuelto':st.backs?'Atrás: '+times(st.backs):'Remate'));
+    const view={pos:p,label:'Tablero. Juegas con blancas.',sel:st.sel};
+    if(st.sel!==null)view.dots=legalMoves(p).filter(x=>x.from===st.sel).map(x=>x.to);
+    if(st.ask){view.arrows=[[st.ask.from,st.ask.to,GOLD]];
+      if(trap(p,st.ask,st.seen,st.quiet)==='stalemate'){const n=play(p,st.ask);view.king=n.bk}}
+    else if(st.last&&st.last.move)view.arrows=[[st.last.move.from,st.last.move.to,e&&e.kind!=='mate'?RED:GOLD]];
+    if(e)view.king=p.bk;
+    if(e&&e.kind==='stalemate')view.blocked=STEP[p.bk].filter(s=>s!==p.q);
+    box.append(board(view,tap));
+    if(st.ask){const why=trap(p,st.ask,st.seen,st.quiet),a=el('p','msg mid',WARN[why]);a.setAttribute('role','alert');
+      box.append(a,btns(['Cambiar',()=>{st.ask=null;draw()}],['Jugarla igual',()=>commit(st.ask),1]))}
+    else if(e&&e.kind==='mate'){box.append(el('p','msg ok',`✔ ¡Jaque mate! Lo diste en ${plays(st.moves)} y ${st.backs?'volviste atrás '+times(st.backs):'no volviste atrás ninguna vez'}. Aquí se podía en 2.`))}
+    else if(e){const t=e.kind==='stalemate'?STALE+whereNot(p):e.kind==='hang'?`✖ ${st.last.mine}. Has perdido la dama con ${st.last.theirs}. ${WHY.hang}`:'✖ '+WHY[e.kind];
+      const msg=el('p','msg bad',(e.kind==='stalemate'?`✖ ${st.last.mine}. `:'')+t);msg.setAttribute('role','alert');
+      box.append(msg,btns(['Volver a antes de esa jugada',back]))}
+    else{box.append(el('p','ttl',st.busy?'El rival piensa…':'Te toca: busca el mate'));
+      box.append(el('p','sub',st.last&&st.last.theirs?`Jugaste ${st.last.mine}. El rival movió ${st.last.theirs}.`:st.busy?'':'Juegan blancas. Toca una pieza y luego la casilla.'))}
+    box.append(btns(['Empezar de nuevo',fresh,1]))}
+  fresh()}
+
+function C(){const box=document.getElementById('C');let ans=null;
+  const OPTS=['Qg6','Kg6','Qh3+'];
+  const moveOf=t=>legalMoves(START).find(m=>san(START,m)===t);
+  function draw(){box.replaceChildren(head('‹ Inicio','¿Cuál remata?'));
+    if(!ans){box.append(board({pos:START,label:'Posición. Juegan blancas.'}),el('p','ttl','¿Qué jugada da mate antes?'),el('p','sub','Juegan blancas. Elige una.'));
+      const r=el('div','pick');OPTS.forEach(t=>{const b=el('button','ghost',t);b.type='button';b.onclick=()=>{ans=t;draw()};r.append(b)});box.append(r);return}
+    const m=moveOf(ans),n=play(START,m),view={pos:n,arrows:[[m.from,m.to,GOLD]],label:'Después de '+ans};let cls,text;
+    if(ans==='Qg6'){cls='bad';view.king=n.bk;view.blocked=STEP[n.bk].filter(s=>s!==n.q);text='✖ Qg6. '+STALE+whereNot(n)}
+    else{const r=reply(n),after=play(n,r);view.pos=after;view.arrows.push([r.from,r.to,RED]);
+      const more=(mateIn(after)+1)/2;
+      if(ans==='Kg6'){cls='ok';text=`✔ Correcto. Tu rey se acerca y deja al rival sin salida. Tras ${san(n,r)} das mate.`}
+      else{cls='mid';text=`✖ Qh3+ da jaque, pero solo alarga. Tras ${san(n,r)} aún necesitas ${plays(more)}: ${more+1} en total. Con Kg6 eran 2.`}}
+    box.append(board(view),el('p','msg '+cls,text),btns(['Elegir otra vez',()=>{ans=null;draw()},ans==='Kg6'?1:0]))}
+  draw()}
+game('A',false);game('B',true);C();
+</script></body></html>
