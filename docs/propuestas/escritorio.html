@@ -1,0 +1,437 @@
+<!doctype html>
+<!-- Propuestas para la versión de PC y las partidas favoritas. Maquetas que se
+     pueden tocar, con los colores y las piezas de la app; no son la app. Las
+     partidas, rivales y números son inventados: partidas legales generadas y
+     comprobadas con chess.js. El reto es el del 23 dic de public/puzzles.json.
+     Elegido: A. -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Versión de PC y favoritas: propuestas</title>
+<style>
+:root{--bg:#13191c;--surface:#1d2a2f;--surface-2:#26363c;--text:#ecebe4;--muted:#9fb0b3;--accent:#e0a458;--sq-dark:#6f8f88;--sq-light:#e6dcc6;--ok:#5dcaa5;--bad:#e88c7d;--line:#ffffff0f;--card:linear-gradient(180deg,#203038,#1a262b);--shadow:inset 0 1px 0 #ffffff10,0 10px 24px #0006;--primary:linear-gradient(180deg,#e9b46d,#d9964a);color-scheme:dark}
+*{box-sizing:border-box}
+body{background:#0c1012;color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;margin:0;padding:24px;line-height:1.45}
+.page{max-width:1392px;margin:0 auto}
+h1{font-size:22px;margin:0 0 6px}
+h1.part{margin-top:44px;padding-top:28px;border-top:1px solid #26363c}
+.intro{color:var(--muted);font-size:14.5px;margin:0 0 20px;max-width:860px}
+.intro b,.desc b{color:var(--text)}
+.desc{max-width:860px;margin:26px 0 12px}
+.desc h2{font-size:18px;margin:0 0 6px}.desc h2 span{color:var(--accent)}
+.desc p{color:var(--muted);font-size:14px;margin:0 0 6px}
+.rec{display:inline-block;font-size:11.5px;font-weight:700;color:#1b1408;background:var(--accent);border-radius:999px;padding:2px 9px;margin-bottom:6px}
+button{font:inherit;font-weight:600;font-size:14px;border:0;border-radius:11px;min-height:44px;padding:8px 14px;cursor:pointer;background:var(--primary);color:#1b1410}
+button.ghost{background:var(--surface-2);color:var(--text)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-disabled=true]{cursor:default}
+
+/* Maqueta de PC: 1440x900 reales, escalada para caber. */
+.stage{position:relative;width:100%;aspect-ratio:1440/900;overflow:hidden;border-radius:12px;border:1px solid #2c3d44;background:var(--bg)}
+.frame{position:absolute;left:0;top:0;width:1440px;height:900px;container-type:size;transform-origin:0 0;transform:scale(var(--k,.5));background:radial-gradient(120% 720px at 50% -190px,#1f3036 0%,var(--bg) 70%),var(--bg);font-size:15px}
+.openbar{display:flex;justify-content:flex-end;margin-top:10px}
+.mock.full .stage{position:fixed;inset:0;z-index:50;aspect-ratio:auto;border:0;border-radius:0}
+.mock.full .frame{width:100%;height:100%;transform:none}
+body.locked{overflow:hidden}
+/* Ventana menor que 1200x650: se reduce entera para que no se corte. En un móvil no se ofrece. */
+@media (max-width:1199px),(max-height:649px){.mock.full .stage{background:#000}.mock.full .frame{width:1440px;height:900px;left:50%;top:50%;transform-origin:0 0;transform:scale(var(--fk,.6)) translate(-50%,-50%)}}
+.exit{display:none}
+.mock.full .exit{display:block}
+
+.app{height:100%;display:flex;min-width:0}
+.card{background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.kicker{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.muted{color:var(--muted)}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chip{font-size:13px;background:#3a2a17;color:var(--accent);border-radius:999px;padding:4px 12px;white-space:nowrap}
+.go{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:10px 16px;border-radius:13px}
+.go small{display:block;font-weight:400;font-size:12.5px;color:#4a3415}
+.ic{display:block;flex:none;width:42px;height:42px;padding:3px;border-radius:10px;background:var(--sq-dark)}
+.ic svg,.av svg{width:100%;height:100%;display:block}
+
+/* Barra lateral */
+.side{width:232px;flex:none;display:flex;flex-direction:column;gap:6px;padding:20px 14px;background:#182226;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-weight:700;font-size:18px;line-height:1.2}
+.brand .ic{border-radius:50%}
+.brand b{display:block;color:var(--accent);font-weight:500}
+.nav{display:flex;align-items:center;gap:12px;text-align:left;background:none;color:var(--muted);min-height:54px;padding:6px 10px;font-size:16px}
+.nav .ic{width:34px;height:34px;background:none}
+.nav small{display:block;font-size:11px;font-weight:400}
+.nav[aria-current=page]{background:#e0a45824;color:var(--accent)}
+.nav[aria-disabled=true] .ic{opacity:.45}
+.nav:hover:not([aria-disabled=true]){background:#ffffff0d}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 4px 0;border-top:1px solid var(--line)}
+.av{width:40px;height:40px;border-radius:50%;background:#2f6b55;padding:3px;box-shadow:0 0 0 2px var(--accent);flex:none}
+.me small{display:block;color:var(--muted);font-size:12px}
+.side .exit{margin-top:auto}.side .exit~.me{margin-top:10px}
+.rail .side{width:84px;padding:16px 8px;align-items:stretch}
+.rail .brand{justify-content:center}.rail .brand span:last-child,.rail .me span:last-child,.rail .nav small{display:none}
+.rail .nav{flex-direction:column;gap:2px;justify-content:center;font-size:12px;padding:6px 2px;text-align:center}
+.rail .me{justify-content:center}
+.rail .side .exit{padding:6px 2px;font-size:12px}
+@container (min-width:1600px){
+  .rail .side{width:232px;padding:20px 14px}
+  .rail .brand{justify-content:flex-start}.rail .brand span:last-child,.rail .me span:last-child,.rail .nav small{display:block}
+  .rail .nav{flex-direction:row;gap:12px;justify-content:flex-start;font-size:16px;padding:6px 10px;text-align:left}
+  .rail .me{justify-content:flex-start}
+}
+
+/* Tableros y piezas (mismos dibujos que la app) */
+.board{display:block;width:100%;height:100%;min-height:0}
+.board .l{fill:var(--sq-light)}.board .d{fill:var(--sq-dark)}.board .last{fill:#e0a45888}
+.board text{font-size:19px;font-weight:700}.board .onl{fill:#40564f}.board .ond{fill:#f4eedd}
+.piece path,.piece rect,.piece circle,.piece ellipse{stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
+.piece.light>*{fill:#fbf6ea;stroke:#2a2622}.piece.dark>*{fill:#2b2b33;stroke:#f0e9da}
+.piece .detail{fill:none!important;stroke-width:2.6}.piece.light .eye{fill:#2a2622;stroke:none}.piece.dark .eye{fill:#f0e9da;stroke:none}
+.sq{aspect-ratio:1;border-radius:10px;overflow:hidden;box-shadow:0 14px 30px #000a,0 0 0 1px #ffffff12}
+
+/* Estrella */
+.star{flex:none;width:44px;height:44px;min-height:44px;padding:8px;background:none;color:var(--muted);border-radius:10px}
+.star svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.star[aria-pressed=true]{color:var(--accent)}.star[aria-pressed=true] svg{fill:currentColor}
+.star:hover{background:#ffffff0f}
+
+.res{display:inline-block;font-weight:700;font-size:12.5px;border-radius:7px;padding:2px 8px;white-space:nowrap}
+.res.W{background:#17352d;color:var(--ok)}.res.L{background:#3a2420;color:var(--bad)}.res.D{background:#3a2f1b;color:#e9c681}
+
+/* A: la mesa */
+.a{flex:1;display:flex;justify-content:center;gap:24px;padding:24px;min-width:0;--b:min(100cqh - 212px,100cqw - 704px)}
+.a-mid{width:var(--b);flex:none;display:flex;flex-direction:column;gap:12px}
+.a-head{height:56px;display:flex;align-items:center;justify-content:space-between}
+.a-head h3{margin:0;font-size:24px;line-height:1.15}.a-head p{margin:0}
+.a-week{height:84px;border-radius:16px;padding:10px 22px;flex-direction:row;align-items:center;justify-content:space-between}
+.a-right{flex:1;max-width:620px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.week{display:flex;gap:14px;list-style:none;margin:0;padding:0;text-align:center;font-size:12px;color:var(--muted)}
+.week i{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;border:2px solid var(--surface-2);font-style:normal;font-weight:800;margin-bottom:2px}
+.week .done i{background:var(--accent);border-color:var(--accent);color:#1b1408}.week .today i{border:2px dashed var(--accent);color:var(--accent)}
+.plays{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.play{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;text-align:left;border-radius:20px;padding:16px;background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line);color:var(--text);min-width:0}
+.play strong{font-size:19px;line-height:1.2}.play small{font-weight:400;font-size:14px;color:var(--muted)}
+.play.main{background:linear-gradient(160deg,#ecb978,#d68f45);color:#1b1408;border-color:transparent}.play.main small{color:#4a3415}
+.play.main .ic{background:#f3c98d}
+.a-right .plays .play{height:clamp(150px,19cqh,200px)}
+.play .ic{margin-bottom:auto;width:48px;height:48px}
+.trains{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.trains button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:8px 4px;min-height:74px;font-size:12.5px;line-height:1.25}
+.trains b{font-size:23px;color:var(--accent);line-height:1.15}
+.recent{flex:1;gap:6px}
+.rows{flex:1;min-height:0;display:flex;flex-direction:column}
+.row{flex:1 1 0;min-height:0;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}
+.row .mini{height:min(100% - 10px,80px);aspect-ratio:1;flex:none}
+.row .txt{flex:1;min-width:0;line-height:1.35}.row .txt small{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a .row:nth-child(n+5){display:none}
+@container (min-height:860px){.a .row:nth-child(5){display:flex}}
+@container (min-height:1000px){.a .row:nth-child(-n+7){display:flex}}
+
+/* B: el panel */
+.b{flex:1;min-width:0;display:grid;gap:18px;padding:24px;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:auto repeat(3,minmax(0,1fr))}
+.b>header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline}
+.b>header h3{margin:0;font-size:24px}
+.b .card{gap:10px;padding:16px}
+.s4{grid-column:span 4}.s8{grid-column:span 8}
+.b .plays{flex:1;min-height:0}.b .play{padding:14px}.b .play .ic{width:44px;height:44px}
+.duo{flex:1;min-height:0;display:flex;gap:14px}
+.duo .sq{height:100%;flex:none;max-width:52%;align-self:center}
+.duo>div:last-child{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0}
+.tlist{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.tlist button{flex:1;min-height:0;display:flex;align-items:center;gap:14px;text-align:left;padding:4px 14px}
+.tlist b{font-size:24px;color:var(--accent);min-width:34px}
+.chart{flex:1;min-height:0;display:flex;align-items:stretch;gap:10px}
+.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;font-size:12px;color:var(--muted);min-height:0}
+.chart .bar{flex:1;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:0}
+.chart i{display:block;width:70%;max-width:44px;border-radius:6px 6px 0 0;background:var(--accent)}
+.chart .bar b{font-size:13px;color:var(--text)}
+@container (max-height:760px){.b{gap:12px;padding:16px}.b .card{padding:12px;gap:6px}.favs .star{width:36px;height:36px;min-height:36px;padding:6px}}
+.tiles{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:14px}
+.tile{display:flex;flex-direction:column;gap:6px;min-height:0;min-width:0;align-items:center;text-align:center;font-size:13px}
+.tile .mini{flex:1;min-height:0;width:100%}
+.tile span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.favs .row{flex:0 1 33%}
+.favs .row:nth-child(n+3){display:none}
+@container (min-height:860px){.favs .row:nth-child(3){display:flex}}
+.empty{margin:auto;text-align:center;color:var(--muted);padding:12px;max-width:340px}
+.friend{flex:1;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);min-height:0}
+.friend .txt{flex:1}.friend small{display:block;color:var(--muted)}
+
+/* C: lo mismo, más grande */
+.c{height:100%;display:flex;flex-direction:column;align-items:center;gap:18px;padding:24px 24px 14px}
+.c>*{width:min(1400px,100%)}
+.c-head{display:flex;align-items:center;gap:14px;font-size:24px;font-weight:700}
+.c-head b{color:var(--accent);font-weight:500}.c-head .av{margin-left:auto}
+.c-head .ic{width:52px;height:52px}
+.c-top{flex:1.35;min-height:0;display:grid;grid-template-columns:1.7fr 1fr 1fr;gap:16px}
+.c-top .play strong{font-size:24px}.c-top .play small{font-size:16px}
+.c-top .play .ic{width:clamp(56px,11cqh,110px);height:clamp(56px,11cqh,110px);border-radius:18px}
+.c-top .card{justify-content:space-between;gap:8px}
+.c-top .week{justify-content:space-between}
+.c-top .go{min-height:clamp(52px,9cqh,86px);font-size:17px}
+.c-top .trains button{min-height:clamp(62px,9cqh,90px)}
+.c>.recent{flex:1;min-height:0;gap:10px}
+.c .tiles{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tabbar{width:480px!important;flex:none;display:flex;justify-content:center;padding:4px;background:#182226;border:1px solid var(--line);border-radius:22px}
+.tabbar .nav{flex:1;flex-direction:column;gap:0;min-height:54px;font-size:12px;justify-content:center;padding:2px;text-align:center}
+.tabbar .nav .ic{width:28px;height:28px}.tabbar .nav small{display:none}
+.c-head .exit{font-size:13px}.mock.full .c-head .exit+.av{margin-left:0}.c-head .exit{margin-left:auto}
+
+/* Historial en PC */
+.h{flex:1;min-width:0;display:grid;grid-template-columns:clamp(420px,34cqw,600px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:24px;padding:24px}
+.h h3{margin:0;font-size:24px;line-height:1.2}
+.seg{display:flex;gap:6px;background:#10171a;border-radius:13px;padding:4px}
+.seg button{flex:1;background:none;color:var(--muted);min-height:38px}
+.seg button[aria-pressed=true]{background:var(--surface-2);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+.glist{list-style:none;margin:0 -8px 0 0;padding:0 4px 0 0;overflow:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#3a4d55 transparent}
+.glist li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.glist .pick{flex:1;min-width:0;display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:12px;background:none;color:var(--text);font-weight:400;text-align:left;min-height:62px;padding:8px 10px;border-radius:10px}
+.glist .pick .res{text-align:center}
+.glist .pick strong{display:block}.glist .pick small{color:var(--muted);font-size:13px}
+.glist .pick .n{color:var(--muted);font-size:13px;white-space:nowrap}
+.glist li.on .pick{background:#e0a45820;box-shadow:inset 3px 0 0 var(--accent)}
+.glist .pick:hover{background:#ffffff0a}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stats div{background:#10171a80;border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-width:0}
+.stats span{display:block;font-size:12.5px;color:var(--muted)}.stats b{font-size:18px;white-space:nowrap}
+.dbody{flex:1;min-height:0;container-type:size;display:flex;justify-content:center;gap:18px}
+.dbody>.sq{width:min(100cqw,100cqh);height:min(100cqw,100cqh);flex:none;align-self:center}
+.dbody>.mv{display:none}
+@container (min-aspect-ratio:6/5){.dbody>.sq{width:min(100cqw - 228px,100cqh);height:min(100cqw - 228px,100cqh)}.dbody>.mv{display:flex}}
+.mv{width:210px;min-height:0;flex-direction:column;gap:8px;align-self:center;height:min(100cqw - 228px,100cqh)}
+.moves{flex:1;min-height:0;overflow:auto;margin:0;padding:10px 12px;list-style:none;background:var(--surface-2);border-radius:12px;font-variant-numeric:tabular-nums;scrollbar-width:thin}
+.moves li{display:grid;grid-template-columns:36px 1fr 1fr;padding:2px 0}
+.moves li i{font-style:normal;color:var(--muted)}.moves .mine{color:var(--accent)}
+.acts{display:flex;gap:10px}.acts button{flex:1;min-height:48px}
+
+/* Partida en PC */
+.g{flex:1;min-width:0;display:flex;justify-content:center;align-items:center;gap:24px;padding:20px 24px;--b:min(100cqh - 136px,100cqw - 84px - 72px - 420px)}
+.g-col{width:var(--b);display:flex;flex-direction:column;gap:8px;flex:none}
+.g-col>.sq{width:var(--b);height:var(--b)}
+.pbar{height:40px;display:flex;align-items:center;gap:10px;line-height:1.2}
+.pbar .ic{width:38px;height:38px;border-radius:50%;background:#3a3550;padding:4px}
+.pbar small{display:block;color:var(--muted);font-size:12px}
+.clock{margin-left:auto;font-size:22px;font-variant-numeric:tabular-nums;background:var(--surface-2);border-radius:9px;padding:2px 12px}
+.clock.run{background:var(--text);color:var(--bg)}
+.g-panel{width:clamp(420px,30cqw,480px);flex:none;height:calc(var(--b) + 96px);gap:14px}
+.g-panel .moves{font-size:16px}.g-panel .moves li{grid-template-columns:48px 1fr 1fr;padding:3px 0}
+.turn{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700}
+.turn i{width:15px;height:15px;border-radius:50%;background:#fbf6ea;flex:none}.turn i.b{background:#2b2b33;border:2px solid var(--muted)}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.tools button{padding:8px 4px}
+@container (min-width:1600px){.g{--b:min(100cqh - 136px,100cqw - 232px - 72px - 480px)}}
+
+/* Teléfonos */
+.phones{display:flex;gap:36px;flex-wrap:wrap;justify-content:flex-start;margin-top:8px}
+.phone{width:376px;max-width:100%;height:720px;background:var(--bg);border-radius:34px;border:8px solid #000;overflow:hidden;display:flex;flex-direction:column;font-size:15px}
+.pscroll{flex:1;min-height:0;overflow:auto;padding:16px 12px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none}
+.pscroll>*{flex:none}
+.phone h3{margin:0;font-size:22px}
+.phone .glist{overflow:visible;flex:none;margin:0;padding:0}
+.phone .glist .pick{grid-template-columns:68px minmax(0,1fr);gap:8px;padding:6px 2px}
+.phone .glist .pick small{font-size:12.5px;display:block}
+.ptabs{display:flex;justify-content:center;padding:4px;background:#182226;border-top:1px solid var(--line)}
+.ptabs span{flex:1;display:flex;flex-direction:column;align-items:center;font-size:11.5px;color:var(--muted);padding:4px}
+.ptabs span.on{color:var(--accent)}.ptabs .ic{width:26px;height:26px;background:none}
+.sheet .sq{width:100%;max-width:270px;align-self:center}
+.sheet h3{font-size:20px}
+.sheet .stats{grid-template-columns:repeat(2,1fr)}
+.sheet .acts{flex-direction:column}.sheet .acts button{flex:none}
+.note{color:var(--muted);font-size:13px;margin:10px 0 0}
+@media (max-width:899px){body{padding:16px}.openbar{display:none}}
+</style></head><body>
+<div class="page">
+<h1>Ajedrez en el PC y partidas favoritas</h1>
+<p class="intro">Son <b>maquetas</b>, no la app. Se pueden tocar: la estrella, el filtro «Favoritas», las partidas de la lista y, en A y B, «Jugar» e «Historial» del menú. Los demás botones no hacen nada y el tablero no se juega.
+Cada una está dibujada a 1440×900 y reducida para caber aquí; en el PC, con <b>«Ver a tamaño completo»</b> ocupa tu ventana (se vuelve con el botón o con Escape).
+<b>Las partidas, los rivales y los números son inventados.</b> El móvil no cambia, salvo la estrella.</p>
+
+<h1 class="part">1 · El inicio en el PC</h1>
+<p class="intro">Elige una: A, B o C.</p>
+
+<section class="desc"><span class="rec">Mi recomendación</span>
+<h2><span>A</span> · La mesa</h2>
+<p>El menú pasa a la izquierda. En el centro, un tablero grande con el reto de hoy, o tu partida a medias si la hay, y se juega desde ahí. A la derecha, jugar, entrenar y tus últimas partidas.</p>
+<p><b>A favor:</b> llena la pantalla con ajedrez, no con adornos.</p>
+<p><b>En contra:</b> el reto se ve antes de querer hacerlo, y es la que más código pide.</p></section>
+<div class="mock" data-kind="A"></div>
+
+<section class="desc"><h2><span>B</span> · El panel</h2>
+<p>El mismo menú a la izquierda y una rejilla de tarjetas: jugar, reto, entrenamientos, tu precisión en las últimas 10 partidas, amigos, últimas partidas y favoritas.</p>
+<p><b>A favor:</b> ves todo de un vistazo.</p>
+<p><b>En contra:</b> es más recargado, y con pocas partidas o sin amigos quedan tarjetas vacías.</p></section>
+<div class="mock" data-kind="B"></div>
+
+<section class="desc"><h2><span>C</span> · Lo mismo, más grande</h2>
+<p>Las tarjetas de ahora, más anchas y altas, con una fila de últimas partidas debajo y la barra donde está.</p>
+<p><b>A favor:</b> no cambia nada de sitio.</p>
+<p><b>En contra:</b> es estirar un diseño de móvil. Los huecos dentro de las tarjetas se notan.</p></section>
+<div class="mock" data-kind="C"></div>
+
+<h1 class="part">2 · Lo que cambia con cualquiera de las tres</h1>
+<section class="desc"><h2>Historial en el PC</h2>
+<p>Dos columnas: la lista a la izquierda y, a la derecha, la partida que elijas. Marca estrellas y prueba el filtro «Favoritas».</p></section>
+<div class="mock" data-kind="hist"></div>
+
+<section class="desc"><h2>Partida en el PC</h2>
+<p>El tablero crece hasta donde dé el alto de la ventana y el panel pasa a unos 420 a 480 px. El menú se encoge a iconos para dejar sitio; en pantallas muy anchas se ve entero.</p></section>
+<div class="mock" data-kind="game"></div>
+
+<h1 class="part">3 · Favoritas en el móvil</h1>
+<p class="intro">En el historial, una estrella al final de cada fila y el filtro encima. En el resumen de la partida, la estrella arriba. Toca una partida de la izquierda para ver su resumen a la derecha.</p>
+<div class="phones"><div class="phone" id="ph-list"></div><div class="phone" id="ph-sum"></div></div>
+</div>
+
+<script>
+const DATA={"games":[{"id":"g0","date":"22 dic","rival":"IA nivel 2","color":"w","res":"W","acc":86,"end":"jaque mate","fen":"3qkb2/3bpBp1/rppp2P1/p7/2PPP2B/8/PP4PP/R2QK1NR b KQ - 2 21","moves":["d4","b6","c4","c6","f4","a5","Nd2","Na6","Ne4","f5","Ng5","Nc7","Be3","h6","Bd2","hxg5","fxg5","Bb7","Be3","Rh4","g6","d6","Bd2","Bc8","Bg5","Qd7","Bxh4","Ne6","e3","Ra6","Bd3","Bb7","Bxf5","Qc7","Bxe6","Qd8","Bxg8","Bc8","e4","Bd7","Bf7#"],"n":21,"last":["g8","f7"]},{"id":"g1","date":"21 dic","rival":"Marta","color":"b","res":"L","acc":71,"end":"jaque mate","fen":"r2r2kQ/p2q4/1p4p1/1P1P1pN1/3B4/8/PP4PP/R4K1R b - - 1 33","moves":["d4","Nc6","e4","Nb4","f4","d6","Bb5+","c6","c4","cxb5","cxb5","e6","Nd2","Ne7","Nc4","Ng6","Be3","h6","Nd2","Nd3+","Kf1","Be7","Nc4","Bf8","Qxd3","e5","fxe5","Be7","Nxd6+","Bxd6","exd6","Bd7","Bf2","O-O","Be3","f6","Qc4+","Kh8","d5","Bg4","Bd4","Qxd6","Be3","Ne7","Bd4","h5","Bc3","Nxd5","exd5","b6","Bd4","Rfd8","Be3","h4","Qxg4","Qe7","Qxh4+","Kg8","Bd4","Qd7","Nf3","f5","Ng5","g6","Qh8#"],"n":33,"last":["h4","h8"]},{"id":"g2","date":"20 dic","rival":"IA nivel 3","color":"w","res":"D","acc":78,"end":"repetición","fen":"r1q2b1r/4k3/1pn2p2/pN1ppnpB/P1p5/2P1PPP1/1P1PN2P/R1B2QK1 w - - 9 29","moves":["e3","d5","Bb5+","c6","Bd3","e5","f3","c5","Bb5+","Ke7","Be2","Bf5","c3","f6","Bb5","h5","a4","g5","Be2","Be6","Bd3","Nc6","Bg6","c4","Ne2","Bd7","O-O","a5","g3","b6","Na3","Be6","Nb5","Bh3","Bc2","Bxf1","Qxf1","Bg7","Bf5","Bh6","Bg6","Bf8","Bf5","Nh6","Bg6","Qc8","Bxh5","Nf5","Na7","Rb8","Nb5","Ra8","Na7","Rb8","Nb5","Ra8"],"n":28,"last":["b8","a8"]},{"id":"g3","date":"19 dic","rival":"IA nivel 1","color":"b","res":"W","acc":91,"end":"jaque mate","fen":"r3nrk1/6pp/1p2b3/p1p2pKR/P2p4/1P1P1Pq1/1B2B1P1/RN1Q4 w - - 0 29","moves":["h4","d5","e3","e5","d3","Bb4+","c3","Bc5","Ne2","Be6","h5","f5","Rg1","Bd6","b3","c5","f3","Be7","a4","Bh4+","Kd2","Bd7","Bb2","Be6","Bc1","Nc6","Na3","Nce7","Nc2","Bg5","Ne1","Nf6","Nc2","Nxh5","Na3","O-O","Nb1","Nc8","Bb2","Nd6","Rh1","a5","Rxh5","Ne8","Ng3","b6","Be2","Bxe3+","Kxe3","d4+","cxd4","exd4+","Kf4","Qd6+","Kg5","Qxg3#"],"n":28,"last":["d6","g3"]},{"id":"g4","date":"18 dic","rival":"IA nivel 2","color":"w","res":"L","acc":64,"end":"jaque mate","fen":"r5kr/8/1p1B4/p1p1P3/P1Pn3p/3P3P/2q3PQ/2K2B1R w - - 8 35","moves":["c4","f5","b3","e5","Nc3","Bd6","Nf3","f4","h3","c5","a4","Nc6","Ne4","Nce7","Nxd6+","Kf8","Nxe5","Nf6","Nd3","h5","Nxf4","b6","Nxc8","Qxc8","Nd3","a5","Qc2","Ne4","Nf4","h4","Qxe4","d6","d3","g5","Ra2","gxf4","Qxf4+","Kg8","Qxd6","Nf5","Qh2","Nd4","Bg5","Nxb3","f4","Nd4","Ra3","Nc2+","Kf2","Nxa3","Be7","Nc2","e4","Nd4","Bd6","Nc6","f5","Nd4","e5","Qxf5+","Ke1","Nc2+","Ke2","Nd4+","Kd2","Qf2+","Kc1","Qc2#"],"n":34,"last":["f2","c2"]},{"id":"g5","date":"17 dic","rival":"Leo","color":"b","res":"W","acc":83,"end":"jaque mate","fen":"2kn4/pp4pp/4n3/q1b1p3/1pP1P3/1Q1PR1Pb/P6P/RN3rK1 w - - 6 24","moves":["e4","e6","c4","c5","Nh3","e5","d3","Ne7","Be3","d6","g3","Nbc6","Be2","Bxh3","b3","Be6","Bh5","Bd7","Bd2","Nd4","f4","Be6","fxe5","dxe5","Bg5","Qa5+","Kf2","O-O-O","Bh4","Bh3","b4","cxb4","Bxf7","Nec6","Bxd8","Nxd8","Be8","Bc5","Re1","Rxe8","Re3","Rf8+","Kg1","N4e6","Qb3","Rf1#"],"n":23,"last":["f8","f1"]},{"id":"g6","date":"16 dic","rival":"IA nivel 1","color":"w","res":"W","acc":88,"end":"jaque mate","fen":"7r/1Q2b1pp/8/2kR1p2/n1p2P2/4P3/1PP3PP/2K3NR b - - 1 28","moves":["d4","a6","Be3","d6","d5","a5","Bd4","f5","Be3","e5","dxe6","Bxe6","Bf4","c6","Be3","Ne7","Bd2","Bc4","e3","a4","Bxc4","c5","Bb5+","Kf7","Bc4+","d5","Qh5+","Ke6","f4","dxc4","Nc3","Na6","Nxa4","Nc7","Nxc5+","Kd6","Nxb7+","Kd7","Nxd8","Rxd8","O-O-O","Na6","Ba5+","Kc6","Bxd8","Nc5","Qf3+","Kb5","a4+","Nxa4","Qb7+","Kc5","Bxe7+","Bxe7","Rd5#"],"n":28,"last":["d1","d5"]},{"id":"g7","date":"15 dic","rival":"IA nivel 3","color":"b","res":"L","acc":69,"end":"jaque mate","fen":"2Q5/4k1p1/1p1bPp1r/2p2N1p/P3PPn1/3P2P1/1P1B3P/5RK1 b - - 2 29","moves":["f4","c6","e4","d6","Bd3","c5","Bb5+","Nd7","Nf3","h5","O-O","f6","Bxd7+","Qxd7","c4","a6","d3","Nh6","Be3","Qc7","Qa4+","Kf7","Nc3","Rh7","Nh4","Bg4","Nd5","Qd8","g3","Rb8","Bf2","Be6","Be3","Qc8","Nb6","Bh3","Nxc8","Bxf1","Rxf1","Rxc8","Bf2","b6","Qxa6","e6","Qxc8","Be7","Be3","Ng4","Bd2","Rh6","a4","d5","cxd5","Bd6","dxe6+","Ke7","Nf5#"],"n":29,"last":["h4","f5"]},{"id":"g8","date":"14 dic","rival":"Marta","color":"w","res":"D","acc":80,"end":"repetición","fen":"r1nqkb1r/3b4/1pppppp1/p7/P1PPPP1p/1PNnBN2/4K1PP/R2Q3R w kq - 8 27","moves":["e4","e6","d4","Bd6","Bd3","Bb4+","Ke2","Bd6","c3","b6","c4","f6","Be3","c6","Nf3","Be7","Nc3","d6","a4","Bd7","Bc2","g6","Bf4","h5","Be3","Na6","Nd2","h4","f4","Nc7","Bd3","a5","Nf3","Bf8","Bd2","Na6","b3","Ne7","Be3","Nc8","Bd2","Nb4","Be3","Nxd3","Nb5","Ne7","Nc3","Nc8","Nb5","Ne7","Nc3","Nc8"],"n":26,"last":["e7","c8"]},{"id":"g9","date":"13 dic","rival":"IA nivel 1","color":"w","res":"W","acc":84,"end":"jaque mate","fen":"3Rkbn1/5ppr/2p5/p4b1p/1r1P1P1B/6P1/P6P/R2QK1NR b KQ - 0 20","moves":["e4","c6","d4","b6","Bd3","d6","Bc4","Nd7","Bf4","Ndf6","f3","b5","c3","bxc4","Bg5","h5","b4","Be6","f4","Bd7","Bh4","Rh7","Nd2","Rb8","Nxc4","Nxe4","Nxd6+","Nxd6","g3","Nb7","c4","Nd6","c5","Rxb4","cxd6","a5","dxe7","Bf5","exd8=R#"],"n":20,"last":["e7","d8"]},{"id":"g10","date":"12 dic","rival":"IA nivel 2","color":"b","res":"L","acc":62,"end":"jaque mate","fen":"3qk3/r1n1nQ1b/pp1pP2b/2p3p1/2P3P1/2B1PP1B/PP1NN2P/2KR3R b - - 0 21","moves":["d4","d6","d5","h5","Be3","Bd7","Bd4","Bg4","Be3","Bf5","Bd4","g5","Bxh8","Be4","c4","Bh6","e3","c5","Qxh5","Bc2","Ne2","Be4","Bc3","Na6","Nd2","Bc2","g4","Nc7","f3","a6","Ng3","b6","Bh3","Bh7","O-O-O","Ra7","Ne2","e5","dxe6","Ne7","Qxf7#"],"n":21,"last":["h5","f7"]},{"id":"g11","date":"11 dic","rival":"Leo","color":"w","res":"W","acc":77,"end":"jaque mate","fen":"rq3b1r/p1kQnNp1/2P4p/4pP2/1p2P3/4B3/PPP3PP/R3K1NR b KQ - 2 15","moves":["d4","b5","e3","b4","d5","h6","e4","c5","f4","d6","Be3","Bb7","Bb5+","Bc6","Bxc6+","Nxc6","dxc6","Qb8","f5","c4","Nd2","e5","Nxc4","Ne7","Nxd6+","Kd8","Nxf7+","Kc7","Qd7#"],"n":15,"last":["d1","d7"]},{"id":"g12","date":"10 dic","rival":"IA nivel 1","color":"b","res":"D","acc":74,"end":"repetición","fen":"r2q1r1k/3p3p/2pN1p2/p5p1/1p1BP1PR/5Q2/PP2K3/R4B2 w - - 8 28","moves":["d4","e6","e4","Bb4+","Ke2","Bd6","f3","f6","g4","b5","c3","Ne7","Be3","O-O","Nd2","a5","h4","Nbc6","Nh3","Nxd4+","Bxd4","Bg3","Bc5","Bxh4","f4","Ba6","Bd4","b4+","c4","Bxc4+","Nxc4","c6","Nd6","Ng6","Bc5","Nxf4+","Nxf4","e5","Rxh4","exf4","Qb3+","Kh8","Bd4","f3+","Qxf3","g5","Nb7","Rb8","Nd6","Ra8","Nb7","Rb8","Nd6","Ra8"],"n":27,"last":["b8","a8"]},{"id":"g13","date":"9 dic","rival":"IA nivel 2","color":"w","res":"L","acc":66,"end":"jaque mate","fen":"r4rk1/1p1n4/p5P1/P1p4p/2P1p3/1PBpP3/3P1qPP/RQ4KR w - - 3 26","moves":["c3","e5","Nf3","d5","Nxe5","Bf5","a4","c5","b3","Be6","e3","f5","f4","Bd6","Bb2","Nf6","Nd3","O-O","Be2","Ne4","Bf3","Qh4+","Kf1","Bd7","a5","Be6","Bxe4","fxe4","Qc1","exd3","Na3","Bf5","Nb5","Be4","Nxd6","Nd7","Nxe4","dxe4","c4","h5","Bc3","Rfb8","f5","a6","Qb1","g5","fxg6","Rf8+","Kg1","Qf2#"],"n":25,"last":["h4","f2"]}],"puzzle":{"id":"68wIo","fen":"2r2r2/5p1p/p2p3k/1p1NbR2/6P1/3B3P/P7/7K w - - 1 30","mate":3,"turn":"w","last":["d4","e5"]},"live":{"game":"g4","fen":"r1q3kr/8/1p6/p1p3B1/P1P4p/1n1P3P/R3PPPQ/4KB1R w K - 0 23","moves":["c4","f5","b3","e5","Nc3","Bd6","Nf3","f4","h3","c5","a4","Nc6","Ne4","Nce7","Nxd6+","Kf8","Nxe5","Nf6","Nd3","h5","Nxf4","b6","Nxc8","Qxc8","Nd3","a5","Qc2","Ne4","Nf4","h4","Qxe4","d6","d3","g5","Ra2","gxf4","Qxf4+","Kg8","Qxd6","Nf5","Qh2","Nd4","Bg5","Nxb3"],"last":["d4","b3"],"check":false}};
+const PIECES={"p":"<path d=\"M24 90h52a5 5 0 0 0 5-5v-1a5 5 0 0 0-5-5H24a5 5 0 0 0-5 5v1a5 5 0 0 0 5 5z\"/><path d=\"M33 79 41 60h18l8 19z\"/><rect x=\"37\" y=\"55\" width=\"26\" height=\"7\" rx=\"3\"/><circle cx=\"50\" cy=\"42\" r=\"12\"/>","r":"<path d=\"M24 90h52a5 5 0 0 0 5-5v-1a5 5 0 0 0-5-5H24a5 5 0 0 0-5 5v1a5 5 0 0 0 5 5z\"/><path d=\"M31 79 35 42h30l4 37z\"/><path d=\"M29 43V22h9v7h8v-7h8v7h8v-7h9v21z\"/>","b":"<path d=\"M24 90h52a5 5 0 0 0 5-5v-1a5 5 0 0 0-5-5H24a5 5 0 0 0-5 5v1a5 5 0 0 0 5 5z\"/><path d=\"M34 79 42 52h16l8 27z\"/><rect x=\"38\" y=\"48\" width=\"24\" height=\"7\" rx=\"3\"/><ellipse cx=\"50\" cy=\"32\" rx=\"13\" ry=\"17\"/><circle cx=\"50\" cy=\"11\" r=\"4\"/><path class=\"detail\" d=\"M44 26 56 38\"/>","n":"<path d=\"M24 90h52a5 5 0 0 0 5-5v-1a5 5 0 0 0-5-5H24a5 5 0 0 0-5 5v1a5 5 0 0 0 5 5z\"/><path d=\"M30 79 33 58 26 51 28 39 42 24 46 12 53 21C66 25 73 39 70 57L72 79z\"/><path class=\"detail\" d=\"M52 26C60 32 63 44 61 56\"/><circle class=\"eye\" cx=\"43\" cy=\"34\" r=\"3\"/>","q":"<path d=\"M24 90h52a5 5 0 0 0 5-5v-1a5 5 0 0 0-5-5H24a5 5 0 0 0-5 5v1a5 5 0 0 0 5 5z\"/><path d=\"M32 79 38 46h24l6 33z\"/><path d=\"M35 46 28 24 40 34 50 17 60 34 72 24 65 46z\"/><circle cx=\"28\" cy=\"21\" r=\"4\"/><circle cx=\"50\" cy=\"13\" r=\"4\"/><circle cx=\"72\" cy=\"21\" r=\"4\"/>","k":"<path d=\"M24 90h52a5 5 0 0 0 5-5v-1a5 5 0 0 0-5-5H24a5 5 0 0 0-5 5v1a5 5 0 0 0 5 5z\"/><path d=\"M30 79 36 44h28l6 35z\"/><rect x=\"32\" y=\"37\" width=\"36\" height=\"8\" rx=\"3\"/><path d=\"M37 37Q50 21 63 37z\"/><path d=\"M46 6h8v8h7v7h-7v6h-8v-6h-7v-7h7z\"/>"};
+const G=DATA.games, byId=Object.fromEntries(G.map(g=>[g.id,g]));
+const favs=new Set(['g3','g5']);
+const WORD={W:'Ganada',L:'Perdida',D:'Tablas'};
+const res=g=>`<span class="res ${g.res}">${WORD[g.res]}</span>`;
+const how=g=>g.res==='D'?'Tablas por repetición':(g.res==='W'?'Ganaste':'Perdiste')+' por jaque mate';
+const colorName=c=>c==='w'?'Blancas':'Negras';
+const vs=g=>'contra '+g.rival;
+const svg=(t,c)=>`<g class="piece ${c==='w'?'light':'dark'}">${PIECES[t]}</g>`;
+const icon=(t,c='w',cls='ic')=>`<span class="${cls}" aria-hidden="true"><svg viewBox="0 0 100 100">${svg(t,c)}</svg></span>`;
+const star=id=>`<button type="button" class="star" data-fav="${id}" aria-pressed="${favs.has(id)}" aria-label="${favs.has(id)?'Quitar de favoritas':'Añadir a favoritas'}" title="${favs.has(id)?'Quitar de favoritas':'Añadir a favoritas'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.7 6.1.8-4.5 4.3 1.2 6.1L12 16.9 6.5 19.9l1.2-6.1L3.2 9.5l6.1-.8z"/></svg></button>`;
+
+/* Tablero a partir de un FEN. Gira si juegas con negras. */
+function board(fen,{last=[],flip=false,coords=false,label='Tablero'}={}){
+  const at=n=>{const f=n.charCodeAt(0)-97,r=+n[1]-1;return flip?[(7-f)*100,r*100]:[f*100,(7-r)*100]};
+  let h=`<svg class="board" viewBox="0 0 800 800" role="img" aria-label="${label}">`;
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){const dark=(x+y)%2;h+=`<rect class="${dark?'d':'l'}" x="${x*100}" y="${y*100}" width="100" height="100"/>`}
+  for(const s of last){const[x,y]=at(s);h+=`<rect class="last" x="${x}" y="${y}" width="100" height="100"/>`}
+  if(coords)for(let i=0;i<8;i++){const file='abcdefgh'[flip?7-i:i],rank=flip?i+1:8-i;
+    h+=`<text class="${i%2?'ond':'onl'}" x="6" y="${i*100+22}">${rank}</text><text class="${i%2?'onl':'ond'}" x="${i*100+84}" y="793">${file}</text>`}
+  fen.split(' ')[0].split('/').forEach((row,i)=>{let f=0;for(const ch of row){if(+ch){f+=+ch;continue}
+    const[x,y]=at('abcdefgh'[f]+(8-i));h+=`<g transform="translate(${x} ${y})">${svg(ch.toLowerCase(),ch===ch.toUpperCase()?'w':'b')}</g>`;f++}});
+  return h+'</svg>'}
+const final=(g,o={})=>board(g.fen,{last:g.last,flip:g.color==='b',label:`Posición final: ${how(g)}`,...o});
+const movesList=(moves,color)=>{let h='';for(let i=0;i<moves.length;i+=2)h+=`<li><i>${i/2+1}.</i><span class="${color==='w'?'mine':''}">${moves[i]}</span><span class="${color==='b'?'mine':''}">${moves[i+1]||''}</span></li>`;return h};
+
+const NAV=[['play','n','Jugar'],['hist','r','Historial'],['friends','p','Amigos'],['me','k','Tú']];
+const navButtons=cur=>NAV.map(([k,p,t])=>{const off=k==='friends'||k==='me';
+  return `<button type="button" class="nav" ${off?'aria-disabled="true"':`data-go="${k}"`} ${cur===k?'aria-current="page"':''}>${icon(p)}<span>${t}${off?'<small>no en la maqueta</small>':''}</span></button>`}).join('');
+const exitBtn='<button type="button" class="ghost exit" data-exit>Volver (Esc)</button>';
+const sidebar=cur=>`<nav class="side" aria-label="Menú de la maqueta"><div class="brand">${icon('p')}<span>Ajedrez<b>Adaptativo</b></span></div>${navButtons(cur)}${exitBtn}<div class="me">${icon('p','w','av')}<span>Tú<small>${G.length} partidas</small></span></div></nav>`;
+
+const week='<ol class="week" aria-label="Esta semana">'+['L','M','X','J','V','S','D'].map((d,i)=>`<li class="${i<2?'done':i===2?'today':''}" aria-label="${d}: ${i<2?'resuelto':i===2?'hoy, pendiente':'por venir'}"><i>${i<2?'✓':i===2?'?':''}</i>${d}</li>`).join('')+'</ol>';
+const P=DATA.puzzle, turnName=P.turn==='w'?'blancas':'negras';
+const puzzleBoard=coords=>board(P.fen,{last:P.last,flip:P.turn==='b',coords,label:`Reto de hoy: mate en ${P.mate}, juegan ${turnName}`});
+const plays=`<div class="plays"><button type="button" class="play main">${icon('n')}<strong>Contra la IA</strong><small>Nivel 2 · análisis de cada jugada</small></button><button type="button" class="play">${icon('p')}<strong>Contra una persona</strong><small>En línea o en este dispositivo</small></button></div>`;
+const TRAIN=[[3,'Mates perdidos'],[5,'Piezas en peligro'],[16,'Finales básicos']];
+const trains=`<div class="trains">${TRAIN.map(([n,t])=>`<button type="button" class="ghost"><b>${n}</b><span>${t}</span></button>`).join('')}</div>`;
+const gameRow=g=>`<div class="row"><div class="mini">${final(g)}</div><div class="txt">${res(g)} <b>${vs(g)}</b><small>${g.date} · ${g.n} jugadas · ${colorName(g.color)}</small></div>${star(g.id)}</div>`;
+const tile=g=>`<div class="tile"><div class="mini">${final(g)}</div>${res(g)}<span>${g.rival} <span class="muted">· ${g.date}</span></span></div>`;
+
+function homeA(){return `<div class="a">
+<div class="a-mid"><div class="a-head"><div><p class="kicker">Reto de hoy · 23 dic</p><h3>Mate en ${P.mate}: juegan ${turnName}</h3></div><span class="chip">2 días seguidos</span></div>
+<div class="sq">${puzzleBoard(true)}</div>
+<div class="card a-week">${week}<button type="button" class="ghost">Pista</button></div></div>
+<div class="a-right">${plays}${trains}
+<div class="card recent"><div class="spread"><p class="kicker">Últimas partidas</p><button type="button" class="ghost" data-go="hist">Ver historial</button></div>
+<div class="rows">${G.slice(0,7).map(gameRow).join('')}</div></div></div></div>`}
+
+function favCard(){const list=G.filter(g=>favs.has(g.id));
+  return `<div class="card s4 favs" data-favcard><div class="spread"><p class="kicker">Favoritas (${list.length})</p>${list.length>2?'<button type="button" class="ghost" data-go="hist">Ver todas</button>':''}</div>`+
+  (list.length?`<div class="rows">${list.slice(0,3).map(g=>`<div class="row"><div class="mini">${final(g)}</div><div class="txt">${res(g)}<small>${g.rival} · ${g.date}</small></div>${star(g.id)}</div>`).join('')}</div>`
+  :'<p class="empty">Aún no tienes favoritas. Toca la estrella de una partida.</p>')+'</div>'}
+
+function homeB(){const ten=G.slice(0,10).reverse(),avg=Math.round(ten.reduce((a,g)=>a+g.acc,0)/10);
+return `<div class="b"><header><h3>Miércoles, 23 de diciembre</h3><span class="chip">Reto: 2 días seguidos</span></header>
+<div class="card s4"><p class="kicker">Jugar</p>${plays}</div>
+<div class="card s4"><p class="kicker">Reto de hoy</p><div class="duo"><div class="sq">${puzzleBoard(false)}</div><div><div><b>Mate en ${P.mate}</b><br><span class="muted">Juegan ${turnName}</span></div><button type="button">Resolver</button></div></div></div>
+<div class="card s4"><p class="kicker">Entrenar</p><div class="tlist">${TRAIN.map(([n,t])=>`<button type="button" class="ghost"><b>${n}</b>${t}</button>`).join('')}</div></div>
+<div class="card s8"><div class="spread"><p class="kicker">Precisión en tus últimas 10 partidas</p><span class="muted">Media ${avg} %</span></div>
+<div class="chart" role="img" aria-label="Precisión de la más antigua a la más reciente: ${ten.map(g=>g.acc+' %').join(', ')}">${ten.map(g=>`<div><div class="bar"><b>${g.acc}</b><i style="height:calc((100% - 22px) * ${g.acc/100})"></i></div>${g.date}</div>`).join('')}</div></div>
+<div class="card s4"><p class="kicker">Amigos</p>
+<div class="friend">${icon('n','w','av')}<div class="txt">Marta<small>En línea ahora</small></div><button type="button">Invitar</button></div>
+<div class="friend">${icon('r','w','av')}<div class="txt">Leo<small>Hace 2 horas</small></div><button type="button" class="ghost">Invitar</button></div></div>
+<div class="card s8"><div class="spread"><p class="kicker">Últimas partidas</p><button type="button" class="ghost" data-go="hist">Ver historial</button></div><div class="tiles">${G.slice(0,4).map(tile).join('')}</div></div>
+${favCard()}</div>`}
+
+function homeC(){return `<div class="c">
+<div class="c-head">${icon('p')}<span>Ajedrez <b>Adaptativo</b></span>${exitBtn}${icon('p','w','av')}</div>
+<div class="c-top"><div class="card"><div class="spread"><p class="kicker">Reto de hoy</p><span class="chip">2 días seguidos</span></div>${week}
+<button type="button" class="go"><span><b>Resolver: mate en ${P.mate}</b><small>Juegan ${turnName}</small></span><span aria-hidden="true">›</span></button>${trains}</div>
+<button type="button" class="play main">${icon('n')}<strong>Contra la IA</strong><small>Nivel 2 · análisis de cada jugada</small></button>
+<button type="button" class="play">${icon('p')}<strong>Contra una persona</strong><small>En línea o en este dispositivo</small></button></div>
+<div class="card recent"><p class="kicker">Últimas partidas</p><div class="tiles">${G.slice(0,6).map(tile).join('')}</div></div>
+<nav class="tabbar" aria-label="Menú de la maqueta">${NAV.map(([k,p,t])=>`<button type="button" class="nav" aria-disabled="true" ${k==='play'?'aria-current="page"':''}>${icon(p)}<span>${t}</span></button>`).join('')}</nav></div>`}
+
+const visible=st=>G.filter(g=>st.filter==='all'||favs.has(g.id));
+const seg=st=>`<div class="seg" role="group" aria-label="Qué partidas ver"><button type="button" data-filter="all" aria-pressed="${st.filter==='all'}">Todas</button><button type="button" data-filter="fav" aria-pressed="${st.filter==='fav'}">Favoritas (${favs.size})</button></div>`;
+const summaryLine=`${G.length} partidas · ${G.filter(g=>g.res==='W').length} ganadas · ${G.filter(g=>g.res==='D').length} tablas · ${G.filter(g=>g.res==='L').length} perdidas`;
+function listItems(st,phone){const l=visible(st);
+  if(!l.length)return '<p class="empty">Aún no tienes favoritas. Toca la estrella de una partida en «Todas».</p>';
+  return `<ul class="glist">${l.map(g=>`<li class="${!phone&&st.sel===g.id?'on':''}"><button type="button" class="pick" data-pick="${g.id}" ${st.sel===g.id?'aria-current="true"':''}>${res(g)}<span><strong>${vs(g)}</strong><small>${g.date} · ${colorName(g.color)}${phone?` · ${g.n} jug.`:''}</small></span>${phone?'':`<span class="n">${g.n} jugadas</span>`}</button>${star(g.id)}</li>`).join('')}</ul>`}
+const statBox=(t,v)=>`<div><span>${t}</span><b>${v}</b></div>`;
+function history(st){const g=byId[st.sel];
+  return `<div class="h"><div class="card"><div><h3>Historial</h3><span class="muted">${summaryLine}</span></div>${seg(st)}${listItems(st)}</div>
+<div class="card"><div class="spread"><div><h3>${how(g)}</h3><span class="muted">${vs(g)} · ${g.date} · jugaste con ${colorName(g.color).toLowerCase()}</span></div>${star(g.id)}</div>
+<div class="stats">${statBox('Resultado',WORD[g.res])}${statBox('Precisión',g.acc+' %')}${statBox('Jugadas',g.n)}${statBox('Rival',g.rival)}</div>
+<div class="dbody"><div class="sq">${final(g,{coords:true})}</div><div class="mv"><p class="kicker">Jugadas</p><ol class="moves">${movesList(g.moves,g.color)}</ol></div></div>
+<div class="acts"><button type="button" class="ghost">Ver resumen</button><button type="button">Repasar</button></div></div></div>`}
+
+function gameScreen(){const L=DATA.live,g=byId[L.game];
+  return `<div class="g"><div class="g-col">
+<div class="pbar">${icon('n','b')}<div><b>${g.rival}</b><small>negras</small></div><strong class="clock">7:41</strong></div>
+<div class="sq">${board(L.fen,{last:L.last,coords:true,label:'Partida en curso, te toca mover'})}</div>
+<div class="pbar">${icon('p','w','av')}<div><b>Tú</b><small>blancas</small></div><strong class="clock run">8:12</strong></div></div>
+<div class="card g-panel"><div class="turn"><i></i>Tu turno</div><p class="muted" style="margin:0">Partida contra ${g.rival} · 10 minutos</p>
+<ol class="moves">${movesList(L.moves,'w')}</ol>
+<div class="tools"><button type="button" class="ghost">Girar</button><button type="button" class="ghost">Tablas</button><button type="button" class="ghost">Rendirse</button><button type="button" class="ghost">Nueva</button></div>
+<label class="muted"><input type="checkbox" checked disabled> Mostrar la calidad de mis jugadas durante la partida</label></div></div>`}
+
+/* Cada maqueta guarda su pantalla, su filtro y su partida elegida. */
+const mocks=[...document.querySelectorAll('.mock')].map(el=>{const kind=el.dataset.kind;
+  el.innerHTML='<div class="stage"><div class="frame"></div></div><div class="openbar"><button type="button" class="ghost" data-open>Ver a tamaño completo</button></div>';
+  return{el,kind,stage:el.firstChild,frame:el.firstChild.firstChild,st:{screen:kind==='hist'?'hist':'play',filter:'all',sel:'g0'}}});
+const phone={filter:'all',sel:'g0'};
+function draw(m){const{kind,st,frame}=m;let h;
+  if(kind==='C')h=homeC();
+  else if(kind==='game')h=`<div class="app rail">${sidebar('play')}${gameScreen()}</div>`;
+  else h=`<div class="app">${sidebar(st.screen)}${st.screen==='hist'?history(st):kind==='B'?homeB():homeA()}</div>`;
+  frame.innerHTML=h;latest(m)}
+/* En la partida, la lista de jugadas enseña la última, como la app. */
+function latest(m){const l=m.kind==='game'&&m.frame.querySelector('.moves');if(l)l.scrollTop=l.scrollHeight}
+function drawPhones(){const g=byId[phone.sel];
+  document.getElementById('ph-list').innerHTML=`<div class="pscroll"><h3>Historial</h3><span class="muted">${summaryLine}</span>${seg(phone)}${listItems(phone,true)}</div>
+<div class="ptabs" aria-hidden="true">${NAV.map(([k,p,t])=>`<span class="${k==='hist'?'on':''}">${icon(p)}${t}</span>`).join('')}</div>`;
+  document.getElementById('ph-sum').innerHTML=`<div class="pscroll sheet"><div class="spread"><h3>Resumen</h3>${star(g.id)}</div>
+<div><b>${how(g)}</b><br><span class="muted">${vs(g)} · ${g.date}</span></div>
+<div class="stats">${statBox('Precisión',g.acc+' %')}${statBox('Jugadas',g.n)}</div>
+<div class="sq">${final(g)}</div>
+<div class="acts"><button type="button">Repasar partida</button><button type="button" class="ghost">Cerrar</button></div></div>`}
+
+/* Redibuja sin perder el desplazamiento de las listas ni el foco. */
+function keep(root,fn){const sc=[...root.querySelectorAll('.glist,.pscroll')].map(e=>e.scrollTop),
+  list=[...root.querySelectorAll('button')],i=list.indexOf(document.activeElement),a=i<0?null:document.activeElement,
+  key=a&&['fav','pick','filter','go'].map(k=>a.dataset[k]?`[data-${k}="${a.dataset[k]}"]`:'').join('');
+  fn();[...root.querySelectorAll('.glist,.pscroll')].forEach((e,n)=>e.scrollTop=sc[n]||0);
+  if(a){const t=(key&&root.querySelector('button'+key))||root.querySelector('button[data-fav],button[data-filter][aria-pressed=true]');t?.focus({preventScroll:true})}}
+const redraw=m=>keep(m.frame,()=>draw(m));
+const redrawPhones=()=>keep(document.querySelector('.phones'),drawPhones);
+
+function setFull(m,on){m.el.classList.toggle('full',on);document.body.classList.toggle('locked',on);
+  latest(m);
+  if(on){(m.frame.querySelector('[data-exit]')||m.frame).focus({preventScroll:true})}
+  else m.el.querySelector('[data-open]').focus()}
+const full=()=>mocks.find(m=>m.el.classList.contains('full'));
+addEventListener('keydown',e=>{const m=full();if(!m)return;
+  if(e.key==='Escape'){e.preventDefault();setFull(m,false)}
+  else if(e.key==='Tab'){const l=[...m.frame.querySelectorAll('button')],i=l.indexOf(document.activeElement),
+    n=i<0?0:(i+(e.shiftKey?-1:1)+l.length)%l.length;e.preventDefault();l[n].focus()}});
+
+addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.getAttribute('aria-disabled')==='true')return;
+  const m=mocks.find(m=>m.el.contains(b)),st=m?m.st:phone,d=b.dataset;
+  if('open'in d)return setFull(m,true);
+  if('exit'in d)return setFull(m,false);
+  if(d.fav){favs.has(d.fav)?favs.delete(d.fav):favs.add(d.fav);mocks.forEach(redraw);redrawPhones();return}
+  if(d.filter){st.filter=d.filter;const l=visible(st);if(l.length&&!l.some(g=>g.id===st.sel))st.sel=l[0].id}
+  else if(d.pick)st.sel=d.pick;
+  else if(d.go&&m)st.screen=d.go;
+  else return;
+  m?redraw(m):redrawPhones()});
+
+mocks.forEach(draw);drawPhones();
+const fk=()=>document.documentElement.style.setProperty('--fk',Math.min(innerWidth/1440,innerHeight/900));
+fk();addEventListener('resize',fk);
+const fit=new ResizeObserver(es=>es.forEach(x=>x.target.style.setProperty('--k',x.contentRect.width/1440)));
+mocks.forEach(latest);
+mocks.forEach(m=>fit.observe(m.stage));
+</script>
+</body></html>
