@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-22 (en línea la versión `0731a7cb`: entrenador de amenazas, Coral nuevo, colección y ocho logros). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-23 (en línea la versión `c5ceb7a6`: entrenador de remate). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -36,7 +36,7 @@ trabajo.
 | Reloj y 960 | Ritmos bullet/blitz/rápida también contra la IA, que reparte su tiempo como una persona (R2 de `docs/propuestas/modos.html`); ajedrez 960 contra la IA y en salas, con el enroque en `shared/chess960.js` |
 | Racha y práctica | Llama de racha junto al nombre (opción C de `docs/propuestas/racha.html`), que ven los amigos; práctica libre desde la tarjeta del reto (opción P1) con 2000 problemas aparte en `public/practice.json` |
 | Entrenador de amenazas | Posiciones de tus partidas donde fallaste con piezas en peligro: primero las señalas y luego juegas, con Stockfish de juez (opción A con entrada 1 de `docs/propuestas/amenazas.html`). Se entra desde la tarjeta del reto y desde el resumen |
-| Entrenador de remate | Posiciones de tus partidas donde soltaste una ventaja clara, jugadas hasta el mate contra Stockfish, y 16 finales básicos de reserva (opción A con entrada 2 de `docs/propuestas/remate.html`). Se entra desde la fila de tres botones de la tarjeta del reto y desde el resumen. **Sin publicar** |
+| Entrenador de remate | Posiciones de tus partidas donde soltaste una ventaja clara, jugadas hasta el mate contra Stockfish, y 16 finales básicos de reserva (opción A con entrada 2 de `docs/propuestas/remate.html`). Se entra desde la fila de tres botones de la tarjeta del reto y desde el resumen |
 
 Pruebas: `npm test` (251, incluidas las del entrenador de amenazas, las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
@@ -203,11 +203,12 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
 26. **Tablero de Dulces** (publicado, misma versión): el usuario
     eligió D1, «Tableta», en `docs/propuestas/dulces.html`. Es libre, como las
     piezas Dulces. Falta mirarlo en el teléfono.
-27. **Entrenador de remate** (hecho el 2026-12-23, **sin publicar**; sin migración
-    ni recursos nuevos). El usuario eligió «Hasta el mate» y la fila de tres
+27. **Entrenador de remate** (publicado el 2026-12-23, versión `c5ceb7a6`; sin
+    migración ni recursos nuevos; la anterior era `0731a7cb`). El usuario eligió «Hasta el mate» y la fila de tres
     botones. Probado en Chrome con partidas falsas a 320×568, 412×892 y
     1280×800. Con un jugador torpe simulado en los finales básicos: 1097 jugadas,
-    121 paradas, ninguna por una jugada que aún ganaba. Falta el teléfono.
+    121 paradas, ninguna por una jugada que aún ganaba. En línea, 91 comprobaciones sin
+    fallos y una jugada sin conexión. Falta el teléfono.
 28. **Por comprobar: invitación mientras entrenas.** Leyendo el código, aceptar
     una invitación con el reto, las amenazas o el remate abiertos no los cierra
     (`startGame` y `startOnline` solo salen del repaso). Sin reproducir.
