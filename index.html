@@ -34,8 +34,11 @@
             <span aria-hidden="true">›</span>
           </button>
           <button id="dc-today" class="dc-link" type="button" hidden>Ver el reto de hoy y a tus amigos ›</button>
-          <button id="dc-missed" class="dc-link" type="button" hidden></button>
-          <button id="dc-threats" class="dc-link" type="button" hidden></button>
+          <div class="dc-train">
+            <button id="dc-missed" class="dc-tool ghost" type="button" hidden><b></b><span>Mates perdidos</span></button>
+            <button id="dc-threats" class="dc-tool ghost" type="button" hidden><b></b><span>Piezas en peligro</span></button>
+            <button id="dc-finish" class="dc-tool ghost" type="button"><b></b><span>Finales básicos</span></button>
+          </div>
         </section>
         <div class="play-grid">
         <button id="m-ai" class="play-card main" type="button">
@@ -220,6 +223,25 @@
             <button id="th-main" type="button"></button>
           </div>
           <p id="th-score" class="meta"></p>
+        </div>
+        <div id="finish-bar" class="puzzle-bar" hidden>
+          <p id="fn-kicker" class="meta"></p>
+          <h2 id="fn-title" class="pz-title th-title"></h2>
+          <p id="fn-sub" class="meta"></p>
+          <p id="fn-msg" class="pz-msg" role="status" hidden></p>
+          <p id="fn-played" class="meta" hidden></p>
+          <div id="fn-offer" class="fn-offer" hidden>
+            <p class="meta"><strong>Ya la tienes controlada.</strong></p>
+            <div class="actions">
+              <button id="fn-keep" class="ghost" type="button">Seguir hasta el mate</button>
+              <button id="fn-accept" type="button">Darla por buena</button>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="fn-alt" class="ghost" type="button"></button>
+            <button id="fn-further" class="ghost" type="button" hidden>Volver más atrás</button>
+            <button id="fn-main" type="button"></button>
+          </div>
         </div>
         <div id="game-actions" class="game-actions">
           <button id="btn-summary" type="button" hidden>Ver resumen</button>

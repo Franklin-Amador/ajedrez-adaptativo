@@ -78,6 +78,11 @@ import {
   checkMarks, judgeMove, loadThreats, MAX_GAMES, nextThreat, pendingThreats, recordThreat, saveThreats, threatTasks,
   type MarkResult, type PlayResult, type ThreatTask,
 } from './threats';
+import {
+  basicsLeft, BASICS, CONTROL_MOVES, CONTROL_PIECES, drawnBy, finishTasks, judgeFinish, loadFinish, nextFinish,
+  pendingFinish, recordFinish, replyText, saveFinish, stalemateText, noEscape, canBackFurther, myMoves, noteStop, undoPlies,
+  type FinishEnd, type FinishTask, type Stops,
+} from './finish';
 import { currentStreak, dayKey, liveStreak, loadDaily, markMissedDone, missedDone, puzzleIndex, saveEntry, week } from './daily';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -244,9 +249,10 @@ function soundForNewMove() {
 }
 
 function render() {
-  document.body.classList.toggle('local-mode', !!local() && !review && !pz && !th);
+  document.body.classList.toggle('local-mode', !!local() && !review && !pz && !th && !fin);
   if (pz) return renderPuzzle();
   if (th) return renderThreat();
+  if (fin) return renderFinish();
   if (review) return renderReview();
   soundForNewMove();
   el.reviewBar.hidden = true;
@@ -768,6 +774,8 @@ function openSummary(rec: GameRecord, me: Color = rec.playerColor) {
   parts.push(section('Cómo mejorar', ul));
   const toTrain = threatButton(rec);
   if (toTrain) parts.push(toTrain);
+  const toFinish = finishButton(rec);
+  if (toFinish) parts.push(toFinish);
 
   el.summaryBody.replaceChildren(...parts);
   syncSummaryRematch();
@@ -825,6 +833,7 @@ async function maybeShowSummary() {
 async function onBoardMove(from: string, to: string) {
   if (pz) return puzzleMove(from, to);
   if (th) return threatMove(from, to);
+  if (fin) return finishMove(from, to);
   if (!game) return;
   let promotion: string | undefined;
   if (game.needsPromotion(from, to)) {
@@ -1385,6 +1394,7 @@ $('m-human').addEventListener('click', () => openNewGame(undefined, 'human'));
 $('btn-menu').addEventListener('click', () => {
   if (pz) exitPuzzle();
   if (th) exitThreat();
+  if (fin) exitFinish();
   if (review) exitReview();
   showView('home');
 });
@@ -2710,14 +2720,28 @@ async function renderDailyCard() {
     $('dc-go-title').textContent = puzzle ? `Resolver: mate en ${puzzle.mate}` : 'Resolver el reto';
     $('dc-go-info').textContent = friendsText || (puzzle ? `Juegan ${sideName(new Chess(puzzle.fen).turn())}` : '');
   }
-  const missed = await pendingMissed().catch(() => []);
-  const link = $('dc-missed');
-  link.hidden = !missed.length;
-  link.textContent = `${missed.length} ${missed.length === 1 ? 'mate que se te escapó' : 'mates que se te escaparon'} · Practicar ›`;
+  const missed = (await pendingMissed().catch(() => [])).length;
+  trainButton('dc-missed', missed, `${missed} ${missed === 1 ? 'mate que se te escapó' : 'mates que se te escaparon'} · Practicar`);
   const threats = await threatsLeft().catch(() => 0);
-  const train = $('dc-threats');
-  train.hidden = !threats;
-  train.textContent = `${threats} ${threats === 1 ? 'posición' : 'posiciones'} con piezas en peligro · Entrenar ›`;
+  trainButton('dc-threats', threats, `${threats} ${threats === 1 ? 'posición' : 'posiciones'} con piezas en peligro · Entrenar`);
+  // El de remate está siempre: sin posiciones tuyas, los finales básicos.
+  const state = loadFinish();
+  const own = pendingFinish(finishTasks(await allGames().catch(() => [])), [], state).length;
+  const n = own || basicsLeft(state);
+  trainButton(
+    'dc-finish',
+    n,
+    own ? `${own} ${own === 1 ? 'ventaja que se te escapó' : 'ventajas que se te escaparon'} · Rematar` : `Finales básicos para rematar, ${n} por dominar`,
+  );
+  $('dc-finish').querySelector('span')!.textContent = own ? 'Rematar' : 'Finales básicos';
+}
+
+/** Un botón de entrenar de la tarjeta: número grande y texto corto; sin nada, oculto. */
+function trainButton(id: string, n: number, label: string) {
+  const b = $(id);
+  b.hidden = !n;
+  b.querySelector('b')!.textContent = String(n);
+  b.setAttribute('aria-label', label);
 }
 
 async function openDaily() {
@@ -2762,6 +2786,7 @@ async function openMissed(skip?: string) {
 function startPuzzle(run: PuzzleRun, ctx: PuzzleCtx) {
   if (review) exitReview();
   if (th) exitThreat();
+  if (fin) exitFinish();
   pz = { run, ctx, busy: false, msg: '', msgKind: 'info', hintSq: null, show: null, fresh: [], more: false };
   document.body.classList.add('puzzle-mode');
   showView('game');
@@ -3080,6 +3105,7 @@ async function openThreat(gameId?: string) {
   if (!task) return exitThreat(true);
   if (review) exitReview();
   if (pz) exitPuzzle();
+  if (fin) exitFinish();
   th = { task, gameId, step: 'mark', marks: new Set(), marked: null, busy: false, shown: null, result: null, recorded: false, more: false, fresh: [] };
   document.body.classList.add('puzzle-mode');
   showView('game');
@@ -3251,6 +3277,330 @@ $('th-alt').addEventListener('click', async () => {
   t.step = 'played';
   await recordThreatView(t, false);
   if (th === t) render();
+});
+
+// --- Entrenador de remate ------------------------------------------------------------
+
+/** Pausa mínima antes de la jugada del rival, para que se vea la tuya. */
+const REPLY_MS = 400;
+/** Si el motor no contesta en este tiempo, se da por fallado. */
+const ENGINE_WAIT_MS = 15_000;
+const ENGINE_FAIL = 'El motor no ha respondido. He deshecho tu jugada: prueba otra vez. Si sigue igual, cierra la app y ábrela de nuevo.';
+
+interface FinishView {
+  task: FinishTask;
+  /** Solo la de esta partida (desde su resumen). */
+  gameId?: string;
+  /** La partida entera: la repetición necesita la historia. */
+  chess: Chess;
+  /** Comprobando tu jugada, pensando la del rival o buscando la pista. */
+  busy: boolean;
+  /** Cómo ha acabado; null mientras se juega. 'accepted' es darla por buena. */
+  end: FinishEnd | 'accepted' | null;
+  /** Respuesta que castiga tu jugada, sin hacerla (flecha). */
+  threat?: string;
+  msg: string;
+  hintSq: string | null;
+  hinted: boolean;
+  /** Veces que volviste atrás. */
+  backs: number;
+  /** Tus jugadas seguidas desde la última vuelta atrás. */
+  streak: number;
+  /** Paradas seguidas en el mismo punto. */
+  stops: Stops | null;
+  /** Elegiste seguir hasta el mate: no se vuelve a ofrecer. */
+  keepOn: boolean;
+  /** Quedan más después de esta. */
+  more: boolean;
+}
+
+let fin: FinishView | null = null;
+
+const finishGames = async (gameId?: string) => finishTasks((await allGames()).filter((g) => !gameId || g.id === gameId));
+
+/** El botón del resumen: rematar lo de esa partida. */
+function finishButton(rec: GameRecord): HTMLElement | null {
+  if (!pendingFinish(finishTasks([rec]), [], loadFinish()).length) return null;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'dc-link sm-threats';
+  b.textContent = 'Se te escapó la ventaja · Rematarla ›';
+  b.onclick = () => {
+    el.dlgSummary.close();
+    void openFinish(rec.id);
+  };
+  return b;
+}
+
+async function openFinish(gameId?: string) {
+  const own = await finishGames(gameId).catch(() => []);
+  const state = loadFinish();
+  const task = gameId ? pendingFinish(own, [], state)[0] : nextFinish(own, state);
+  if (!task) return exitFinish(true);
+  if (review) exitReview();
+  if (pz) exitPuzzle();
+  if (th) exitThreat();
+  fin = {
+    task, gameId, chess: new Chess(task.fen), busy: false, end: null, msg: '', hintSq: null, hinted: false,
+    backs: 0, streak: 0, stops: null, keepOn: false, more: false,
+  };
+  document.body.classList.add('puzzle-mode');
+  showView('game');
+}
+
+function exitFinish(home = false) {
+  fin = null;
+  $('finish-bar').hidden = true;
+  document.body.classList.remove('puzzle-mode');
+  if (home) showView('home');
+}
+
+/** ¿Se ofrece darla por buena? Solo en posiciones largas y sin fallos recientes. */
+function finishOffer(f: FinishView) {
+  const pieces = f.task.fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
+  return !f.end && !f.busy && !f.keepOn && pieces > CONTROL_PIECES && f.streak >= CONTROL_MOVES;
+}
+
+function renderFinish() {
+  const f = fin!;
+  const { task, chess: c, end } = f;
+  $('finish-bar').hidden = false;
+  const last = c.history({ verbose: true }).at(-1);
+  const lastUci = last ? last.from + last.to : task.last;
+  const playing = !end && !f.busy;
+  const rivalKing = c.findPiece({ type: 'k', color: task.me === 'w' ? 'b' : 'w' })[0];
+  const stale = end === 'stalemate' && c.turn() !== task.me ? noEscape(c.fen()) : null;
+  board.render({
+    squares: boardSquares(c),
+    orientation: task.me,
+    lastMove: lastUci ? [lastUci.slice(0, 2), lastUci.slice(2, 4)] : undefined,
+    check: checkSquare(c),
+    movable: playing && c.turn() === task.me ? puzzleMovable(c) : null,
+    badge: f.hintSq && playing ? { square: f.hintSq, symbol: '!', kind: 'hint' } : undefined,
+    rings: stale ? [{ square: rivalKing, kind: 'bad' }] : [],
+    crosses: stale?.squares,
+    arrows: f.threat ? [{ from: f.threat.slice(0, 2), to: f.threat.slice(2, 4), kind: 'bad' }] : [],
+  });
+
+  const won = end === 'mate' || end === 'accepted';
+  const moves = myMoves(c.history().length);
+  $('fn-kicker').textContent = task.name
+    ? `Final básico · ${task.name}`
+    : `Rematar · ${new Date(task.date!).toLocaleDateString('es', { day: 'numeric', month: 'short' })} contra ${task.rival}`;
+  $('fn-title').textContent =
+    end === 'mate' ? '¡Jaque mate!'
+    : end === 'accepted' ? 'Dada por buena'
+    : end ? 'Para un momento'
+    : c.turn() !== task.me ? 'El rival piensa…'
+    : 'Te toca: busca el mate';
+  $('fn-sub').textContent = won
+    ? `${end === 'mate' ? 'Lo diste en' : 'Llevabas'} ${moves} ${moves === 1 ? 'jugada' : 'jugadas'} y ${
+        f.backs ? `volviste atrás ${f.backs} ${f.backs === 1 ? 'vez' : 'veces'}` : 'no volviste atrás ninguna vez'
+      }.`
+    : end
+      ? ''
+      : `Juegan ${sideName(task.me)}.${task.name ? '' : ' Tenías una ventaja clara: remátala.'}`;
+  // Con la oferta en pantalla sobra: así los botones caben en un teléfono pequeño.
+  $('fn-sub').hidden = !$('fn-sub').textContent || finishOffer(f);
+  const msg = $('fn-msg');
+  msg.hidden = !f.msg;
+  msg.textContent = f.msg;
+  msg.className = `pz-msg ${won ? 'ok' : end ? 'bad' : ''}`;
+  const played = $('fn-played');
+  played.hidden = !won || !task.playedSan;
+  played.textContent = `En la partida jugaste ${task.playedSan}.`;
+
+  $('fn-offer').hidden = !finishOffer(f);
+  const main = $<HTMLButtonElement>('fn-main');
+  const alt = $<HTMLButtonElement>('fn-alt');
+  alt.hidden = won;
+  alt.textContent = 'Dejarlo';
+  alt.disabled = false;
+  $('fn-further').hidden = !end || won || !canBackFurther(f.stops);
+  main.textContent = won ? (f.more ? 'Siguiente' : 'Listo') : end ? 'Volver a antes de esa jugada' : 'Pista';
+  main.className = !end ? 'ghost' : '';
+  main.disabled = !end && f.busy;
+}
+
+/** El motor con límite de tiempo: nunca deja el entrenador bloqueado. */
+async function finishAnalyse(fen: string) {
+  let timer = 0;
+  const late = new Promise<never>((_, reject) => (timer = window.setTimeout(reject, ENGINE_WAIT_MS)));
+  try {
+    return await Promise.race([engine.analyse(fen), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Termina bien: apunta la posición. */
+async function finishDone(f: FinishView, end: 'mate' | 'accepted') {
+  f.end = end;
+  const clean = !f.backs && !f.hinted;
+  f.msg = !clean ? 'Bien. Volverá a salir en unos días para que la hagas sin ayuda.'
+    : end === 'mate' ? '¡Muy bien! La has rematado sin ayuda.'
+    : '¡Muy bien! Sin fallos y sin pistas.';
+  saveFinish(recordFinish(loadFinish(), f.task.id, clean));
+  play('win');
+  f.more = pendingFinish(await finishGames(f.gameId).catch(() => []), f.gameId ? [] : BASICS, loadFinish()).length > 0;
+  if (fin === f) render();
+}
+
+/** Se para: `reply` es la jugada del rival que lo enseña. */
+function finishStop(f: FinishView, end: FinishEnd, mine: string, reply: string) {
+  f.end = end;
+  f.busy = false;
+  f.stops = noteStop(f.stops, f.chess.history().length, f.chess.turn() === f.task.me);
+  const why =
+    end === 'stalemate' ? stalemateText(f.chess.fen())
+    : end === 'repetition' ? 'La misma posición ha salido tres veces. Son tablas.'
+    : end === 'fifty' ? 'Van 50 jugadas sin comer nada ni mover un peón. Son tablas.'
+    : end === 'insufficient' ? 'Ya no queda material para dar mate. Son tablas.'
+    : 'Se te ha escapado la ventaja.';
+  f.msg = [`✖ ${mine}.`, why, reply].filter(Boolean).join(' ');
+  play('lose');
+  render();
+}
+
+async function finishMove(from: string, to: string) {
+  const f = fin;
+  if (!f || f.busy || f.end || f.chess.turn() !== f.task.me) return render();
+  const c = f.chess;
+  let promotion: string | undefined;
+  if (c.moves({ verbose: true }).some((m) => m.from === from && m.to === to && m.promotion)) {
+    // Se pregunta: coronar dama a veces ahoga.
+    f.busy = true;
+    el.dlgPromo.classList.remove('rot');
+    promotion = await askPromotion(f.task.me);
+    if (fin !== f) return;
+    f.busy = false;
+    if (!promotion) return render();
+  }
+  let san: string;
+  try {
+    san = c.move({ from, to, promotion }).san;
+  } catch {
+    return render();
+  }
+  play(c.inCheck() ? 'check' : 'move');
+  if (finishOffer(f)) f.keepOn = true; // mover es seguir
+  f.streak++;
+  f.hintSq = null;
+  f.msg = '';
+  f.busy = true;
+  render();
+  const started = Date.now();
+  let found: Awaited<ReturnType<Engine['analyse']>> | undefined;
+  if (!c.isGameOver()) {
+    try {
+      found = await finishAnalyse(c.fen());
+      if (fin !== f) return;
+      if (!found.score) throw new Error('sin evaluación');
+    } catch {
+      if (fin !== f) return;
+      c.undo();
+      f.streak--;
+      f.busy = false;
+      f.msg = ENGINE_FAIL;
+      return render();
+    }
+  }
+  const verdict = judgeFinish(c, found?.score);
+  if (verdict === 'mate') {
+    f.busy = false;
+    return void finishDone(f, 'mate');
+  }
+  const uci = found?.bestUci ?? '';
+  const next = { from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] };
+  if (verdict) {
+    // La respuesta se enseña con una flecha, sin hacerla.
+    let reply = '';
+    if (verdict === 'lost') {
+      try {
+        const r = new Chess(c.fen()).move(next);
+        f.threat = uci;
+        reply = replyText(r.san, r.captured);
+      } catch {
+        // Sin respuesta del motor que enseñar.
+      }
+    }
+    return finishStop(f, verdict, san, reply);
+  }
+  await sleep(Math.max(0, REPLY_MS - (Date.now() - started)));
+  if (fin !== f) return;
+  let r;
+  try {
+    r = c.move(next);
+  } catch {
+    c.undo();
+    f.streak--;
+    f.busy = false;
+    f.msg = ENGINE_FAIL;
+    return render();
+  }
+  play(c.inCheck() ? 'check' : 'move');
+  // Su respuesta puede cerrar la partida (repetición, 50 jugadas o te come la última pieza).
+  const after = c.isCheckmate() ? 'lost' : drawnBy(c);
+  if (after) return finishStop(f, after, san, replyText(r.san, r.captured));
+  f.busy = false;
+  f.msg = `Jugaste ${san}. ${replyText(r.san, r.captured)}`;
+  render();
+}
+
+/** Deshace tu jugada y, si la hubo, la respuesta; con `further`, también la anterior. */
+function finishBack(f: FinishView, further = false) {
+  for (let n = undoPlies(f.chess.turn() === f.task.me, further); n > 0; n--) f.chess.undo();
+  if (further) f.stops = null; // en el punto nuevo se cuenta de cero
+  f.end = null;
+  f.threat = undefined;
+  f.msg = '';
+  f.backs++;
+  f.streak = 0;
+  render();
+}
+
+async function finishHint(f: FinishView) {
+  f.busy = true;
+  f.msg = '';
+  render();
+  const found = await finishAnalyse(f.chess.fen()).catch(() => undefined);
+  if (fin !== f) return;
+  f.busy = false;
+  const sq = found?.bestUci.slice(0, 2);
+  if (sq && f.chess.get(sq as never)) {
+    f.hintSq = sq;
+    f.hinted = true;
+    f.msg = 'Pista: mueve la pieza marcada.';
+  } else f.msg = 'El motor no ha respondido. Prueba otra vez.';
+  render();
+}
+
+$('dc-finish').addEventListener('click', () => void openFinish());
+$('fn-main').addEventListener('click', () => {
+  const f = fin;
+  if (!f) return;
+  if (f.end === 'mate' || f.end === 'accepted') {
+    if (f.more) void openFinish(f.gameId);
+    else exitFinish(true);
+  } else if (f.end) finishBack(f);
+  else if (!f.busy) void finishHint(f);
+});
+$('fn-alt').addEventListener('click', () => {
+  if (!fin) return;
+  // Dejarlo: cuenta como no dominada y vuelve dentro de unos días.
+  saveFinish(recordFinish(loadFinish(), fin.task.id, false));
+  exitFinish(true);
+});
+$('fn-further').addEventListener('click', () => {
+  if (fin?.end && canBackFurther(fin.stops)) finishBack(fin, true);
+});
+$('fn-keep').addEventListener('click', () => {
+  if (!fin) return;
+  fin.keepOn = true;
+  render();
+});
+$('fn-accept').addEventListener('click', () => {
+  if (fin && finishOffer(fin)) void finishDone(fin, 'accepted');
 });
 
 // --- Arranque ----------------------------------------------------------------

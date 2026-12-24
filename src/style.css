@@ -624,6 +624,12 @@ body:has(.update-bar:not([hidden])) .home { padding-bottom: calc(11rem + env(saf
 .dc-go.done small { color: var(--muted); }
 .dc-link { background: none; color: var(--accent); font-weight: 600; font-size: 0.85rem; padding: 0.2rem 0; min-height: 32px; text-align: left; }
 .dc-link[hidden] { display: none; }
+/* Entrenar: los botones que haya se reparten el ancho. */
+.dc-train { display: flex; gap: 0.4rem; }
+.dc-tool { flex: 1 1 0; min-width: 0; min-height: 66px; padding: 0.45rem 0.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; font-size: 0.75rem; line-height: 1.2; }
+.dc-tool[hidden] { display: none; }
+.dc-tool b { font-size: 1.25rem; color: var(--accent); }
+.dc-tool b:empty { display: none; }
 
 /* Pantalla del problema: el panel de la partida se cambia por el del reto. */
 .puzzle-mode .pbar, .puzzle-mode .status-row, .puzzle-mode #meta, .puzzle-mode #net-bar,
@@ -665,6 +671,14 @@ body:has(.update-bar:not([hidden])) .home { padding-bottom: calc(11rem + env(saf
 .pz-msg.ok { background: #17352d; color: #c4efe1; }
 .pz-msg.mid { background: #3a2f1b; color: #f3dcb8; }
 .sm-threats { display: block; }
+
+/* Entrenador de remate: la X de las casillas sin salida. */
+.cross path { fill: none; stroke: #a52a1a; stroke-width: 9; stroke-linecap: round; }
+.cross .edge { stroke: #fff; stroke-width: 17; }
+.fn-offer { display: flex; flex-direction: column; gap: 0.5rem; }
+/* Con «Volver más atrás» son tres botones: caben en una fila en un teléfono pequeño. */
+.actions:has(#fn-further:not([hidden])) button { min-width: 0; padding: 0.5rem 0.25rem; font-size: 0.8rem; line-height: 1.25; }
+.actions:has(#fn-further:not([hidden])) #fn-alt { flex: 0 0 auto; padding-inline: 0.6rem; }
 .fr-daily { color: #5dcaa5; white-space: nowrap; }
 
 /* Llama de racha del reto junto a un nombre */

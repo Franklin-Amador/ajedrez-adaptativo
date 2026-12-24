@@ -26,6 +26,8 @@ export interface BoardState {
   movable: Map<string, string[]> | null;
   /** Aros sobre casillas (entrenador de amenazas). */
   rings?: { square: string; kind: MarkKind }[];
+  /** Equis sobre casillas: el rey no puede ir (entrenador de remate). */
+  crosses?: string[];
   /** Flechas de una casilla a otra. */
   arrows?: { from: string; to: string; kind: MarkKind }[];
   /** Si está, tocar una casilla la señala en vez de mover. */
@@ -212,6 +214,11 @@ export class Board {
     const s = this.state!;
     const center = (sq: string) => this.xy(sq, s.orientation).map((v) => v + 50);
     let html = '';
+    for (const square of s.crosses ?? []) {
+      const [x, y] = center(square);
+      const d = `M${x - 24} ${y - 24}l48 48M${x + 24} ${y - 24}l-48 48`;
+      html += `<g class="cross"><path class="edge" d="${d}"/><path d="${d}"/></g>`;
+    }
     for (const { square, kind } of s.rings ?? []) {
       const [x, y] = center(square);
       html += `<g class="ring ${kind}"><circle class="edge" cx="${x}" cy="${y}" r="43"/><circle cx="${x}" cy="${y}" r="43"/></g>`;

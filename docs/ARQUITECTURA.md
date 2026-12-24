@@ -372,6 +372,37 @@ el dispositivo y sin conexión.
   partidas. Para saberlo, comparar la pérdida con piezas en peligro (222 cp el
   2026-12-21) en partidas nuevas.
 
+## Entrenador de remate (2026-12-23)
+
+`src/finish.ts` (lógica) y la sección del mismo nombre en `src/main.ts`. Todo en
+el dispositivo y sin conexión. Se juega la posición hasta el mate contra
+Stockfish.
+
+- **Qué posiciones salen.** De tus 60 partidas más recientes (sin 960 ni las de
+  dos en un teléfono), como mucho una por partida: la última jugada tuya en la que
+  tenías 80 % o más (curva de lichess, `lichessPct`; `winPct` es demasiado plana)
+  y bajaste 15 puntos, o era la última y acabó en tablas o la perdiste por tiempo.
+  El contador de 50 jugadas de la FEN se pone a cero.
+- **Finales básicos.** `BASICS`, 16 de reserva porque tus partidas dan pocas
+  posiciones. Comprobados con Stockfish como ganados y sin mate en 1; jugados
+  motor contra motor con el análisis de la app, todos acaban en mate sin bajar
+  del 65 %.
+- **Juicio.** Se para si haces tablas o si quedas por debajo de 65 %; se vuelve a
+  antes de esa jugada. Perder un mate forzado y seguir ganando no es fallo. El
+  juicio y la respuesta del rival salen de la misma llamada `engine.analyse`.
+  Hay una sola instancia de `Chess` por posición: la repetición necesita la historia.
+- **Sin callejón sin salida.** Como el juicio es sobre la posición, puede que desde un
+  punto ninguna jugada pase el 65 %: a la segunda parada seguida ahí se ofrece
+  «Volver más atrás» (deshace también tu jugada anterior), nunca más allá del inicio.
+- **Posiciones largas.** Con más de 10 piezas al empezar, tras 10 jugadas
+  seguidas sin fallo se puede dar por buena.
+- **Repetición.** Dominada si acabas sin volver atrás ni pedir pista; si no,
+  vuelve a los 3 días. Con todos los básicos dominados, vuelven a empezar. Si hoy
+  no toca ninguna, el botón adelanta el básico que antes iba a volver. Progreso
+  en `localStorage` (`ajedrez.finish`), sin sincronizar.
+- *Límite conocido*: el juicio es con profundidad 11; en finales muy largos puede
+  no ver a tiempo que una jugada es mala.
+
 ## Seguridad (repaso del 2026-12-22)
 
 - **Salas**: una acción solo se guarda si cambió la sala (`changed`); si no, se

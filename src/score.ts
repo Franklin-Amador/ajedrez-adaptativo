@@ -66,7 +66,7 @@ export function winDrop(m: MoveRecord): number | undefined {
  * calibrada para su propia curva de probabilidad, así que aquí se usa esa
  * curva y no la más plana de la clasificación.
  */
-const lichessPct = (sc: Score, color: Color) => 100 / (1 + Math.exp(-0.00368208 * cpFor(sc, color)));
+export const lichessPct = (sc: Score, color: Color) => 100 / (1 + Math.exp(-0.00368208 * cpFor(sc, color)));
 
 export function moveAccuracy(m: MoveRecord): number | undefined {
   if (!m.evalBefore || !m.evalAfter) return undefined;
