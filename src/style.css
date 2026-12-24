@@ -781,16 +781,222 @@ body:has(.update-bar:not([hidden])) .home { padding-bottom: calc(11rem + env(saf
   .moves { flex: none; }
   .toggle { font-size: 0.85rem; }
 }
-/* Ordenador y tableta tumbada: el inicio usa el ancho en dos columnas. */
+/* --- Historial: filtro, filas y estrella ------------------------------------ */
+.mesa-head, .mesa-board, .mesa-ai, .latest, .game-detail, .side-brand, .side-me { display: none; }
+.hist-col { display: contents; }
+.hist-col > .meta { margin: -0.5rem 0 0; }
+.hist-filter { display: flex; gap: 0.35rem; background: #0d1214; padding: 0.25rem; border-radius: 14px; }
+.hist-filter button { flex: 1; background: none; box-shadow: none; color: var(--muted); border-radius: 10px; }
+.hist-filter button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.game-item { display: flex; align-items: center; gap: 0.25rem; }
+.game-row {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: 6rem minmax(0, 1fr); grid-template-areas: 'res rival' 'res meta';
+  align-items: center; column-gap: 0.6rem; line-height: 1.35; padding: 0.5rem 0;
+}
+.res { grid-area: res; justify-self: stretch; text-align: center; border-radius: 7px; padding: 0.15rem 0.25rem; font-size: 0.78rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; background: var(--surface-2); color: var(--muted); }
+.res.won { background: #17352d; color: #5dcaa5; }
+.res.lost { background: #3a2420; color: #e88c7d; }
+.res.draw { background: #3a2f1b; color: #e9c681; }
+.gr-rival { grid-area: rival; font-weight: 600; font-size: 0.95rem; overflow-wrap: anywhere; }
+.gr-meta, .gr-moves { color: var(--muted); font-size: 0.82rem; }
+.gr-sub { grid-area: meta; display: flex; flex-wrap: wrap; column-gap: 0.3rem; }
+.gr-moves { white-space: nowrap; }
+.gr-moves::before { content: '· '; }
+.gr-moves::after { content: ' jug.'; }
+.star { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 10px; background: none; color: var(--muted); }
+.star svg { width: 100%; height: 100%; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.star[aria-pressed="true"] { color: var(--accent); }
+.star[aria-pressed="true"] svg { fill: currentColor; }
+.star-gap { flex: none; width: 44px; }
+.tabpage .game-list li.game-empty { display: block; color: var(--muted); padding: 0.75rem 0; line-height: 1.4; border: 0; }
+.sum-head { display: flex; align-items: center; gap: 0.5rem; }
+.sum-head h2 { flex: 1; min-width: 0; }
+
+/* --- PC ---------------------------------------------------------------------
+   La misma consulta que src/wide.ts. Las secciones pasan a una barra a la
+   izquierda; `side-full` (JS) dice si caben sus nombres. */
 @media (min-width: 900px) and (min-height: 501px) {
-  .home { width: min(100%, 62rem); }
-  #tp-history, #tp-friends { width: min(100%, 42rem); margin: 0 auto; }
-  #tp-play:not([hidden]), #pf-me { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: stretch; }
-  #tp-play > *, #pf-me > * { grid-column: 1 / -1; min-width: 0; }
-  #tp-play > .daily-card { grid-column: 1; justify-content: space-between; }
-  #tp-play > .play-grid { grid-column: 2; }
+  body { --side: 84px; --pw: clamp(300px, calc(100vw - 680px), 432px); }
+  body.side-full { --side: 232px; }
+
+  /* Barra lateral: la misma de pestañas, puesta en vertical. */
+  .tabbar {
+    top: 0; bottom: 0; left: 0; right: auto; margin: 0; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 6px;
+    padding: 80px 8px; background: #182226; border: 0; border-right: 1px solid var(--line); border-radius: 0; box-shadow: none; backdrop-filter: none;
+  }
+  .tb { flex: 0 0 auto; width: 100%; max-width: none; border-radius: 12px; }
+  .tb[aria-selected="true"] { background: #e0a45824; }
+  .tb[aria-selected="true"] .tb-icon { background: none; }
+  .tb .count-badge { left: calc(50% + 0.6rem); }
+  .side-full .tabbar { padding: 92px 14px; }
+  .side-full .tb { flex-direction: row; justify-content: flex-start; gap: 12px; font-size: 1rem; padding: 6px 10px; }
+  .side-full .tb .count-badge { position: static; margin-left: auto; }
+  .side-brand { position: fixed; z-index: 6; top: 18px; left: 0; width: var(--side); display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .side-brand img { border-radius: 12px; }
+  .side-brand p, .side-me p { display: none; margin: 0; }
+  .side-full .side-brand { justify-content: flex-start; padding-left: 14px; }
+  .side-full .side-brand p { display: block; font-weight: 700; font-size: 1.1rem; line-height: 1.2; }
+  .side-brand span { display: block; color: var(--accent); font-weight: 500; }
+  .side-me { position: fixed; z-index: 6; bottom: 10px; left: 8px; width: calc(var(--side) - 16px); display: flex; align-items: center; justify-content: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); cursor: pointer; }
+  #side-me-av { width: 42px; height: 42px; flex: none; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px var(--accent); background: var(--sq-dark); }
+  #side-me-av svg { width: 100%; height: 100%; display: block; }
+  .side-full .side-me { justify-content: flex-start; padding-left: 6px; }
+  .side-full .side-me p { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .side-me small { color: var(--muted); font-size: 0.78rem; }
+
+  .view-home .home { width: auto; margin: 0 0 0 var(--side); padding: 24px; }
+  body:has(.update-bar:not([hidden])).view-home .home { padding-bottom: 24px; }
+  /* El título sigue para los lectores de pantalla; a la vista está en la barra. */
+  .home-hero { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+  #home-me { display: none; }
+  #tp-friends { width: min(100%, 42rem); margin: 0 auto; }
+  #tp-me { width: min(100%, 62rem); margin: 0 auto; }
+  #pf-me { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: stretch; }
+  #pf-me > * { grid-column: 1 / -1; min-width: 0; }
   #pf-me > #pf-card { grid-column: 1; grid-row: 1; }
   #pf-me > #pf-stats { grid-column: 1; grid-row: 2; align-self: start; }
   #pf-me > .home-menu { grid-column: 2; grid-row: 1 / 3; justify-content: space-between; }
   #pf-me > .home-menu .menu-item { flex: 1; }
+
+  /* Jugar: «La mesa». El tablero y lo suyo van colocados a la izquierda; el
+     resto baja en columna a su derecha. */
+  #tp-play:not([hidden]) {
+    --b: clamp(260px, min(100dvh - 212px, 100vw - var(--side) - 372px), 1100px);
+    --foot: calc(80px + var(--b));
+    --go: min(230px, var(--b) * 0.45);
+    position: relative; display: flex; flex-direction: column; gap: 12px;
+    width: min(100%, calc(var(--b) + 644px)); margin: 0 auto; padding-left: calc(var(--b) + 24px);
+    height: calc(100dvh - 48px); min-height: 460px;
+  }
+  body:has(.update-bar:not([hidden])) #tp-play:not([hidden]) { padding-bottom: 72px; }
+  #tp-play::after {
+    content: ''; position: absolute; left: 0; top: var(--foot); width: var(--b); height: 84px;
+    background: var(--card); box-shadow: var(--card-shadow); border: 1px solid var(--line); border-radius: 16px;
+  }
+  #tp-play > .mesa-head { position: absolute; left: 0; top: 0; width: var(--b); height: 56px; display: flex; flex-direction: column; justify-content: flex-end; padding-right: 9.5rem; }
+  .mesa-head p { margin: 0; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
+  .mesa-head h2 { margin: 0; font-size: 1.45rem; line-height: 1.25; }
+  .mesa-head p, .mesa-head h2 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #tp-play > .mesa-board { display: block; position: absolute; left: 0; top: 68px; width: var(--b); height: var(--b); }
+  #tp-play > .daily-card, #tp-play .dc-head { display: contents; }
+  #dc-title { display: none; }
+  #dc-streak { position: absolute; top: 14px; right: calc(100% - var(--b)); }
+  #dc-week { position: absolute; z-index: 1; left: 16px; top: var(--foot); height: 84px; width: calc(var(--b) - var(--go) - 40px); align-items: center; gap: 2px; }
+  .mesa-head ~ .daily-card .day i { width: min(30px, var(--b) * 0.055); height: min(30px, var(--b) * 0.055); }
+
+  /* La acción de debajo del tablero, según lo que se esté viendo. */
+  #tp-play[data-mesa="daily"] #dc-go, #tp-play[data-mesa="done"] #dc-go,
+  #tp-play[data-mesa="game"] > #m-continue, #tp-play[data-mesa="offline"] > #mesa-ai {
+    position: absolute; z-index: 1; right: calc(100% - var(--b) + 14px); top: calc(var(--foot) + 14px);
+    width: var(--go); height: 56px; min-height: 0; padding: 0.3rem 0.8rem; border-radius: 14px;
+  }
+  #tp-play[data-mesa="offline"] > #mesa-ai { display: block; }
+  #tp-play[data-mesa="offline"] #dc-go { display: none; }
+  #tp-play > #m-continue:not([hidden]) { background: var(--primary); color: #1b1410; }
+  #m-continue .menu-icon { display: none; }
+  #m-continue .menu-text { overflow: hidden; }
+  #m-continue small { color: #4a3415; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dc-go-text { min-width: 0; }
+  #tp-play .dc-go-text strong, #m-continue strong { font-size: clamp(13px, var(--b) * 0.028, 16px); }
+  .dc-go-text small, .dc-go-text strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  /* Columna derecha. */
+  #tp-play > #m-offline { order: 1; }
+  #tp-play #dc-go { order: 2; flex: none; }
+  #tp-play #dc-today { order: 2; flex: none; }
+  #tp-play > .play-grid { order: 3; flex: none; gap: 12px; }
+  .play-grid .play-card { min-height: clamp(136px, 20dvh, 196px); }
+  #tp-play .dc-train { order: 4; flex: none; gap: 8px; }
+  .dc-tool { min-height: 72px; }
+  #tp-play > #m-install { order: 5; flex: none; }
+  #tp-play > .latest { order: 6; }
+  #tp-play > .home-foot { order: 7; font-size: 0.72rem; margin: -6px 0 -10px; }
+  .latest {
+    display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 130px; padding: 12px 16px;
+    background: var(--card); box-shadow: var(--card-shadow); border: 1px solid var(--line); border-radius: 20px;
+  }
+  .latest-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .tabpage .latest-head h3 { margin: 0; }
+  .latest-list { flex: 1; min-height: 0; overflow: hidden; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+  .latest-list li { flex: 1 0 auto; max-height: 96px; display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
+  .latest-list li[hidden] { display: none; }
+  .latest-list li.game-empty { display: block; flex: none; color: var(--muted); padding-top: 0.75rem; line-height: 1.4; }
+  .latest-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 6px 0; background: none; color: var(--text); font-weight: 400; text-align: left; }
+  .latest-art { width: 64px; height: 64px; flex: none; border-radius: 4px; overflow: hidden; }
+  .latest-art svg { width: 100%; height: 100%; display: block; }
+  .latest-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .latest-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .latest-line .res { flex: none; max-width: 9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .latest-line strong, .latest-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .latest-text small { color: var(--muted); font-size: 0.8rem; }
+  .latest { container-type: inline-size; }
+  /* Columna estrecha: el rival pasa debajo del resultado en vez de cortarse. */
+  @container (max-width: 400px) {
+    .latest-row { gap: 8px; }
+    .latest-art { width: 48px; height: 48px; }
+    .latest-line { flex-wrap: wrap; gap: 2px 8px; }
+    .latest-line strong, .latest-text small { white-space: normal; }
+  }
+
+  /* Historial: la lista a la izquierda y la partida elegida a la derecha. */
+  #tp-history:not([hidden]) {
+    display: grid; grid-template-columns: clamp(340px, 34vw, 560px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 24px;
+    width: min(100%, 1500px); margin: 0 auto; height: calc(100dvh - 48px); min-height: 460px;
+  }
+  .hist-col, .game-detail {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px;
+    background: var(--card); box-shadow: var(--card-shadow); border: 1px solid var(--line); border-radius: 20px;
+  }
+  .hist-col { gap: 10px; overflow-y: auto; container-type: inline-size; }
+  .hist-col > * { flex: none; }
+  .hist-col > .meta { margin: -0.5rem 0 0; }
+  .hist-col > .game-list { flex: 1 1 0; min-height: 150px; overflow-y: auto; }
+  .hist-col > .more-stats[open] { flex: 1 1 0; min-height: 45%; overflow-y: auto; }
+  .hist-col .actions button { font-size: 0.85rem; padding: 0.5rem; }
+  .game-row { grid-template-columns: 6.2rem minmax(0, 1fr) auto; grid-template-areas: 'res rival moves' 'res meta moves'; padding: 0.55rem 0.6rem; border-radius: 12px; }
+  .game-row[aria-current="true"] { background: #e0a4581f; box-shadow: inset 3px 0 0 var(--accent); }
+  .gr-rival { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .gr-sub { display: contents; }
+  .gr-meta { grid-area: meta; }
+  .gr-moves { grid-area: moves; }
+  .gr-moves::before { content: none; }
+  .gr-moves::after { content: ' jugadas'; }
+  .gr-moves[data-one]::after { content: ' jugada'; }
+  /* Columna estrecha: las jugadas van con la fecha, como en el móvil. */
+  @container (max-width: 440px) {
+    .game-row { grid-template-columns: 6rem minmax(0, 1fr); grid-template-areas: 'res rival' 'res meta'; }
+    .gr-sub { display: flex; }
+    .gr-moves::before { content: '· '; }
+    .gr-moves::after, .gr-moves[data-one]::after { content: ' jug.'; }
+  }
+  .game-detail { gap: 12px; }
+  .gd-head { display: flex; align-items: flex-start; gap: 0.5rem; }
+  .gd-titles { flex: 1; min-width: 0; }
+  .tabpage .gd-head h3 { margin: 0; font-size: 1.4rem; color: var(--text); text-transform: none; letter-spacing: 0; }
+  .gd-head p { margin: 0; }
+  .gd-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+  .gd-tiles dt { color: var(--muted); font-size: 0.8rem; }
+  .gd-tiles dd { margin: 0; font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .gd-frame { flex: 1; min-height: 0; container-type: size; display: flex; align-items: center; justify-content: center; }
+  .gd-board { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
+  .game-detail .actions button { flex: 1; }
+  .gd-empty { margin: auto; color: var(--muted); text-align: center; }
+
+  /* Partida, repaso, reto y entrenadores. Dos en un dispositivo queda como estaba. */
+  .view-game:not(.local-mode) .topbar { display: none; }
+  .view-game:not(.local-mode) .tabbar { display: flex; }
+  .view-game.local-mode :is(.side-brand, .side-me) { display: none; }
+  .view-game:not(.local-mode) .layout { margin-left: var(--side); padding: 20px 16px; gap: 24px; align-items: center; height: 100dvh; min-height: 480px; }
+  .view-game:not(.local-mode) .board-col { width: min(calc(100dvh - 136px), calc(100vw - var(--side) - var(--pw) - 56px)); max-width: none; }
+  .view-game.puzzle-mode:not(.local-mode) .board-col { padding: 48px 0; }
+  .view-game:not(.local-mode) .panel { width: var(--pw); align-self: stretch; min-height: 0; max-height: none; overflow-y: auto; }
+  .view-game:not(.local-mode) .panel > * { flex-shrink: 0; }
+  .view-game:not(.local-mode) .panel > .moves { flex: 1 1 0; min-height: 6rem; }
+
+  .update-bar { left: auto; right: 1rem; bottom: 1rem; transform: none; }
+  .view-home > .invite-toast { bottom: 0.75rem; }
+}
+@media (min-width: 1600px) and (min-height: 501px) { body { --pw: 480px; } }
+@media (min-width: 900px) and (max-width: 1199px) and (min-height: 501px) {
+  .gd-tiles { grid-template-columns: 1fr 1fr; }
 }

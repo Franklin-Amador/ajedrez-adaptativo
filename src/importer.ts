@@ -20,6 +20,8 @@ export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 export interface ImportParse {
   games: GameRecord[];
   invalid: number;
+  /** Ids marcados como favoritos, de entre las partidas del archivo. */
+  favorites: string[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -149,7 +151,7 @@ export function sanitizeGame(raw: unknown): GameRecord | null {
   return game;
 }
 
-/** Lee el texto de un archivo exportado (`{ games: [...] }` o una lista). */
+/** Lee el texto de un archivo exportado (`{ games: [...], favorites?: [...] }` o una lista). */
 export function parseImport(text: string): ImportParse {
   let data: unknown;
   try {
@@ -170,5 +172,6 @@ export function parseImport(text: string): ImportParse {
       games.push(g);
     }
   }
-  return { games, invalid };
+  const marked = new Set(isObj(data) && Array.isArray(data.favorites) ? data.favorites : []);
+  return { games, invalid, favorites: games.filter((g) => marked.has(g.id)).map((g) => g.id) };
 }

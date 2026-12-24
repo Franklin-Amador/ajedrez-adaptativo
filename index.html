@@ -13,6 +13,12 @@
   <body class="view-home">
     <section id="home" class="home" aria-label="Inicio">
       <div id="tp-play" class="tabpage" role="tabpanel" aria-labelledby="tb-play">
+        <div id="mesa-head" class="mesa-head">
+          <p id="mesa-kicker"></p>
+          <h2 id="mesa-title"></h2>
+        </div>
+        <div id="mesa-board" class="mesa-board"></div>
+        <button id="mesa-ai" class="mesa-ai" type="button">Jugar contra la IA</button>
         <div class="home-hero">
           <img src="./icons/icon.svg" alt="" class="home-logo" width="56" height="56" />
           <h1 id="home-title">Ajedrez <span>Adaptativo</span></h1>
@@ -57,23 +63,37 @@
           <span class="menu-text"><strong>Instalar la app</strong><small id="m-install-info">Aparece entre tus apps y funciona sin conexión</small></span>
         </button>
         <p id="m-engine" class="home-foot">Cargando motor…</p>
+        <section id="latest" class="latest" aria-labelledby="latest-title">
+          <div class="latest-head">
+            <h3 id="latest-title">Últimas partidas</h3>
+            <button id="latest-all" class="ghost" type="button">Ver historial</button>
+          </div>
+          <ul id="latest-list" class="latest-list"></ul>
+        </section>
       </div>
 
       <div id="tp-history" class="tabpage" role="tabpanel" aria-labelledby="tb-history" hidden>
-        <h2 class="page-title">Historial</h2>
-        <p id="m-stats" class="meta">Aún no hay partidas</p>
-        <ul id="game-list" class="game-list"></ul>
-        <details class="more-stats">
-          <summary>Estadísticas detalladas</summary>
-          <div id="stats"></div>
-        </details>
-        <p id="import-msg" class="import-msg" role="status" hidden></p>
-        <input id="import-file" type="file" accept=".json,application/json" hidden />
-        <div class="actions wrap">
-          <button id="btn-import-json" class="ghost" type="button">Importar JSON</button>
-          <button id="btn-export-json" class="ghost" type="button">Exportar JSON</button>
-          <button id="btn-export-pgn" class="ghost" type="button">Exportar PGN</button>
+        <div class="hist-col">
+          <h2 class="page-title">Historial</h2>
+          <p id="m-stats" class="meta">Aún no hay partidas</p>
+          <div id="hist-filter" class="hist-filter" role="group" aria-label="Qué partidas ver">
+            <button type="button" aria-pressed="true">Todas</button>
+            <button type="button" aria-pressed="false">Favoritas (0)</button>
+          </div>
+          <ul id="game-list" class="game-list"></ul>
+          <details class="more-stats">
+            <summary>Estadísticas detalladas</summary>
+            <div id="stats"></div>
+          </details>
+          <p id="import-msg" class="import-msg" role="status" hidden></p>
+          <input id="import-file" type="file" accept=".json,application/json" hidden />
+          <div class="actions wrap">
+            <button id="btn-import-json" class="ghost" type="button">Importar JSON</button>
+            <button id="btn-export-json" class="ghost" type="button">Exportar JSON</button>
+            <button id="btn-export-pgn" class="ghost" type="button">Exportar PGN</button>
+          </div>
         </div>
+        <section id="game-detail" class="game-detail" aria-label="Partida elegida"></section>
       </div>
 
       <div id="tp-friends" class="tabpage" role="tabpanel" aria-labelledby="tb-friends" hidden>
@@ -144,6 +164,15 @@
         <span class="tb-icon" data-piece="k"></span><span>Tú</span>
       </button>
     </nav>
+
+    <div id="side-brand" class="side-brand" aria-hidden="true">
+      <img src="./icons/icon.svg" alt="" width="42" height="42" />
+      <p>Ajedrez <span>Adaptativo</span></p>
+    </div>
+    <div id="side-me" class="side-me" aria-hidden="true">
+      <span id="side-me-av"></span>
+      <p><strong id="side-me-name">Tú</strong><small id="side-me-sub"></small></p>
+    </div>
 
     <header class="topbar">
       <button id="btn-menu" class="ghost menu-back" type="button" aria-label="Volver al inicio">‹ Inicio</button>
@@ -270,7 +299,7 @@
         <fieldset id="where-field" class="segmented" hidden>
           <legend>Dónde</legend>
           <label><input type="radio" name="where" value="online" checked /><span>En línea</span></label>
-          <label><input type="radio" name="where" value="local" /><span>En este teléfono</span></label>
+          <label><input type="radio" name="where" value="local" /><span id="where-local">En este teléfono</span></label>
         </fieldset>
         <fieldset id="color-field" class="segmented">
           <legend>Juegas con</legend>
@@ -330,7 +359,10 @@
 
     <dialog id="dlg-summary">
       <div class="sheet wide">
-        <h2 id="summary-title">Resumen</h2>
+        <div class="sum-head">
+          <h2 id="summary-title">Resumen</h2>
+          <span id="summary-star"></span>
+        </div>
         <div id="summary-body" class="summary-body"></div>
         <div class="actions">
           <button id="sm-rematch" type="button" hidden>Revancha</button>

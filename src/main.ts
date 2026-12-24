@@ -59,6 +59,10 @@ import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score
 import { computeStats } from './stats';
 import { explainMove, TACTIC_LABEL } from './tactics';
 import { allGames, exportJson, exportPgn, getGame, importGames, saveGame } from './storage';
+import { addFavs } from './favorites';
+import { fitLatest, HistoryList, paintStars, renderLatest, starButton, type ListDeps } from './game-list';
+import { Mesa } from './mesa';
+import { isWide, wideQuery } from './wide';
 import { buildProfile, MIN_PROFILE_MOVES, profileMoves, type PlayerProfile } from './exploit';
 import { MAX_IMPORT_BYTES, parseImport } from './importer';
 import type { Color, GameRecord, MoveRecord } from './types';
@@ -99,7 +103,6 @@ const el = {
   levelOut: $<HTMLOutputElement>('level-out'),
   promo: $('promo-choices'),
   stats: $('stats'),
-  gameList: $<HTMLUListElement>('game-list'),
   resign: $<HTMLButtonElement>('btn-resign'),
   summaryBtn: $<HTMLButtonElement>('btn-summary'),
   showQuality: $<HTMLInputElement>('opt-quality'),
@@ -138,6 +141,114 @@ let orientation: Color = 'w';
 let review: { rec: GameRecord; index: number } | null = null;
 let summaryShownFor: string | null = null;
 let summaryRec: GameRecord | null = null;
+
+/** Todos los tableros en pantalla llevan el tablero y las piezas elegidos. */
+const themedBoards = new Set<Board>([board]);
+let boardTexture: { href: string | null; art: boolean } = { href: null, art: false };
+function styleBoard(b: Board) {
+  themedBoards.add(b);
+  b.setTexture(boardTexture.href, boardTexture.art);
+}
+const dropBoard = (b: Board) => void themedBoards.delete(b);
+function setBoardTexture(href: string | null, art = false) {
+  boardTexture = { href, art };
+  for (const b of themedBoards) b.setTexture(href, art);
+}
+
+// --- Favoritas, historial y el inicio en PC ------------------------------------
+
+const inProgress = (g: GameRecord) => g.id === game?.record.id && !game.isOver;
+
+function favToggled(id: string) {
+  paintStars();
+  historyList.favChanged(id);
+  scheduleSync();
+}
+
+const listDeps: ListDeps = {
+  inProgress,
+  tags: (g) => gameTags(g),
+  resultText: (g) => resultText(g),
+  openSummary: (g) => openSummary(g),
+  review: (g) => {
+    startReview(g, 0);
+    showView('game');
+  },
+  favToggled,
+  styleBoard,
+  dropBoard,
+  boardLayer: () => boardLayer(BOARD_THEMES.find((t) => t.id === applyTheme(themeChoice, unlocked()).board)!, 800, 800, 448),
+};
+
+const historyList = new HistoryList($('game-list'), $('hist-filter'), $('game-detail'), listDeps);
+
+const mesa = new Mesa($('tp-play'), $('mesa-board'), $('mesa-kicker'), $('mesa-title'), {
+  game: () => game,
+  describe: describeOngoing,
+  daily: (day) => dailyPuzzle(day),
+  practice: async (mate) => {
+    const row = nextRow(await loadPracticeRows(), loadPractice(), mate);
+    return row ? fromRow(row) : null;
+  },
+  moveGame: async (from, to) => {
+    showView('game');
+    await onBoardMove(from, to);
+  },
+  moveDaily: async (id, from, to) => {
+    await openDaily();
+    // Si ha cambiado el día, se abre el reto nuevo sin mover nada.
+    if (pz?.ctx.kind === 'daily' && pz.run.puzzle.id === id) await onBoardMove(from, to);
+  },
+  movePractice: async (id, mate, from, to) => {
+    await openPractice(mate);
+    if (pz?.ctx.kind === 'practice' && pz.run.puzzle.id === id) await onBoardMove(from, to);
+  },
+  styleBoard,
+  dropBoard,
+});
+
+function describeOngoing(g: PlayableGame): { title: string; turn: string } {
+  const r = g.record;
+  if (g instanceof LocalGame)
+    return { title: `${localName(r, 'w')} – ${localName(r, 'b')}${gameTags(r)}`, turn: `turno de ${localName(r, g.chess.turn())}` };
+  if (g instanceof OnlineGame) {
+    const rival = g.net.opponentName ?? 'tu rival';
+    const turn = g.waiting
+      ? `esperando rival · sala ${g.net.code}`
+      : !g.net.connected
+        ? 'sin conexión con el servidor'
+        : g.movable()
+          ? 'te toca'
+          : `le toca a ${rival}`;
+    return { title: `Contra ${rival}${gameTags(r)}`, turn };
+  }
+  return { title: `Contra la IA, nivel ${r.aiLevel}${gameTags(r)}`, turn: g.movable() ? 'te toca' : 'la IA está pensando' };
+}
+
+/** El tablero del inicio, si está a la vista (la partida puede cambiar mientras). */
+function syncMesa() {
+  if (isWide() && onHome() && homeTab === 'play') void mesa.update();
+}
+
+/** Lo que el inicio solo tiene en PC: el tablero grande y las últimas partidas. */
+async function renderWide() {
+  if (!isWide()) {
+    mesa.destroy();
+    $('latest-list').replaceChildren();
+    return;
+  }
+  if (!onHome() || homeTab !== 'play') return;
+  syncMesa();
+  const games = await allGames().catch(() => []);
+  if (isWide()) renderLatest($('latest-list'), games, listDeps);
+}
+new ResizeObserver(() => fitLatest($('latest-list'))).observe($('latest-list'));
+
+/** La barra lateral lleva nombres cuando hay sitio; en una partida pide más. */
+function syncSide() {
+  document.body.classList.toggle('side-full', matchMedia(`(min-width: ${onHome() ? 1200 : 1600}px)`).matches);
+  $('tabbar').setAttribute('aria-orientation', isWide() ? 'vertical' : 'horizontal');
+}
 
 const TERMINATION_TEXT: Record<string, string> = {
   checkmate: 'por jaque mate',
@@ -250,6 +361,7 @@ function soundForNewMove() {
 
 function render() {
   document.body.classList.toggle('local-mode', !!local() && !review && !pz && !th && !fin);
+  syncMesa();
   if (pz) return renderPuzzle();
   if (th) return renderThreat();
   if (fin) return renderFinish();
@@ -778,6 +890,7 @@ function openSummary(rec: GameRecord, me: Color = rec.playerColor) {
   if (toFinish) parts.push(toFinish);
 
   el.summaryBody.replaceChildren(...parts);
+  $('summary-star').replaceChildren(...(inProgress(rec) ? [] : [starButton(rec.id, favToggled)]));
   syncSummaryRematch();
   if (!el.dlgSummary.open) el.dlgSummary.showModal();
 }
@@ -869,6 +982,7 @@ function askPromotion(color: Color): Promise<string | undefined> {
 const gameEvents = {
   onChange: () => {
     render();
+    if (onHome()) renderContinue();
     void maybeShowSummary();
   },
   onError: (msg: string) => {
@@ -930,9 +1044,13 @@ async function startGame(opts: ConstructorParameters<typeof Game>[2]) {
     {
       onChange: () => {
         render();
+        if (onHome()) renderContinue();
         void maybeShowSummary();
       },
-      onThinking: () => renderStatus(),
+      onThinking: () => {
+        renderStatus();
+        syncMesa();
+      },
       onAnalysis: () => render(),
       onError: (msg) => {
         el.status.textContent = msg;
@@ -1184,30 +1302,7 @@ async function renderHistory() {
   if (s.repliesBlack.length) grid.append(row('Respondes con negras', s.repliesBlack.map(([m, n]) => `${m} ×${n}`).join(', ')));
   el.stats.replaceChildren(grid);
 
-  el.gameList.replaceChildren(
-    ...games.slice(0, 50).map((g) => {
-      const li = document.createElement('li');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'game-row';
-      const date = new Date(g.startedAt).toLocaleString('es', { dateStyle: 'short', timeStyle: 'short' });
-      const result =
-        g.result !== '*' ? g.result
-        : g.id === game?.record.id && !game.isOver ? 'en curso'
-        : g.termination === 'abandoned' ? 'abandonada'
-        : 'sin terminar';
-      const rival = g.mode === 'vs-human' ? `vs ${g.opponentName ?? 'persona'}` : `nivel ${g.aiLevel}`;
-      const who = g.mode === 'local' ? `En este teléfono: ${localName(g, 'w')} – ${localName(g, 'b')}` : `${g.playerColor === 'w' ? 'Blancas' : 'Negras'} · ${rival}`;
-      btn.textContent = `${date} · ${who}${gameTags(g)} · ${Math.ceil(g.moves.length / 2)} jug. · ${result}`;
-      const inProgress = g.id === game?.record.id && !game.isOver;
-      btn.disabled = inProgress || g.moves.length === 0;
-      btn.title = inProgress ? 'Termina la partida para ver su resumen' : 'Ver resumen';
-      btn.onclick = () => openSummary(g);
-      li.appendChild(btn);
-      return li;
-    }),
-  );
-  if (!games.length) el.gameList.innerHTML = '<li>Aún no hay partidas.</li>';
+  historyList.render(games, isWide());
 }
 
 // --- Importar ------------------------------------------------------------------
@@ -1223,8 +1318,9 @@ importFile.addEventListener('change', async () => {
   msg.className = 'import-msg';
   try {
     if (file.size > MAX_IMPORT_BYTES) throw new Error('El archivo es demasiado grande (máximo 20 MB).');
-    const { games, invalid } = parseImport(await file.text());
+    const { games, invalid, favorites } = parseImport(await file.text());
     const { added, duplicates } = await importGames(games);
+    addFavs(favorites);
     const parts = [`${added} ${added === 1 ? 'partida importada' : 'partidas importadas'}`];
     if (duplicates) parts.push(`${duplicates} ya estaban`);
     if (invalid) parts.push(`${invalid} no válidas, ignoradas`);
@@ -1318,6 +1414,7 @@ const friendsVisible = () => onHome() && homeTab === 'friends';
 function showView(v: View) {
   document.body.classList.toggle('view-home', v === 'home');
   document.body.classList.toggle('view-game', v === 'game');
+  syncSide();
   if (v === 'home') {
     renderHome();
     refreshHomeTab();
@@ -1346,6 +1443,7 @@ function showHomeTab(t: HomeTab) {
   }
   poller.setFast(friendsVisible() || !!sentInvite);
   if (changed) window.scrollTo(0, 0);
+  if (changed && t === 'play') void renderWide();
 }
 
 /** Vuelve a pintar la pestaña visible con los datos de ahora. */
@@ -1355,31 +1453,41 @@ function refreshHomeTab() {
   else if (homeTab === 'me') void renderMyProfile();
 }
 
-for (const t of HOME_TABS) $(`tb-${t}`).addEventListener('click', () => showHomeTab(t));
+/** Deja el reto, los entrenadores y el repaso; la partida sigue a medias. */
+function leaveGame() {
+  if (pz) exitPuzzle();
+  if (th) exitThreat();
+  if (fin) exitFinish();
+  if (review) exitReview();
+}
+
+/** En PC las secciones también están a la vista durante la partida. */
+function goTab(t: HomeTab) {
+  const fromGame = !onHome();
+  if (fromGame) leaveGame();
+  showHomeTab(t);
+  if (fromGame) showView('home');
+}
+
+for (const t of HOME_TABS) $(`tb-${t}`).addEventListener('click', () => goTab(t));
 $('home-me').addEventListener('click', () => showHomeTab('me'));
+$('side-me').addEventListener('click', () => goTab('me'));
+$('latest-all').addEventListener('click', () => showHomeTab('history'));
+$('mesa-ai').addEventListener('click', () => openNewGame(undefined, 'ai'));
 
 /** Datos del menú: partida en curso y resumen del historial. */
 async function renderHome() {
   void renderDailyCard();
   const prefs = readPrefs();
   $('m-ai-info').textContent = `Nivel ${prefs.level ?? 3}${prefs.exploit ? ' · la que te conoce' : ''}${prefs.aiClock ? ` · ${prefs.aiClock}` : ''}${prefs.variant === '960' ? ' · 960' : ''} · análisis de cada jugada`;
-  const g = game;
-  const ongoing = g && !g.isOver;
-  const cont = $<HTMLButtonElement>('m-continue');
-  cont.hidden = !ongoing;
-  if (g && ongoing) {
-    const r = g.record;
-    const net = online()?.net;
-    const rival = r.mode === 'local' ? `En este teléfono: ${localName(r, 'w')} – ${localName(r, 'b')}`
-      : net ? `contra ${net.opponentName ?? 'tu rival'} · sala ${net.code}` : `contra la IA, nivel ${r.aiLevel}`;
-    const n = Math.ceil(r.moves.length / 2);
-    $('m-continue-info').textContent = `${rival}${gameTags(r)} · ${n === 0 ? 'sin empezar' : `${n} ${n === 1 ? 'jugada' : 'jugadas'}`}`;
-  }
+  renderContinue();
+  void renderWide();
   try {
     const s = computeStats(await allGames());
     const parts = [`${s.games} ${s.games === 1 ? 'partida' : 'partidas'}`, `${s.wins} G · ${s.draws} T · ${s.losses} P`];
     if (s.accuracy !== null) parts.push(`precisión ${s.accuracy} %`);
     $('m-stats').textContent = s.games ? parts.join(' · ') : 'Aún no hay partidas';
+    $('side-me-sub').textContent = `${s.games} ${s.games === 1 ? 'partida' : 'partidas'}`;
     if (achievements.length) {
       $('m-ach-info').textContent = `${achievements.filter((a) => a.done).length} de ${achievements.length} conseguidos`;
     }
@@ -1388,25 +1496,54 @@ async function renderHome() {
   }
 }
 
+/** El botón «Continuar partida»: solo con una partida a medias. */
+function renderContinue() {
+  const g = game;
+  const ongoing = g && !g.isOver;
+  const cont = $<HTMLButtonElement>('m-continue');
+  cont.hidden = !ongoing;
+  if (g && ongoing) {
+    const r = g.record;
+    const net = online()?.net;
+    const rival = r.mode === 'local' ? `En este ${isWide() ? 'dispositivo' : 'teléfono'}: ${localName(r, 'w')} – ${localName(r, 'b')}`
+      : net ? `contra ${net.opponentName ?? 'tu rival'} · sala ${net.code}` : `contra la IA, nivel ${r.aiLevel}`;
+    const n = Math.ceil(r.moves.length / 2);
+    $('m-continue-info').textContent = `${rival}${gameTags(r)} · ${n === 0 ? 'sin empezar' : `${n} ${n === 1 ? 'jugada' : 'jugadas'}`}`;
+  }
+}
+
 $('m-continue').addEventListener('click', () => showView('game'));
 $('m-ai').addEventListener('click', () => openNewGame(undefined, 'ai'));
 $('m-human').addEventListener('click', () => openNewGame(undefined, 'human'));
 $('btn-menu').addEventListener('click', () => {
-  if (pz) exitPuzzle();
-  if (th) exitThreat();
-  if (fin) exitFinish();
-  if (review) exitReview();
+  leaveGame();
   showView('home');
 });
 /** Sin conexión: el menú lo dice y desactiva lo que necesita internet. */
 function renderConnectivity() {
   const offline = !navigator.onLine;
+  const where = isWide() ? 'dispositivo' : 'teléfono';
   $('m-offline').hidden = !offline;
-  $('m-human-info').textContent = offline ? 'Sin conexión: solo en este teléfono' : 'En línea o en este mismo teléfono';
+  $('m-offline').textContent = `Sin conexión: puedes jugar contra la IA o con alguien en este ${where}, y repasar tu historial. Las salas en línea necesitan internet.`;
+  $('where-local').textContent = `En este ${where}`;
+  $('m-human-info').textContent = offline
+    ? `Sin conexión: solo en este ${where}`
+    : isWide()
+      ? 'En línea o en este dispositivo'
+      : 'En línea o en este mismo teléfono';
 }
 window.addEventListener('online', renderConnectivity);
 window.addEventListener('offline', renderConnectivity);
 renderConnectivity();
+// Al cambiar de tamaño entre PC y móvil hay cosas que se pintan de otra manera.
+wideQuery.addEventListener('change', () => {
+  renderConnectivity();
+  renderContinue();
+  syncSide();
+  void renderWide();
+  void renderHistory();
+});
+for (const px of [1200, 1600]) matchMedia(`(min-width: ${px}px)`).addEventListener('change', syncSide);
 
 engine.ready.then(
   () => ($('m-engine').textContent = 'Motor de análisis listo'),
@@ -1527,14 +1664,17 @@ function applyCurrentTheme() {
   const effective = applyTheme(themeChoice, unlocked());
   const theme = BOARD_THEMES.find((t) => t.id === effective.board)!;
   // Los pintados tardan un instante la primera vez: mientras, los dos colores.
-  board.setTexture(textureUrl(theme.texture));
+  setBoardTexture(textureUrl(theme.texture));
   if (theme.art)
     void boardImage(theme).then(({ href, art }) => {
-      if (applyTheme(themeChoice, unlocked()).board === theme.id) board.setTexture(href, art);
+      if (applyTheme(themeChoice, unlocked()).board === theme.id) setBoardTexture(href, art);
     });
-  board.invalidate();
+  for (const b of themedBoards) b.invalidate();
   paintMenuIcons();
   render();
+  // Los tableritos y el tablero del historial se rehacen con lo elegido.
+  if (onHome() && homeTab === 'play') void renderWide();
+  if (onHome() && homeTab === 'history') void renderHistory();
   const b = BOARD_THEMES.find((t) => t.id === effective.board)!;
   const p = PIECE_THEMES.find((t) => t.id === effective.pieces)!;
   $('m-look-info').textContent = `Tablero ${b.name} · piezas ${p.name}`;
@@ -1549,7 +1689,9 @@ function paintMenuIcons() {
 
 /** Tu avatar arriba a la derecha del inicio (lleva a la pestaña Tú). */
 function paintHomeAvatar() {
-  $('home-me').innerHTML = avatarSvg(effectiveAvatar(loadAvatar(), unlocked())); // SVG generado aquí
+  const svg = avatarSvg(effectiveAvatar(loadAvatar(), unlocked())); // SVG generado aquí
+  $('home-me').innerHTML = svg;
+  $('side-me-av').innerHTML = svg;
 }
 
 /** Mini tablero 4x4 con unas piezas, con el tema actual. */
@@ -1693,6 +1835,10 @@ async function runSync(): Promise<SyncResult | null> {
       paintHomeAvatar();
       if (onHome() && homeTab === 'me') void renderMyProfile();
     }
+    if (r.favsChanged) {
+      paintStars();
+      if (onHome() && homeTab === 'history') await renderHistory();
+    }
     await pushProfile(await myPublicProfile()).catch(() => undefined);
     if (r.downloaded || r.dailyChanged) {
       await refreshAchievements();
@@ -1720,6 +1866,7 @@ function syncText(): string {
 
 function renderAccountInfo() {
   const user = cachedUser();
+  $('side-me-name').textContent = user ?? 'Tú';
   const info = $('m-account-info');
   if (!accountsSupported()) info.textContent = 'No disponible en este navegador';
   else if (!user) info.textContent = 'Guarda tus partidas en la nube';

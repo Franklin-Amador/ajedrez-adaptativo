@@ -403,6 +403,37 @@ Stockfish.
 - *Límite conocido*: el juicio es con profundidad 11; en finales muy largos puede
   no ver a tiempo que una jugada es mala.
 
+## Favoritas
+
+`src/favorites.ts` (sin DOM). En `localStorage` `ajedrez.favs`: id de partida ->
+marca de tiempo, positiva si es favorita y negativa si se quitó en ese momento.
+Al juntar dos dispositivos manda la marca de mayor valor absoluto (empate:
+favorita) y las del futuro que llegan de la nube se recortan a la hora actual.
+
+Van en los ajustes de la cuenta (`settings.favs`), sin cambios en el Worker. La
+mezcla es por partida, como la de los logros vistos, y no depende de qué ajuste
+es más reciente; marcar una no toca la fecha de los ajustes (si no, ganaría
+también el tema de ese dispositivo). Se suben como mucho 150 entradas y 10 KB,
+primero las favoritas. Una versión anterior de la app puede subir ajustes sin
+`favs`: el dispositivo que las tenga las vuelve a subir.
+
+El JSON exportado lleva `favorites: [ids]` y al importarlo se suman.
+
+## Versión de PC
+
+«PC» es `(min-width: 900px) and (min-height: 501px)` (`src/wide.ts`, la misma
+consulta que en `style.css`). Fuera de ella no se crea nada de lo que sigue.
+
+- La barra de pestañas se coloca a la izquierda con CSS. `body.side-full` (JS)
+  dice si caben los nombres: desde 1200 px en el inicio y 1600 en una partida.
+  Pulsar una sección durante una partida es como «‹ Inicio» y abrir la pestaña.
+- Inicio (`src/mesa.ts`): un segundo `Board` con la partida a medias, el reto de
+  hoy o el problema de práctica que toca. Mover ahí abre la pantalla de siempre
+  y entrega la jugada a `onBoardMove`: el inicio no tiene reglas propias.
+- Historial y «Últimas partidas» (`src/game-list.ts`): la lista a la izquierda y
+  la partida elegida a la derecha.
+- La partida de dos en un dispositivo se queda como en el móvil.
+
 ## Seguridad (repaso del 2026-12-22)
 
 - **Salas**: una acción solo se guarda si cambió la sala (`changed`); si no, se

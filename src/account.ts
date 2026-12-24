@@ -7,6 +7,7 @@ import { sanitizeGame } from './importer';
 import { allGames, importGames } from './storage';
 import { seenIds, markSeen } from './achievements';
 import { loadTheme, saveTheme, type ThemeChoice } from './themes';
+import { cleanFavs, favsForSync, loadFavs, mergeFavs, sameFavs, saveFavs } from './favorites';
 import { AVATARS, loadAvatar, saveAvatar } from './avatars';
 import { BANNERS, loadBanner, saveBanner } from './banners';
 import { addDays, dayKey, finishedResults, mergeRemote, type DailyResult } from './daily';
@@ -191,7 +192,7 @@ function readRevs(): Record<string, string> {
 
 interface SyncState {
   games: { id: string; rev: string }[];
-  settings: { data: { theme?: ThemeChoice; seen?: string[]; banner?: string; avatar?: string }; updatedAt: number } | null;
+  settings: { data: { theme?: ThemeChoice; seen?: string[]; banner?: string; avatar?: string; favs?: unknown }; updatedAt: number } | null;
 }
 
 export interface SyncResult {
@@ -202,6 +203,8 @@ export interface SyncResult {
   bannerChanged: boolean;
   /** Llegaron resultados del reto diario de otro dispositivo. */
   dailyChanged: boolean;
+  /** Cambiaron las favoritas de este dispositivo. */
+  favsChanged: boolean;
 }
 
 let running: Promise<SyncResult> | null = null;
@@ -267,12 +270,21 @@ async function doSync(): Promise<SyncResult> {
     }
     localStorage.setItem(SETTINGS_TIME_KEY, String(remoteSettings.updatedAt));
   }
+  // Favoritas: se juntan partida a partida, sea cual sea el ajuste más reciente.
+  // Un dispositivo con la versión anterior sube ajustes sin ellas: no se borran.
+  const before = loadFavs();
+  const favs = mergeFavs(before, cleanFavs(remoteSettings?.data.favs, Date.now()));
+  const favsChanged = !sameFavs(before, favs);
+  if (favsChanged) saveFavs(favs);
+  const upFavs = favsForSync(favs);
+  const favsDiffer = !sameFavs(upFavs, cleanFavs(remoteSettings?.data.favs));
+
   const seen = seenIds();
   const remoteSeen = new Set(remoteSettings?.data.seen ?? []);
   const newerHere = !remoteSettings || localTime > remoteSettings.updatedAt;
-  if (newerHere || seen.some((s) => !remoteSeen.has(s))) {
+  if (newerHere || favsDiffer || seen.some((s) => !remoteSeen.has(s))) {
     await api('POST', '/api/settings', {
-      settings: { theme: loadTheme(), seen, banner: loadBanner(), avatar: loadAvatar() },
+      settings: { theme: loadTheme(), seen, banner: loadBanner(), avatar: loadAvatar(), favs: upFavs },
       updatedAt: Math.max(localTime, remoteSettings?.updatedAt ?? 0) || Date.now(),
     });
   }
@@ -280,7 +292,7 @@ async function doSync(): Promise<SyncResult> {
   const dailyChanged = await pushDaily();
 
   localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
-  return { uploaded: toUpload.length, downloaded, themeChanged, bannerChanged, dailyChanged };
+  return { uploaded: toUpload.length, downloaded, themeChanged, bannerChanged, dailyChanged, favsChanged };
 }
 
 // --- Reto diario -------------------------------------------------------------------

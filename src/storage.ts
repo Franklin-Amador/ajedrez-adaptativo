@@ -2,6 +2,7 @@
 // conexión). Cada jugada se guarda al momento, así una partida no se pierde
 // si el sistema cierra la PWA en el teléfono.
 
+import { isFav, loadFavs } from './favorites';
 import type { GameRecord } from './types';
 
 const DB_NAME = 'ajedrez-adaptativo';
@@ -61,10 +62,17 @@ export function download(filename: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** El contenido del archivo exportado: las partidas y cuáles son favoritas. */
+export function exportData(games: GameRecord[]): string {
+  const favs = loadFavs();
+  const favorites = games.filter((g) => isFav(g.id, favs)).map((g) => g.id);
+  return JSON.stringify({ exportedAt: new Date().toISOString(), favorites, games }, null, 2);
+}
+
 export async function exportJson() {
   const games = await allGames();
   const stamp = new Date().toISOString().slice(0, 10);
-  download(`partidas-${stamp}.json`, JSON.stringify({ exportedAt: new Date().toISOString(), games }, null, 2), 'application/json');
+  download(`partidas-${stamp}.json`, exportData(games), 'application/json');
 }
 
 export async function exportPgn() {
