@@ -1,6 +1,6 @@
 # Estado del proyecto y cómo seguir
 
-Última actualización: 2026-12-23 (en línea la versión `c426e580`: favoritas y versión de PC). Punto de partida para la próxima sesión de
+Última actualización: 2026-12-23 (en línea la versión `f26401ec`: invitaciones y salas arregladas). Punto de partida para la próxima sesión de
 trabajo.
 
 ## Dónde está
@@ -211,8 +211,8 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     1280×800. Con un jugador torpe simulado en los finales básicos: 1097 jugadas,
     121 paradas, ninguna por una jugada que aún ganaba. En línea, 91 comprobaciones sin
     fallos y una jugada sin conexión. Falta el teléfono.
-30. **Invitaciones y salas estancadas** (arregladas el 2026-12-26, **sin publicar**;
-    sin migración, pero sí cambia el Worker). El usuario vio filas «Sin terminar ·
+30. **Invitaciones y salas estancadas** (publicado el 2026-12-26, versión `f26401ec`;
+    sin migración, pero sí cambia el Worker; la anterior era `c426e580`). El usuario vio filas «Sin terminar ·
     0 jugadas» e invitaciones que llegaban tarde. Siete causas, reproducidas con
     dos cuentas: ver «Salas sin empezar y conexión» en `docs/ARQUITECTURA.md`. La
     invitación pasa de tardar 27 s a 10 como mucho. Las partidas sin jugadas ni
