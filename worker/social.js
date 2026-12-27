@@ -54,7 +54,7 @@ export const ACHIEVEMENT_IDS = new Set([
   'ojo', 'vigia', 'firme', 'coronar', 'gigante', 'coz', 'imparable', 'cien',
 ]);
 
-export const ONLINE_MS = 120_000; // la app consulta cada 10-30 s mientras está a la vista
+export const ONLINE_MS = 120_000; // la app consulta cada 5-10 s mientras está a la vista
 // La presencia se reescribe como mucho cada 50 s: las consultas más seguidas
 // solo leen (D1 gratis: 100 000 escrituras al día).
 const PRESENCE_WRITE_MS = 50_000;

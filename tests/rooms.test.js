@@ -344,3 +344,59 @@ describe('abusos', () => {
     }
   });
 });
+
+describe('salir antes de empezar', () => {
+  const create = () => {
+    const rm = new RoomManager();
+    const a = applyMessage(rm, null, { t: 'create', name: 'Ana', color: 'w' });
+    return { rm, a, code: a.joined.code };
+  };
+  const full = () => {
+    const s = create();
+    const b = applyMessage(s.rm, null, { t: 'join', code: s.code, name: 'Beto' });
+    return { ...s, b };
+  };
+
+  it('quien está solo cierra la sala', () => {
+    const { rm, a, code } = create();
+    const r = applyMessage(rm, a.seat, { t: 'leave' });
+    expect(r.closed).toBe(a.seat.room);
+    expect(rm.join(code, 'Beto').error).toBe('No existe una sala con ese código.');
+    expect(rm.rejoin(code, a.joined.token).error).toBe('La sala ya no existe.');
+  });
+
+  it('con rival y sin jugadas, se cierra y al otro se le dice quién salió', () => {
+    const { rm, b, code } = full();
+    const r = applyMessage(rm, b.seat, { t: 'leave' });
+    expect(r.closed.code).toBe(code);
+    expect(r.notice).toEqual({ t: 'error', fatal: true, msg: 'Beto salió antes de empezar.' });
+    expect(rm.rooms.has(code)).toBe(false);
+  });
+
+  it('con jugadas o terminada, la sala sigue', () => {
+    const s = full();
+    s.rm.move(s.a.seat.room, 'w', 'e2e4', 0);
+    expect(applyMessage(s.rm, s.a.seat, { t: 'leave' })).toEqual({ leave: true });
+    expect(s.rm.rooms.has(s.code)).toBe(true);
+    const t = full();
+    t.rm.resign(t.a.seat.room, 'w'); // terminada sin jugadas
+    expect(applyMessage(t.rm, t.a.seat, { t: 'leave' })).toEqual({ leave: true });
+    expect(t.rm.rooms.has(t.code)).toBe(true);
+  });
+
+  it('tras la revancha, la partida nueva aún sin jugadas también se cierra', () => {
+    const { rm, a, b, code } = full();
+    rm.move(a.seat.room, 'w', 'e2e4', 0);
+    rm.resign(a.seat.room, 'b');
+    applyMessage(rm, a.seat, { t: 'rematch' });
+    applyMessage(rm, b.seat, { t: 'rematch' });
+    expect(applyMessage(rm, { room: a.seat.room, color: 'b' }, { t: 'leave' }).notice.msg).toBe('Ana salió antes de empezar.');
+    expect(rm.rooms.has(code)).toBe(false);
+  });
+
+  it('sin asiento no cierra nada', () => {
+    const { rm, code } = create();
+    expect(applyMessage(rm, null, { t: 'leave' })).toEqual({ leave: true });
+    expect(rm.rooms.has(code)).toBe(true);
+  });
+});

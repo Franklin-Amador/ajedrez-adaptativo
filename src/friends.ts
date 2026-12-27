@@ -1,7 +1,7 @@
 // Amigos: solicitudes, bloqueos, invitaciones a partidas y presencia.
 //
 // Presencia y avisos por consulta periódica mientras la app está a la vista
-// (cada 30 s; cada 10 s con la lista de amigos abierta o esperando a un
+// (cada 10 s; cada 5 s con la lista de amigos abierta o esperando a un
 // invitado). Con la app oculta no consulta: a los 2 min sales "desconectado".
 // Por qué así y no un Durable Object con WebSocket: docs/ARQUITECTURA.md.
 
@@ -48,8 +48,17 @@ export const cancelInvite = (id: string) => api('POST', '/api/invite/cancel', { 
 export const getProfile = async (username: string) =>
   (await api<{ profile: PublicProfile }>('GET', `/api/profile?u=${encodeURIComponent(username)}`)).profile;
 
-const SLOW_MS = 30_000;
-const FAST_MS = 10_000;
+const SLOW_MS = 10_000;
+const FAST_MS = 5_000;
+/** Una consulta que no contesta se da por perdida: si no, no habría más. */
+const TIMEOUT_MS = 12_000;
+
+function withTimeout<T>(p: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('El servidor no responde.')), TIMEOUT_MS);
+    p.then(resolve, reject).finally(() => clearTimeout(t));
+  });
+}
 
 /** Consulta periódica: solo con sesión, conexión y la app a la vista. */
 export class FriendPoller {
@@ -57,6 +66,8 @@ export class FriendPoller {
   private timer = 0;
   private fast = false;
   private busy = false;
+  /** Pidieron consultar mientras había otra en vuelo. */
+  private again = false;
 
   constructor(
     private canRun: () => boolean,
@@ -87,10 +98,14 @@ export class FriendPoller {
   }
 
   private async tick() {
-    if (this.busy) return;
+    if (this.busy) {
+      this.again = true;
+      return;
+    }
     this.busy = true;
+    this.again = false;
     try {
-      this.state = await pollFriends();
+      this.state = await withTimeout(pollFriends());
       this.onState(this.state);
     } catch (e) {
       this.onError(e);
@@ -98,7 +113,7 @@ export class FriendPoller {
       this.busy = false;
       clearTimeout(this.timer);
       if (this.canRun() && document.visibilityState === 'visible' && navigator.onLine)
-        this.timer = window.setTimeout(() => void this.tick(), this.fast ? FAST_MS : SLOW_MS);
+        this.timer = window.setTimeout(() => void this.tick(), this.again ? 0 : this.fast ? FAST_MS : SLOW_MS);
     }
   }
 }

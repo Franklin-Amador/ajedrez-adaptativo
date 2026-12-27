@@ -85,6 +85,7 @@ export class ChessRoom extends DurableObject {
     }
     const seat = this.room && att.color ? { room: this.room, color: att.color } : null;
     const r = applyMessage(this.rooms, seat, msg, att.code);
+    if (r.closed) return this.closeRoom(ws, r.notice);
     if (r.leave) return ws.close(1000, 'Salió');
     if (r.error) this.send(ws, { t: 'error', msg: r.error, fatal: r.fatal });
     if (r.seat) {
@@ -118,6 +119,22 @@ export class ChessRoom extends DurableObject {
 
   async webSocketError(ws) {
     await this.webSocketClose(ws);
+  }
+
+  /**
+   * Alguien salió antes de empezar: se avisa al otro, se sueltan las conexiones
+   * y se borra lo guardado. Sin asiento, al cerrarse no tocan nada.
+   */
+  async closeRoom(leaver, notice) {
+    this.room = null;
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment();
+      const seated = !!att?.color;
+      ws.serializeAttachment({ ...att, color: null });
+      if (ws !== leaver && seated) this.send(ws, notice);
+      if (ws === leaver || seated) ws.close(1000, 'Sala cerrada');
+    }
+    await this.ctx.storage.deleteAll();
   }
 
   /** Revancha: cada conexión pasa al otro color y se le avisa. */
@@ -174,12 +191,14 @@ export class ChessRoom extends DurableObject {
     if (!this.room) return;
     this.rooms.touch(this.room);
     await this.ctx.storage.put('room', this.rooms.serialize(this.room));
+    if (!this.room) return; // se cerró mientras se guardaba
     await this.schedule();
     this.broadcast();
   }
 
   /** Manda el estado a los dos jugadores. */
   broadcast() {
+    if (!this.room) return;
     this.syncConnected();
     const state = JSON.stringify({ t: 'state', state: this.rooms.publicState(this.room) });
     for (const ws of this.ctx.getWebSockets()) {

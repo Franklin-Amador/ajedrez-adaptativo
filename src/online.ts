@@ -7,10 +7,18 @@ import type { Chess } from 'chess.js';
 import { createChess } from '../shared/chess960.js';
 import type { Engine } from './engine';
 import { analysePosition, movableMap, MoveTimer, newId, type ClockView, type PlayableGame } from './game';
-import { saveGame } from './storage';
+import { deleteGame, saveGame } from './storage';
 import { SCHEMA_VERSION, type Color, type GameRecord, type Result, type Score, type Termination } from './types';
 
 const NET_KEY = 'ajedrez.net';
+const BEAT_MS = 25_000; // latido: sin tráfico, algunas redes cortan la conexión
+const PROBE_MS = 3_000; // sin contestar a un ping en este tiempo, la conexión está muerta
+const OPEN_MS = 10_000; // un intento de conexión que no contesta cuenta como fallido
+const NO_SERVER =
+  'No se pudo conectar con el servidor de partidas. Revisa la conexión a internet o, si lo intentaste muchas veces seguidas, espera un minuto.';
+
+/** El servidor contestó que no (sala inexistente, llena…): no es un fallo de red. */
+export class RoomError extends Error {}
 
 interface NetMove {
   san: string;
@@ -51,7 +59,11 @@ export interface OnlineEvents {
   onChange: () => void;
   onError: (msg: string) => void;
   /** Revancha aceptada: empieza otra partida en la misma sala. */
-  onRestart?: () => void;
+  onRestart?: (g: OnlineGame) => void;
+  /** El rival acaba de entrar en la sala. */
+  onOpponent?: (g: OnlineGame) => void;
+  /** La sala se perdió y la partida no puede seguir; `reason` es para enseñarlo. */
+  onLost?: (g: OnlineGame, reason: string) => void;
 }
 
 /** Lo que la interfaz muestra sobre la conexión. */
@@ -62,6 +74,10 @@ export interface NetInfo {
   opponentConnected: boolean;
   drawOffer: 'me' | 'them' | null;
   rematch: 'me' | 'them' | null;
+  /** Ya llegó el estado de la sala (tras reanudar sin conexión, aún no). */
+  synced: boolean;
+  /** La partida se abrió en otra pestaña o dispositivo y esta quedó apartada. */
+  elsewhere: boolean;
 }
 
 export type OnlineStart =
@@ -79,14 +95,6 @@ type ServerMsg =
 function wsUrl(room?: string) {
   const q = room ? `?room=${encodeURIComponent(room)}` : '';
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${q}`;
-}
-
-/** Abre un WebSocket con latido: sin tráfico, algunas redes cortan la conexión. */
-function openSocket(room?: string): WebSocket {
-  const ws = new WebSocket(wsUrl(room));
-  const beat = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send('ping'), 25_000);
-  ws.addEventListener('close', () => clearInterval(beat));
-  return ws;
 }
 
 /** Mensaje del servidor; null si es la respuesta al latido u otra cosa. */
@@ -127,6 +135,17 @@ export class OnlineGame implements PlayableGame {
   private pending = false;
   private disposed = false;
   private retry = 0;
+  private retryTimer = 0;
+  private openTimer = 0;
+  private probeTimer = 0;
+  private beat = 0;
+  /** Se mandó un ping y aún no ha llegado nada. */
+  private unanswered = false;
+  private elsewhere = false;
+  /** Reanudada sin rival: si el primer estado ya lo trae, es que acaba de entrar. */
+  private expecting = false;
+  /** Se dejó sin jugadas: borrada del historial, no se vuelve a guardar. */
+  private discarded = false;
   private analyses: Promise<{ score?: Score; bestUci?: string }>[] = [];
   /** Momento (reloj local) en que llegó el último estado, para descontar el reloj. */
   private stateAt = 0;
@@ -137,53 +156,103 @@ export class OnlineGame implements PlayableGame {
     private events: OnlineEvents,
   ) {}
 
-  /** Conecta y entra en la sala; se resuelve cuando ya tienes color asignado. */
+  /**
+   * Conecta y entra en la sala; se resuelve cuando ya tienes color asignado. Al
+   * reanudar se resuelve enseguida: la partida queda en pantalla y se conecta
+   * sola cuando pueda (solo se pierde si el servidor dice que la sala no existe).
+   */
   static connect(engine: Engine, events: OnlineEvents, start: OnlineStart): Promise<OnlineGame> {
     const g = new OnlineGame(engine, events);
-    return g.open(start).then(() => g);
+    return g.open(start).then(() => {
+      g.listen();
+      return g;
+    });
   }
 
   private open(start: OnlineStart): Promise<void> {
     return new Promise((resolve, reject) => {
-      let settled = false;
-      const seat = 'resume' in start ? savedSeat() : null;
-      if ('resume' in start && (!seat || seat.gameId !== start.resume.id)) {
-        reject(new Error('No hay datos para volver a esa sala.'));
-        return;
+      if ('resume' in start) {
+        const seat = savedSeat();
+        if (!seat || seat.gameId !== start.resume.id) return reject(new Error('No hay datos para volver a esa sala.'));
+        this.seat = seat;
+        this.record = start.resume;
+        this.chess = createChess(this.record.variant, this.record.startFen);
+        for (const m of this.record.moves) this.chess.move(m.san);
+        this.expecting = !this.record.opponentName;
+        // Analiza lo que ya hubiera para completar el registro.
+        this.record.moves.forEach((_, i) => this.analyseMove(i));
+        this.link(seat.code, { t: 'rejoin', code: seat.code, token: seat.token });
+        return resolve();
       }
-      const room = 'join' in start ? start.join.code : seat?.code;
-      const ws = openSocket(room);
-      this.ws = ws;
-      ws.onopen = () => {
-        this.retry = 0;
-        if ('create' in start) ws.send(JSON.stringify({ t: 'create', ...start.create }));
-        else if ('join' in start) ws.send(JSON.stringify({ t: 'join', ...start.join }));
-        else ws.send(JSON.stringify({ t: 'rejoin', code: seat!.code, token: seat!.token }));
-      };
-      ws.onmessage = (ev) => {
-        const msg = parseMsg(ev);
-        if (!msg) return;
-        if (msg.t === 'joined' && !settled) {
-          settled = true;
-          this.onJoined(msg, start);
+      const hello = 'create' in start ? { t: 'create', ...start.create } : { t: 'join', ...start.join };
+      this.link('join' in start ? start.join.code : undefined, hello, {
+        joined: (msg) => {
+          this.record = this.newRecord(msg.color, msg.code);
+          this.seat = { gameId: this.record.id, code: msg.code, token: msg.token };
           resolve();
-        } else if (msg.t === 'error' && !settled) {
-          settled = true;
-          ws.close();
-          reject(new Error(msg.msg));
-        } else {
-          this.onMessage(msg);
-        }
-      };
-      ws.onclose = () => {
-        if (!settled) {
-          settled = true;
-          reject(new Error('No se pudo conectar con el servidor de partidas. Revisa la conexión a internet o, si lo intentaste muchas veces seguidas, espera un minuto.'));
-          return;
-        }
-        this.onClose();
-      };
+        },
+        failed: reject,
+      });
     });
+  }
+
+  /**
+   * Abre una conexión con su latido y saluda con `hello`. `joining`: es la
+   * primera; si falla, no se reintenta.
+   */
+  private link(
+    code: string | undefined,
+    hello: object,
+    joining?: { joined: (msg: { code: string; color: Color; token: string }) => void; failed: (e: Error) => void },
+  ) {
+    const ws = new WebSocket(wsUrl(code));
+    this.ws = ws;
+    this.unanswered = false;
+    const closed = (why = 0) => {
+      this.drop();
+      if (joining) return joining.failed(new Error(NO_SERVER));
+      // Otra pestaña tomó el asiento: reconectar solo la echaría a ella, sin fin.
+      if (why === 4000) {
+        this.elsewhere = true;
+        this.events.onChange();
+      } else this.retryLater();
+    };
+    this.openTimer = window.setTimeout(closed, OPEN_MS);
+    this.beat = window.setInterval(() => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      if (this.unanswered && this.record && !this.isOver) return this.reconnect();
+      this.unanswered = true;
+      ws.send('ping');
+    }, BEAT_MS);
+    ws.onopen = () => ws.send(JSON.stringify(hello));
+    ws.onmessage = (ev) => {
+      clearTimeout(this.openTimer);
+      clearTimeout(this.probeTimer);
+      this.unanswered = false;
+      this.retry = 0;
+      const msg = parseMsg(ev);
+      if (!msg) return;
+      if (joining && msg.t === 'joined') {
+        joining.joined(msg);
+        joining = undefined;
+      } else if (joining && msg.t === 'error') {
+        this.drop();
+        joining.failed(new RoomError(msg.msg));
+      } else this.onMessage(msg);
+    };
+    ws.onclose = (ev) => closed(ev.code);
+  }
+
+  /** Suelta la conexión actual sin esperar a su cierre: sus avisos tardíos ya no cuentan. */
+  private drop() {
+    clearTimeout(this.openTimer);
+    clearTimeout(this.probeTimer);
+    clearInterval(this.beat);
+    const ws = this.ws;
+    if (!ws) return;
+    this.ws = null;
+    ws.onopen = ws.onmessage = ws.onclose = null;
+    ws.close();
   }
 
   private newRecord(color: Color, code: string): GameRecord {
@@ -202,63 +271,97 @@ export class OnlineGame implements PlayableGame {
     };
   }
 
-  private onJoined(msg: { code: string; color: Color; token: string }, start: OnlineStart) {
-    if ('resume' in start) {
-      this.record = start.resume;
-      this.chess = createChess(this.record.variant, this.record.startFen);
-      for (const m of this.record.moves) this.chess.move(m.san);
-    } else {
-      this.record = this.newRecord(msg.color, msg.code);
-    }
-    this.seat = { gameId: this.record.id, code: msg.code, token: msg.token };
-    localStorage.setItem(NET_KEY, JSON.stringify(this.seat));
-    // Analiza lo que ya hubiera (al reanudar) para completar el registro.
-    this.record.moves.forEach((_, i) => this.analyseMove(i));
-  }
-
   private onMessage(msg: ServerMsg) {
     if (this.disposed) return;
     if (msg.t === 'state') this.applyState(msg.state);
     else if (msg.t === 'rematch') this.restart(msg.color);
     else if (msg.t === 'error') {
       this.pending = false;
-      if (msg.fatal) this.lostRoom();
-      else this.events.onError(msg.msg);
+      if (msg.fatal) return this.lostRoom(msg.msg);
+      this.events.onError(msg.msg);
       this.events.onChange();
     }
   }
 
   /** Reconexión automática con espera creciente (1 s, 2 s, 4 s... hasta 15 s). */
-  private onClose() {
-    this.ws = null;
+  private retryLater() {
     if (this.disposed || this.isOver) return;
     this.events.onChange();
-    const wait = Math.min(15000, 1000 * 2 ** this.retry++);
-    setTimeout(() => {
-      if (this.disposed || !this.seat) return;
-      const ws = openSocket(this.seat.code);
-      this.ws = ws;
-      ws.onopen = () => {
-        this.retry = 0;
-        ws.send(JSON.stringify({ t: 'rejoin', code: this.seat!.code, token: this.seat!.token }));
-      };
-      ws.onmessage = (ev) => {
-        const msg = parseMsg(ev);
-        if (msg) this.onMessage(msg);
-      };
-      ws.onclose = () => this.onClose();
-    }, wait);
+    clearTimeout(this.retryTimer);
+    this.retryTimer = window.setTimeout(() => this.reconnect(), Math.min(15000, 1000 * 2 ** this.retry++));
   }
 
-  /** La sala ya no existe en el servidor (por ejemplo, se reinició). */
-  private lostRoom() {
-    if (!this.isOver) {
+  private reconnect() {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = 0;
+    const seat = this.seat;
+    if (this.disposed || !seat) return;
+    this.drop();
+    this.link(seat.code, { t: 'rejoin', code: seat.code, token: seat.token });
+    this.events.onChange();
+  }
+
+  /** Una conexión puede parecer abierta y estar muerta (móvil dormido): se comprueba. */
+  private probe() {
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    clearTimeout(this.probeTimer);
+    this.ws.send('ping');
+    this.probeTimer = window.setTimeout(() => this.reconnect(), PROBE_MS);
+  }
+
+  /** La app vuelve a primer plano o vuelve la red. */
+  private wake = (ev: Event) => {
+    if (document.visibilityState === 'hidden') return;
+    if (this.elsewhere) {
+      if (ev.type === 'online') return;
+      this.elsewhere = false;
+      this.reconnect();
+    } else if (this.isOver) return;
+    else if (this.retryTimer) this.reconnect();
+    else this.probe();
+  };
+
+  private listen(on = true) {
+    const set = on ? 'addEventListener' : 'removeEventListener';
+    document[set]('visibilitychange', this.wake);
+    for (const type of ['online', 'pageshow', 'focus']) window[set](type, this.wake);
+  }
+
+  /** La sala ya no existe en el servidor (o el rival se fue antes de empezar). */
+  private lostRoom(msg: string) {
+    if (this.isOver) {
+      this.shutdown();
+      return this.events.onChange();
+    }
+    let reason = msg;
+    if (this.record.moves.length === 0) this.discard();
+    else {
+      reason = 'La sala ya no existe en el servidor; la partida queda como abandonada.';
       this.record.termination = 'abandoned';
       this.record.endedAt = new Date().toISOString();
       void this.persist();
     }
-    this.events.onError('La sala ya no existe en el servidor; la partida queda como abandonada.');
-    this.dispose();
+    this.forgetSeat();
+    this.shutdown();
+    this.events.onLost?.(this, reason);
+  }
+
+  /** Borra del historial una partida que no llegó a empezar. */
+  private discard() {
+    this.discarded = true;
+    void deleteGame(this.record.id).catch(() => undefined);
+  }
+
+  /** Solo si el asiento guardado es el de esta partida (puede haber ya otro). */
+  private forgetSeat() {
+    if (savedSeat()?.gameId === this.record.id) localStorage.removeItem(NET_KEY);
+  }
+
+  private shutdown() {
+    this.disposed = true;
+    clearTimeout(this.retryTimer);
+    this.listen(false);
+    this.drop();
   }
 
   /** Revancha: la partida anterior ya está guardada; empieza otra con el color nuevo. */
@@ -275,10 +378,12 @@ export class OnlineGame implements PlayableGame {
       this.seat = { ...this.seat, gameId: this.record.id };
       localStorage.setItem(NET_KEY, JSON.stringify(this.seat));
     }
-    this.events.onRestart?.();
+    this.events.onRestart?.(this);
   }
 
   private applyState(st: RoomState) {
+    const arrived = !!st.players.w && !!st.players.b && (this.state ? this.waiting : this.expecting);
+    this.expecting = false;
     this.state = st;
     this.stateAt = performance.now();
     this.pending = false;
@@ -314,11 +419,12 @@ export class OnlineGame implements PlayableGame {
       this.record.result = st.result;
       this.record.termination = TERMINATIONS.includes(st.termination as Termination) ? (st.termination as Termination) : 'resign';
       this.record.endedAt = new Date().toISOString();
-      localStorage.removeItem(NET_KEY);
+      this.forgetSeat();
     }
     this.updatePgn();
     void this.persist();
     this.events.onChange();
+    if (arrived) this.events.onOpponent?.(this);
   }
 
   /** Encola el análisis de la posición anterior y posterior a la jugada i. */
@@ -347,6 +453,10 @@ export class OnlineGame implements PlayableGame {
   get isOver() {
     return this.record.result !== '*';
   }
+  /** Ya se salió de esta sala. */
+  get closed() {
+    return this.disposed;
+  }
   get waiting() {
     return !this.state || !this.state.players.w || !this.state.players.b;
   }
@@ -354,7 +464,8 @@ export class OnlineGame implements PlayableGame {
     return !this.isOver && this.chess.turn() !== this.playerColor;
   }
   private get myTurn() {
-    return !this.isOver && !this.waiting && !this.pending && !!this.ws && this.chess.turn() === this.playerColor;
+    const open = this.ws?.readyState === WebSocket.OPEN;
+    return !this.isOver && !this.waiting && !this.pending && open && this.chess.turn() === this.playerColor;
   }
 
   get net(): NetInfo {
@@ -367,6 +478,8 @@ export class OnlineGame implements PlayableGame {
       opponentConnected: !!opp?.connected,
       drawOffer: !st?.drawOffer ? null : st.drawOffer === this.playerColor ? 'me' : 'them',
       rematch: !st?.rematch ? null : st.rematch === this.playerColor ? 'me' : 'them',
+      synced: !!st,
+      elsewhere: this.elsewhere,
     };
   }
 
@@ -387,6 +500,9 @@ export class OnlineGame implements PlayableGame {
   }
 
   async start() {
+    // El asiento se guarda al pasar a ser la partida actual: una conexión que se
+    // descarta antes no pisa el de la anterior.
+    if (this.seat && !this.isOver && !this.disposed) localStorage.setItem(NET_KEY, JSON.stringify(this.seat));
     await this.persist();
     if (this.chess.turn() === this.playerColor) this.timer.reset();
     this.events.onChange();
@@ -429,19 +545,26 @@ export class OnlineGame implements PlayableGame {
     await this.persist();
   }
 
-  /** Salir de la partida. Si sigue en juego y hay rival, cuenta como abandono. */
+  /**
+   * Salir de la partida. Si sigue en juego y hay rival, cuenta como abandono;
+   * sin jugadas, se cierra la sala y no queda en el historial.
+   */
   dispose() {
     if (this.disposed) return;
-    if (!this.isOver && this.record.moves.length > 0) {
-      if (!this.waiting) this.send({ t: 'resign' });
-      this.record.termination = 'abandoned';
-      this.record.endedAt = new Date().toISOString();
-      void this.persist();
+    // Apartada por otra pestaña: la partida y su asiento son ahora de aquella.
+    if (!this.elsewhere) {
+      if (!this.isOver && this.record.moves.length > 0) {
+        if (!this.waiting) this.send({ t: 'resign' });
+        this.record.termination = 'abandoned';
+        this.record.endedAt = new Date().toISOString();
+        void this.persist();
+      } else if (!this.isOver) {
+        if (this.ws?.readyState === WebSocket.OPEN) this.send({ t: 'leave' });
+        this.discard();
+      }
+      this.forgetSeat();
     }
-    this.disposed = true;
-    localStorage.removeItem(NET_KEY);
-    this.ws?.close();
-    this.ws = null;
+    this.shutdown();
   }
 
   private send(msg: object) {
@@ -464,6 +587,7 @@ export class OnlineGame implements PlayableGame {
   }
 
   private persist(record = this.record) {
+    if (this.discarded && record === this.record) return Promise.resolve();
     return saveGame(record).catch((e) => this.events.onError(`No se pudo guardar: ${String(e)}`));
   }
 }

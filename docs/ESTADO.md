@@ -40,7 +40,7 @@ trabajo.
 | Favoritas | Estrella en el historial, el resumen y las últimas partidas, y filtro «Favoritas». Se sincronizan con la cuenta dentro de los ajustes. |
 | Versión de PC | Opción A, «La mesa», de `docs/propuestas/escritorio.html`: barra lateral, inicio con un tablero en el que se juega, historial en dos columnas y partida con el tablero a la altura de la pantalla. Desde 900 px de ancho y 501 de alto. |
 
-Pruebas: `npm test` (263, incluidas las del entrenador de amenazas, las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
+Pruebas: `npm test` (274, incluidas las del entrenador de amenazas, las de 960 con perft publicados y las del reparto de tiempo de la IA, las del reto diario, la racha, la práctica y las de cuentas y amigos de punta a punta, reloj, revancha e IA que te conoce).
 
 **Entrenador, colección y logros publicados el 2026-12-22** (versión
 `0731a7cb`, sin migración ni recursos; la anterior era `c9f4ebe7`). Comprobado
@@ -211,6 +211,13 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     1280×800. Con un jugador torpe simulado en los finales básicos: 1097 jugadas,
     121 paradas, ninguna por una jugada que aún ganaba. En línea, 91 comprobaciones sin
     fallos y una jugada sin conexión. Falta el teléfono.
+30. **Invitaciones y salas estancadas** (arregladas el 2026-12-26, **sin publicar**;
+    sin migración, pero sí cambia el Worker). El usuario vio filas «Sin terminar ·
+    0 jugadas» e invitaciones que llegaban tarde. Siete causas, reproducidas con
+    dos cuentas: ver «Salas sin empezar y conexión» en `docs/ARQUITECTURA.md`. La
+    invitación pasa de tardar 27 s a 10 como mucho. Las partidas sin jugadas ni
+    resultado se borran del historial al dejarlas y al arrancar. Falta probarlo en
+    un móvil que se duerme de verdad.
 29. **Favoritas y versión de PC** (publicadas el 2026-12-23, versión `c426e580`; sin
     migración ni cambios en el Worker; la anterior era `c5ceb7a6`). El usuario pidió poder destacar partidas y
     dijo que en PC la web se sentía vacía; eligió «La mesa». En móvil solo cambian
@@ -218,9 +225,7 @@ Lo hecho se queda tachado para tener la historia; lo pendiente va en negrita.
     estrella del resumen: el resto salió idéntico píxel a píxel. Sincronización
     entre dos perfiles probada con `wrangler dev`. Falta el teléfono y un PC de
     verdad. «Amigos» sin cuenta sigue casi vacía en PC.
-28. **Por comprobar: invitación mientras entrenas.** Leyendo el código, aceptar
-    una invitación con el reto, las amenazas o el remate abiertos no los cierra
-    (`startGame` y `startOnline` solo salen del repaso). Sin reproducir.
+28. ~~Invitación aceptada mientras entrenas~~: era cierto; arreglado en el punto 30.
 
 14. ~~Recompensa por racha del reto~~: hecha el 2026-12-14. El usuario eligió
     la llama junto al nombre (C) entre avatar, banner y llama

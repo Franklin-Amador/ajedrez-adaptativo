@@ -7,7 +7,7 @@ import { createChess, random960, STANDARD_ID, startFen960 } from '../shared/ches
 import { TIME_GROUPS } from './clock';
 import { LocalGame, localOutcome, rematchOptions, sideName as localName, type LocalOptions } from './local';
 import { LocalView } from './local-view';
-import { OnlineGame, savedSeat, type ClockSetting, type OnlineStart } from './online';
+import { OnlineGame, RoomError, savedSeat, type ClockSetting, type OnlineStart } from './online';
 import { pieceIcon, pieceSvg, type PieceType } from './pieces';
 import { ACHIEVEMENTS, evaluate, markSeen, takeNew, type AchievementState } from './achievements';
 import { AVATARS, avatarSvg, effectiveAvatar, loadAvatar, saveAvatar } from './avatars';
@@ -58,7 +58,7 @@ import { fmtMove, reviewGame, rivalName, uciToSan, type GameReview, type Moment 
 import { classify, QUALITY_INFO, QUALITY_ORDER, type MoveQuality } from './score';
 import { computeStats } from './stats';
 import { explainMove, TACTIC_LABEL } from './tactics';
-import { allGames, exportJson, exportPgn, getGame, importGames, saveGame } from './storage';
+import { allGames, deleteGame, emptyGames, exportJson, exportPgn, getGame, importGames, saveGame } from './storage';
 import { addFavs } from './favorites';
 import { fitLatest, HistoryList, paintStars, renderLatest, starButton, type ListDeps } from './game-list';
 import { Mesa } from './mesa';
@@ -134,8 +134,18 @@ let game: PlayableGame | null = null;
 const online = () => (game instanceof OnlineGame ? game : null);
 /** La partida actual si es de dos en este teléfono. */
 const local = () => (game instanceof LocalGame ? game : null);
-/** Invitación enviada a un amigo para la sala en la que esperas. */
-let sentInvite: { id: string; to: string; code: string } | null = null;
+/** Invitación enviada a un amigo para la sala en la que esperas (se guarda por si recargas). */
+let sentInvite: { id: string; to: string; code: string; at: number } | null = null;
+const INVITE_KEY = 'ajedrez.invite';
+const INVITE_MS = 10 * 60 * 1000; // lo que dura en el servidor
+let inviteTimer = 0;
+const inviteExpired = () => !!sentInvite && Date.now() - sentInvite.at >= INVITE_MS;
+/** Cuenta las partidas pedidas: una conexión que tarda no pisa lo que se eligió después. */
+let startSeq = 0;
+/** El aviso flotante a la vista lleva a la partida. */
+let toastGo = false;
+/** La partida actual está a la vista (no el inicio, un entrenador ni un repaso). */
+const looking = () => document.body.classList.contains('view-game') && !review && !pz && !th && !fin;
 let orientation: Color = 'w';
 /** Repaso de una partida: posición tras `index` jugadas (0 = inicial). */
 let review: { rec: GameRecord; index: number } | null = null;
@@ -213,10 +223,10 @@ function describeOngoing(g: PlayableGame): { title: string; turn: string } {
     return { title: `${localName(r, 'w')} – ${localName(r, 'b')}${gameTags(r)}`, turn: `turno de ${localName(r, g.chess.turn())}` };
   if (g instanceof OnlineGame) {
     const rival = g.net.opponentName ?? 'tu rival';
-    const turn = g.waiting
-      ? `esperando rival · sala ${g.net.code}`
-      : !g.net.connected
-        ? 'sin conexión con el servidor'
+    const turn = !g.net.connected
+      ? 'sin conexión con el servidor'
+      : g.waiting
+        ? `esperando rival · sala ${g.net.code}`
         : g.movable()
           ? 'te toca'
           : `le toca a ${rival}`;
@@ -360,6 +370,7 @@ function soundForNewMove() {
 }
 
 function render() {
+  if (toastGo && looking()) hideToast();
   document.body.classList.toggle('local-mode', !!local() && !review && !pz && !th && !fin);
   syncMesa();
   if (pz) return renderPuzzle();
@@ -440,6 +451,8 @@ const localMsg = (text: string) => ($('local-msg').textContent = text);
 $('local-back').addEventListener('click', () => showView('home'));
 
 function startLocal(opts: LocalOptions | { resume: GameRecord }) {
+  startSeq++;
+  leaveGame();
   dropSentInvite();
   game?.dispose();
   el.dlgSummary.close();
@@ -542,10 +555,14 @@ function renderStatus() {
   el.draw.hidden = !og || game.isOver || og.waiting;
   if (game.isOver) {
     el.status.textContent = resultText(r);
-  } else if (og && net && og.waiting) {
-    el.status.textContent = `Esperando rival · comparte el código ${net.code}`;
+  } else if (net?.elsewhere) {
+    el.status.textContent = 'Conectado desde otro sitio';
   } else if (net && !net.connected) {
     el.status.textContent = 'Sin conexión con el servidor; reintentando…';
+  } else if (net && !net.synced) {
+    el.status.textContent = 'Conectando con el servidor…';
+  } else if (og && net && og.waiting) {
+    el.status.textContent = `Esperando rival · comparte el código ${net.code}`;
   } else if (game.thinking) {
     el.status.textContent = net ? `Turno de ${net.opponentName ?? 'tu rival'}` : 'La IA está pensando…';
   } else {
@@ -584,16 +601,30 @@ function renderNetBar() {
   const net = og?.net;
   el.netActions.replaceChildren();
   let text = '';
-  if (og && net && og.waiting) {
-    text =
-      sentInvite?.code === net.code
-        ? `Invitaste a ${sentInvite.to}. Esperando a que entre (sala ${net.code}).`
-        : `Pásale a tu rival el código ${net.code} o el enlace.`;
+  if (net?.elsewhere) {
+    text = 'La partida está abierta en otra pestaña o dispositivo.';
+  } else if (og && net && !net.synced) {
+    // Aún no se sabe cómo está la sala: el estado de arriba lo dice.
+  } else if (og && net && og.waiting) {
+    const invite = sentInvite?.code === net.code ? sentInvite : null;
+    text = !invite
+      ? `Pásale a tu rival el código ${net.code} o el enlace.`
+      : inviteExpired()
+        ? `La invitación a ${invite.to} caducó.`
+        : `Invitaste a ${invite.to}. Esperando a que entre (sala ${net.code}).`;
+    if (invite && inviteExpired()) {
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.textContent = 'Volver a invitar';
+      again.disabled = reinviting;
+      again.onclick = () => void reinvite();
+      el.netActions.append(again);
+    }
     const share = document.createElement('button');
     share.type = 'button';
     share.textContent = 'Compartir enlace';
     share.onclick = () => void shareInvite(net.code, share);
-    el.netActions.append(share);
+    el.netActions.append(share, leaveButton('Cancelar sala', net.connected));
   } else if (og && net && og.isOver && net.opponentName) {
     // Revancha en la misma sala, con los colores cambiados.
     const rival = net.opponentName;
@@ -624,10 +655,51 @@ function renderNetBar() {
       text = 'Ofreciste tablas; esperando respuesta.';
     } else if (!net.opponentConnected) {
       text = `${net.opponentName ?? 'Tu rival'} se desconectó. La partida sigue cuando vuelva.`;
+      if (!og.record.moves.length) el.netActions.append(leaveButton('Salir sin jugar', net.connected));
     }
   }
   el.netText.textContent = text;
   el.netBar.hidden = !text;
+}
+
+/** Salir de una sala en la que aún no se ha jugado. */
+function leaveButton(label: string, enabled: boolean): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ghost';
+  b.textContent = label;
+  b.disabled = !enabled;
+  b.onclick = () => {
+    const og = online();
+    if (!og || og.record.moves.length) return;
+    dropSentInvite();
+    og.dispose();
+    dropGame();
+  };
+  return b;
+}
+
+/** La partida en red actual desaparece (sala cancelada o perdida). */
+function dropGame(notice?: string) {
+  // Si está entrenando o repasando, no se le saca de ahí.
+  const watching = looking();
+  game = null;
+  localStorage.removeItem(CURRENT_KEY);
+  dropSentInvite();
+  el.dlgSummary.close();
+  if (toastGo) hideToast();
+  el.status.textContent = 'Sin partida';
+  el.meta.textContent = '';
+  el.netBar.hidden = true;
+  if (watching) showView('home');
+  else {
+    render();
+    if (onHome()) {
+      void renderHome();
+      refreshHomeTab();
+    }
+  }
+  if (notice) showToast(notice, null);
 }
 
 function resultText(r: GameRecord): string {
@@ -981,6 +1053,13 @@ function askPromotion(color: Color): Promise<string | undefined> {
 
 const gameEvents = {
   onChange: () => {
+    const og = online();
+    if (sentInvite && og && !og.waiting) {
+      setSentInvite(null);
+      poller.setFast(friendsVisible());
+    }
+    // La sala anterior sigue en pie: el enlace con el que se abrió la app ya no se guarda.
+    if (og?.net.synced) pendingLink = null;
     render();
     if (onHome()) renderContinue();
     void maybeShowSummary();
@@ -989,17 +1068,48 @@ const gameEvents = {
     el.status.textContent = msg;
   },
   // Revancha: la misma sala, otra partida (con los colores cambiados).
-  onRestart: () => {
-    const og = online();
-    if (!og) return;
+  onRestart: (og: OnlineGame) => {
+    if (og !== game) return;
+    const away = !looking();
     el.dlgSummary.close();
     summaryShownFor = null;
-    setGame(og);
+    if (review) {
+      // Repasando: la partida nueva empieza sin sacarte del repaso.
+      localStorage.setItem(CURRENT_KEY, og.record.id);
+      void og.start();
+    } else setGame(og);
+    if (away) tellOpponent(og);
+  },
+  onOpponent: (og: OnlineGame) => {
+    if (og === game && !looking()) tellOpponent(og);
+  },
+  onLost: (og: OnlineGame, reason: string) => {
+    if (og !== game) return;
+    dropGame(reason);
+    if (pendingLink) openInvite(pendingLink);
+    pendingLink = null;
   },
 };
 
+/** Código del enlace de invitación, por si la sala que se reanuda resulta no existir. */
+let pendingLink: string | null = null;
+
+function tellOpponent(og: OnlineGame) {
+  showToast(`${og.net.opponentName ?? og.record.opponentName ?? 'Tu rival'} ya está en la sala.`, null, true);
+}
+
+/** Deja lo que haya en pantalla y enseña la partida. */
+function goToGame() {
+  if (!game) return;
+  // Con 'cancel': cerrar sin valor repetiría la última acción de «Nueva partida».
+  document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close('cancel'));
+  leaveGame();
+  showView('game');
+}
+
 /** Pone una partida (de IA, en red o local) como la actual. */
 function setGame(g: PlayableGame) {
+  if (toastGo) hideToast();
   game = g;
   review = null;
   // Una partida reanudada que ya había terminado no vuelve a abrir el resumen.
@@ -1011,21 +1121,37 @@ function setGame(g: PlayableGame) {
   void syncWakeLock();
 }
 
-/** Conecta a una sala. Devuelve el error, si lo hubo. */
-async function startOnline(start: OnlineStart): Promise<string | null> {
+/**
+ * Conecta a una sala y, solo si sale bien, deja la partida anterior. Devuelve
+ * null, el error, o undefined si mientras tanto se eligió otra cosa.
+ */
+async function startOnline(start: OnlineStart): Promise<Error | null | undefined> {
+  const current = online();
+  // Ya estás en esa sala: entrar otra vez sería jugar contra ti.
+  if ('join' in start && current && !current.isOver && current.net.code === start.join.code.toUpperCase()) {
+    leaveGame();
+    return null;
+  }
+  const seq = ++startSeq;
+  if (!('resume' in start)) el.status.textContent = 'Conectando con el servidor…';
+  let next: OnlineGame;
+  try {
+    next = await OnlineGame.connect(engine, gameEvents, start);
+  } catch (err) {
+    if (seq !== startSeq) return undefined;
+    if (game) render();
+    else el.status.textContent = 'Sin partida';
+    return err instanceof Error ? err : new Error(String(err));
+  }
+  if (seq !== startSeq) {
+    next.dispose();
+    return undefined;
+  }
+  leaveGame();
   dropSentInvite();
   game?.dispose();
-  game = null;
-  review = null;
-  el.status.textContent = 'Conectando con el servidor…';
-  render();
-  try {
-    setGame(await OnlineGame.connect(engine, gameEvents, start));
-    return null;
-  } catch (err) {
-    el.status.textContent = 'Sin partida';
-    return err instanceof Error ? err.message : String(err);
-  }
+  setGame(next);
+  return null;
 }
 
 /** Tu perfil para la IA que te conoce; solo si la partida lo usa. */
@@ -1035,6 +1161,8 @@ async function profileFor(opts: ConstructorParameters<typeof Game>[2]): Promise<
 }
 
 async function startGame(opts: ConstructorParameters<typeof Game>[2]) {
+  startSeq++;
+  leaveGame();
   dropSentInvite();
   game?.dispose();
   review = null;
@@ -1224,7 +1352,8 @@ el.dlgNew.addEventListener('close', async () => {
       ? { create: { name, color: choice as Color | 'random', clock: parseClock(clockPref), ...(variant ? { variant } : {}) } }
       : { join: { code, name } },
   );
-  if (error) openNewGame(error);
+  if (error === undefined) return;
+  if (error) openNewGame(error.message);
   else {
     el.netCode.value = '';
     showView('game');
@@ -1421,7 +1550,7 @@ function showView(v: View) {
   } else render();
   void syncWakeLock();
   syncUpdateBar();
-  poller.setFast(friendsVisible() || !!sentInvite);
+  poller.setFast(friendsVisible() || waitingFriend());
   window.scrollTo(0, 0);
 }
 
@@ -1441,7 +1570,7 @@ function showHomeTab(t: HomeTab) {
     poller.kick();
     void refreshPush();
   }
-  poller.setFast(friendsVisible() || !!sentInvite);
+  poller.setFast(friendsVisible() || waitingFriend());
   if (changed) window.scrollTo(0, 0);
   if (changed && t === 'play') void renderWide();
 }
@@ -2305,6 +2434,8 @@ async function renderMyProfile() {
 
 /** Invitaciones que el usuario cerró con "Ahora no" (no se vuelven a mostrar). */
 const dismissedInvites = new Set<string>();
+/** Invitación con la que se está entrando: un segundo toque no entra dos veces. */
+let joining: string | null = null;
 
 const poller = new FriendPoller(
   () => !!cachedUser() && accountsSupported(),
@@ -2563,15 +2694,15 @@ function friendsChanged() {
     const mine = st.sent.find((x) => x.id === sentInvite!.id);
     if (mine?.status === 'declined') {
       showToast(`${sentInvite.to} no puede jugar ahora.`, null);
-      sentInvite = null;
+      setSentInvite(null);
       render();
-    } else if (!online()?.waiting) sentInvite = null;
+    } else if (!online()?.waiting) setSentInvite(null);
   }
   // Quien recibe: aviso de la invitación más reciente.
-  const inv = st?.invites.find((i) => !dismissedInvites.has(i.id));
-  if (inv) showToast(`${inv.from} te invita a jugar.`, inv.id);
+  const inv = st?.invites.find((i) => !dismissedInvites.has(i.id) && i.id !== joining);
+  if (inv && !toastGo) showToast(`${inv.from} te invita a jugar.`, inv.id);
   else if (toastInvite && !st?.invites.some((i) => i.id === toastInvite)) hideToast();
-  poller.setFast(friendsVisible() || !!sentInvite);
+  poller.setFast(friendsVisible() || waitingFriend());
   if (friendsVisible()) renderFriends();
   if (onHome() && homeTab === 'play') void renderDailyCard();
   if (pz?.run.over) render();
@@ -2583,20 +2714,22 @@ let toastInvite: string | null = null;
 let toastTimer = 0;
 let toastActive = false;
 
-function showToast(text: string, inviteId: string | null) {
+function showToast(text: string, inviteId: string | null, go = false) {
   // La misma invitación ya a la vista y en su sitio: nada que hacer.
   if (toastActive && inviteId && inviteId === toastInvite && toast.parentElement === toastHost()) return;
   $('it-text').textContent = text;
   toastInvite = inviteId;
-  $('it-yes').hidden = !inviteId;
-  $('it-yes').textContent = inviteId && gameAtStake() ? 'Dejar mi partida y jugar' : 'Jugar';
+  toastGo = go;
+  $('it-yes').hidden = !inviteId && !go;
+  $('it-yes').textContent = go ? 'Ir a la partida' : inviteId && gameAtStake() ? 'Dejar mi partida y jugar' : 'Jugar';
   $('it-no').textContent = inviteId ? 'Ahora no' : 'Vale';
   clearTimeout(toastTimer);
   toastActive = true;
   placeToast();
   if (inviteId && inviteId !== soundedInvite) play('notify');
   soundedInvite = inviteId;
-  if (!inviteId) toastTimer = window.setTimeout(hideToast, 6000);
+  // El de ir a la partida se queda hasta que se toque o se mire la partida.
+  if (!inviteId && !go) toastTimer = window.setTimeout(hideToast, 6000);
 }
 
 let soundedInvite: string | null = null;
@@ -2625,6 +2758,7 @@ function hideToast() {
   clearTimeout(toastTimer);
   toastActive = false;
   toastInvite = null;
+  toastGo = false;
   if (toast.matches(':popover-open')) toast.hidePopover();
 }
 
@@ -2640,55 +2774,138 @@ $('it-no').addEventListener('click', () => {
 });
 $('it-yes').addEventListener('click', () => {
   const id = toastInvite;
+  const go = toastGo;
   hideToast();
-  if (id) void acceptInvite(id);
+  if (go) goToGame();
+  else if (id) void acceptInvite(id);
 });
 
-/** Entra en la sala del amigo. */
+/** Entra en la sala del amigo y después contesta a la invitación. */
 async function acceptInvite(id: string) {
-  dismissedInvites.add(id);
-  let code: string | undefined;
-  try {
-    code = (await answerInvite(id, true)).code;
-  } catch (e) {
-    showToast(errText(e), null);
-    poller.kick();
-    return;
+  if (joining) return;
+  const inv = poller.state?.invites.find((i) => i.id === id);
+  if (!inv) {
+    showToast('La invitación ya no está disponible.', null);
+    return poller.kick();
   }
-  if (!code) return;
-  const error = await startOnline({ join: { code, name: cachedUser() ?? '' } });
-  poller.kick();
-  if (error) return showToast(error, null);
+  joining = id;
+  hideToast();
+  const error = await startOnline({ join: { code: inv.code, name: cachedUser() ?? '' } });
+  joining = null;
+  if (error === undefined) return;
+  // Fallo de red: la invitación se queda para volver a intentarlo.
+  if (error && !(error instanceof RoomError))
+    return showToast(`No se pudo conectar. La invitación de ${inv.from} sigue en pie.`, id);
+  dismissedInvites.add(id);
+  void answerInvite(id, true)
+    .catch(() => undefined)
+    .finally(() => poller.kick());
+  if (error) return showToast(`${inv.from} ya no está en la sala.`, null);
   friendDlg.close();
   showView('game');
 }
 
+let inviting = false;
+let reinviting = false;
+
 /** Crea una sala y le manda el código al amigo. */
 async function inviteFriend(username: string) {
-  frMsg('');
-  const prefs = readPrefs();
-  const variant = prefs.netVariant === '960' ? ({ variant: '960' } as const) : {};
-  const error = await startOnline({ create: { name: cachedUser() ?? '', color: 'random', clock: parseClock(prefs.clock), ...variant } });
-  const code = online()?.net.code;
-  if (error || !code) {
-    frMsg(error ?? 'No se pudo crear la sala.', true);
+  if (inviting) return;
+  inviting = true;
+  try {
+    frMsg('');
+    const prefs = readPrefs();
+    const variant = prefs.netVariant === '960' ? ({ variant: '960' } as const) : {};
+    const error = await startOnline({ create: { name: cachedUser() ?? '', color: 'random', clock: parseClock(prefs.clock), ...variant } });
+    if (error === undefined) return;
+    const room = online();
+    if (error || !room) {
+      frMsg(error?.message ?? 'No se pudo crear la sala.', true);
+      return;
+    }
+    friendDlg.close();
+    showView('game');
+    try {
+      await sendRoomInvite(room, username);
+    } catch (e) {
+      const text = `${errText(e)} La sala ${room.net.code} sigue abierta: puedes pasarle el código.`;
+      frMsg(text, true);
+      showToast(text, null);
+    }
+    poller.kick();
+  } finally {
+    inviting = false;
+  }
+}
+
+/** Avisa al amigo. Si mientras se enviaba saliste de la sala, se retira. */
+async function sendRoomInvite(room: OnlineGame, username: string) {
+  const code = room.net.code;
+  const { id } = await sendInvite(username, code);
+  if (game !== room || room.closed || !room.waiting) {
+    void cancelInvite(id).catch(() => undefined);
     return;
   }
+  setSentInvite({ id, to: username, code, at: Date.now() });
+  poller.setFast(true);
+  render();
+}
+
+/** La invitación caducó: se vuelve a avisar, con la misma sala. */
+async function reinvite() {
+  const room = online();
+  const old = sentInvite;
+  if (!room || !old || reinviting) return;
+  reinviting = true;
+  render();
   try {
-    sentInvite = { id: (await sendInvite(username, code)).id, to: username, code };
+    await sendRoomInvite(room, old.to);
   } catch (e) {
-    frMsg(`${errText(e)} La sala ${code} sigue abierta: puedes pasarle el código.`, true);
+    showToast(errText(e), null);
   }
-  friendDlg.close();
-  showView('game');
+  reinviting = false;
+  render();
   poller.kick();
+}
+
+/** Esperando a un amigo invitado: se consulta más a menudo. */
+function waitingFriend() {
+  return !!sentInvite && !inviteExpired();
+}
+
+function setSentInvite(value: typeof sentInvite) {
+  sentInvite = value;
+  clearTimeout(inviteTimer);
+  if (!value) return localStorage.removeItem(INVITE_KEY);
+  localStorage.setItem(INVITE_KEY, JSON.stringify(value));
+  if (!inviteExpired()) inviteTimer = window.setTimeout(inviteTimedOut, value.at + INVITE_MS - Date.now());
+}
+
+function inviteTimedOut() {
+  if (!sentInvite || !online()?.waiting) return;
+  poller.setFast(friendsVisible());
+  render();
+  if (!looking()) showToast(`La invitación a ${sentInvite.to} caducó.`, null, true);
+}
+
+/** Tras recargar, recupera a quién invitaste si se ha vuelto a esa misma sala. */
+function restoreInvite() {
+  let saved: typeof sentInvite = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(INVITE_KEY) ?? 'null');
+  } catch {
+    // Dato estropeado: se descarta.
+  }
+  const room = online();
+  if (saved && room?.waiting && saved.code === room.net.code) setSentInvite(saved);
+  else localStorage.removeItem(INVITE_KEY);
 }
 
 /** Si dejas la sala antes de que llegue el amigo, se retira la invitación. */
 function dropSentInvite() {
   if (!sentInvite) return;
   void cancelInvite(sentInvite.id).catch(() => undefined);
-  sentInvite = null;
+  setSentInvite(null);
 }
 
 function fpMsg(text: string, error = false) {
@@ -3766,8 +3983,8 @@ async function boot() {
   if (resume && resume.mode === 'vs-human' && resume.result === '*' && resume.termination === 'ongoing') {
     // Vuelve a la sala si el servidor la conserva; si no, queda abandonada.
     const error = savedSeat()?.gameId === resume.id ? await startOnline({ resume }) : 'sin datos de la sala';
-    if (!error) resumed = true;
-    else {
+    if (error === null) resumed = true;
+    else if (error) {
       resume.termination = 'abandoned';
       resume.endedAt = new Date().toISOString();
       await saveGame(resume).catch(() => undefined);
@@ -3785,16 +4002,26 @@ async function boot() {
       localStorage.removeItem(CURRENT_KEY);
     }
   }
+  restoreInvite();
+  await cleanEmptyGames().catch(() => undefined);
   renderHome();
   renderAccountInfo();
   scheduleSync(0);
   if (shortcut === 'invitacion') openFromPush();
   else poller.kick();
   void refreshPush();
+  if (invite && online() && !game!.isOver && !online()!.net.synced) pendingLink = invite;
   if (invite && !(online() && !game!.isOver)) openInvite(invite);
   else if (shortcut === 'amigos') openProfile(true);
   // Con una partida a medias, el atajo no la tira: se queda en ella.
   else if (shortcut === 'ia' && !resumed) openNewGame(undefined, 'ai');
+}
+
+/** Partidas que se quedaron sin empezar (de versiones anteriores o al cerrar la app). */
+async function cleanEmptyGames() {
+  const games = await allGames();
+  const keep = [game?.record.id, localStorage.getItem(CURRENT_KEY), savedSeat()?.gameId];
+  await Promise.all(emptyGames(games, keep).map(deleteGame));
 }
 
 void boot();

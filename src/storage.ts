@@ -52,6 +52,14 @@ export function deleteGame(id: string): Promise<undefined> {
   return tx('readwrite', (s) => s.delete(id));
 }
 
+/**
+ * Partidas que no llegaron a empezar (sin jugadas ni resultado) y se pueden
+ * borrar. `keep`: las que siguen en uso.
+ */
+export function emptyGames(games: GameRecord[], keep: (string | null | undefined)[]): string[] {
+  return games.filter((g) => g.moves.length === 0 && g.result === '*' && !keep.includes(g.id)).map((g) => g.id);
+}
+
 /** Descarga un archivo generado en el navegador. */
 export function download(filename: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));

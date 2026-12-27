@@ -217,17 +217,44 @@ WebSocket (`ChessRoom` no cambia) y manda el código a `POST /api/invite`; el
 amigo lo recibe en su siguiente consulta, y al aceptar recibe el código y entra
 como en un enlace de invitación. Caduca a los 10 min; una nueva a la misma
 persona reemplaza a la anterior; rechazar se le cuenta una vez a quien invitó;
-salir de la sala antes la retira.
+salir de la sala antes la retira (también si se sale mientras se envía).
+
+- Al aceptar se entra primero en la sala, con el código que ya trae la consulta,
+  y se contesta después: si falla la red, la invitación sigue. Si la sala no
+  existe o está llena, se retira y se dice.
+- Quien invita guarda la invitación en `ajedrez.invite` (id, nombre, código,
+  hora) y la recupera al reanudar esa sala. A los 10 min sin que entre se avisa
+  y se puede «Volver a invitar» a la misma sala.
+
+**Salas sin empezar y conexión (2026-12-26).** Sin migración.
+
+- `leave` de alguien sentado, sin jugadas ni resultado, cierra y borra la sala
+  (`RoomManager.abandon`): al otro le llega `error` con `fatal` y
+  «X salió antes de empezar.», que los clientes anteriores ya entendían. Con
+  jugadas o terminada, `leave` solo desconecta.
+- El cliente manda `leave` al dejar una sala sin jugadas, y las partidas sin
+  jugadas (de cualquier modalidad) se borran del historial al dejarlas y al
+  arrancar. Nunca una con jugadas o con resultado.
+- No se espera al `onclose` del navegador: al volver a primer plano, con
+  `online` o `pageshow`, y en el latido de 25 s, un `ping` sin respuesta da la
+  conexión por muerta y se abre otra. Un intento que no contesta en 10 s cuenta
+  como fallido. Una partida terminada no se reconecta.
+- Cierre 4000 (la partida se abrió en otro sitio): no se reintenta hasta que esa
+  pestaña vuelve a primer plano.
+- Reanudar sin red no abandona la partida: queda en pantalla reintentando y solo
+  se da por perdida si el servidor dice que la sala no existe.
+- La partida anterior se deja solo cuando la conexión nueva sale bien.
 
 **Presencia y avisos: consulta periódica, no WebSocket.** `POST
 /api/friends/poll` hace de latido y devuelve amigos (con en línea), solicitudes,
-bloqueados e invitaciones. La app lo llama cada 30 s mientras está a la vista
-(10 s con la lista abierta o esperando a un invitado) y deja de llamar en
-segundo plano; "en línea" = consulta en los últimos 2 min. La presencia se
-escribe como mucho cada 50 s (`ON CONFLICT ... WHERE`), así una app abierta
-cuesta ~120 peticiones y ~70 escrituras D1 por hora. Con el plan gratuito
-(100 000 peticiones y 100 000 escrituras al día) da para cientos de horas de
-app abierta al día, de sobra para este juego.
+bloqueados e invitaciones. La app lo llama cada 10 s mientras está a la vista
+(5 s con la lista abierta o esperando a un invitado) y deja de llamar en
+segundo plano; "en línea" = consulta en los últimos 2 min. Una consulta que no
+contesta en 12 s se abandona. La presencia se escribe como mucho cada 50 s
+(`ON CONFLICT ... WHERE`), así una app abierta cuesta ~360 peticiones (720
+esperando) y ~70 escrituras D1 por hora. Con el plan gratuito (100 000
+peticiones y 100 000 escrituras al día) da para unas 270 horas de app abierta
+al día, de sobra para este juego.
 
 Alternativa descartada por ahora: un Durable Object de presencia con
 WebSockets hibernados. Avisos instantáneos, pero es otro servicio que mantener
@@ -290,7 +317,7 @@ rendido, los que acababan el anterior. `POST /api/daily` ya lee las filas de
 los últimos 400 días para responder, así que la recalcula ahí y solo escribe
 las que cambian (resolver un día atrasado en otro teléfono alarga las
 siguientes). La consulta de amigos solo lee la última fila de cada uno, igual
-que antes; calcularla allí costaría leer el historial cada 10-30 s por amigo.
+que antes; calcularla allí costaría leer el historial cada 5-10 s por amigo.
 Si un amigo no ha abierto la app desde esta versión, su racha guardada es 0.
 La app decide si sigue viva con su propia fecha (`liveStreak`).
 

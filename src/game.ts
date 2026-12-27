@@ -7,7 +7,7 @@ import { createChess, engineFen } from '../shared/chess960.js';
 import { aiThinkMs, parseTimeControl, remainingMs, type TimeControl } from './clock';
 import { Engine } from './engine';
 import { chooseMove, type PlayerProfile } from './exploit';
-import { saveGame } from './storage';
+import { deleteGame, saveGame } from './storage';
 import { AI_REV, SCHEMA_VERSION, type Color, type GameRecord, type MoveRecord, type Result, type Score, type Termination } from './types';
 
 export interface GameEvents {
@@ -130,6 +130,8 @@ export class Game implements PlayableGame {
   /** Análisis de la posición actual, en curso o terminado. */
   private currentAnalysis: Promise<{ score?: Score; bestUci?: string }> | null = null;
   private disposed = false;
+  /** Se dejó sin jugadas: borrada del historial, no se vuelve a guardar. */
+  private discarded = false;
   thinking = false;
 
   constructor(
@@ -180,7 +182,9 @@ export class Game implements PlayableGame {
   /** Arranca (o reanuda) el flujo: si le toca a la IA, mueve. */
   async start() {
     await this.engine.ready;
+    if (this.disposed) return;
     await this.persist();
+    if (this.disposed) return;
     this.analyseCurrent();
     if (this.tc && !this.isOver) this.flagWatch = window.setInterval(() => this.checkPlayerTime(), 200);
     if (this.chess.turn() === this.playerColor) this.timer.reset();
@@ -241,6 +245,9 @@ export class Game implements PlayableGame {
       this.record.termination = 'abandoned';
       this.record.endedAt = new Date().toISOString();
       void this.persist();
+    } else if (!this.isOver) {
+      this.discarded = true;
+      void deleteGame(this.record.id).catch(() => undefined);
     }
   }
 
@@ -415,6 +422,7 @@ export class Game implements PlayableGame {
   }
 
   private persist() {
+    if (this.discarded) return Promise.resolve();
     return saveGame(this.record).catch((e) => this.events.onError(`No se pudo guardar: ${String(e)}`));
   }
 }

@@ -181,6 +181,17 @@ export class RoomManager {
     return { error: 'No perteneces a esa sala.' };
   }
 
+  /**
+   * Alguien se va a propósito antes de empezar (sin jugadas ni resultado): la
+   * sala ya no sirve y se borra. Con jugadas o terminada no se toca.
+   * @returns {boolean} true si la sala se cerró
+   */
+  abandon(room) {
+    if (room.result !== '*' || room.moves.length > 0 || this.rooms.get(room.code) !== room) return false;
+    this.rooms.delete(room.code);
+    return true;
+  }
+
   disconnect(room, color) {
     const p = room.players[color];
     if (p) p.connected = false;
@@ -410,8 +421,11 @@ export { ROOM_TTL_MS };
  * Si la sala vuelve a empezar (revancha), `restarted` avisa al transporte de
  * que los colores de las conexiones se intercambian. `resync`: no cambió nada,
  * pero quien mandó el mensaje debe recibir el estado (su pantalla iba por detrás).
+ * `closed`: alguien salió antes de empezar; el transporte manda `notice` al otro
+ * jugador, cierra su conexión y olvida la sala.
  * @returns {{ error?: string, fatal?: boolean, seat?: {room: Room, color: Color},
- *             joined?: object, changed?: Room, resync?: Room, leave?: boolean, restarted?: boolean }}
+ *             joined?: object, changed?: Room, resync?: Room, leave?: boolean, restarted?: boolean,
+ *             closed?: Room, notice?: object }}
  */
 export function applyMessage(rooms, seat, msg, newCode) {
   switch (msg?.t) {
@@ -452,8 +466,11 @@ export function applyMessage(rooms, seat, msg, newCode) {
       if (!seat) return { error: 'No estás en ninguna sala.' };
       return { changed: rooms.checkTime(seat.room) ? seat.room : undefined };
     }
-    case 'leave':
-      return { leave: true };
+    case 'leave': {
+      if (!seat || !rooms.abandon(seat.room)) return { leave: true };
+      const name = seat.room.players[seat.color]?.name ?? 'Tu rival';
+      return { leave: true, closed: seat.room, notice: { t: 'error', fatal: true, msg: `${name} salió antes de empezar.` } };
+    }
     default:
       return { error: 'Acción desconocida.' };
   }

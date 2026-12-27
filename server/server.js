@@ -96,7 +96,10 @@ function broadcast(room) {
 function attach(ws, room, color) {
   const conns = sockets.get(room.code) ?? {};
   // Si ese jugador ya tenía otra conexión abierta (otra pestaña), se cierra.
-  if (conns[color] && conns[color] !== ws) conns[color].close(4000, 'Conectado desde otro sitio');
+  if (conns[color] && conns[color] !== ws) {
+    conns[color].seat = null; // ya no habla por ese jugador
+    conns[color].close(4000, 'Conectado desde otro sitio');
+  }
   conns[color] = ws;
   sockets.set(room.code, conns);
   ws.seat = { room, color };
@@ -112,6 +115,17 @@ function detach(ws) {
     rooms.disconnect(seat.room, seat.color);
     broadcast(seat.room);
   }
+}
+
+/** Sala cerrada antes de empezar: se avisa al otro jugador y se cortan las conexiones. */
+function closeRoom(leaver, room, notice) {
+  for (const ws of Object.values(sockets.get(room.code) ?? {})) {
+    ws.seat = null;
+    if (ws === leaver) continue;
+    send(ws, notice);
+    ws.close(1000, 'Sala cerrada');
+  }
+  sockets.delete(room.code);
 }
 
 /** Revancha: las conexiones cambian de color y se les avisa. */
@@ -161,6 +175,7 @@ function onMessage(ws, text, limiter) {
   }
   if (msg?.t === 'create' || msg?.t === 'join' || msg?.t === 'rejoin') detach(ws);
   const r = applyMessage(rooms, ws.seat, msg);
+  if (r.closed) return closeRoom(ws, r.closed, r.notice);
   if (r.leave) return detach(ws);
   if (r.error) send(ws, { t: 'error', msg: r.error, fatal: r.fatal });
   if (r.seat) {

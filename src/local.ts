@@ -11,7 +11,7 @@ import { createChess, engineFen } from '../shared/chess960.js';
 import { parseTimeControl, remainingMs, type TimeControl } from './clock';
 import type { Engine } from './engine';
 import { boardEnd, cannotMate, movableMap, MoveTimer, newId, type ClockView, type PlayableGame } from './game';
-import { saveGame } from './storage';
+import { deleteGame, saveGame } from './storage';
 import { SCHEMA_VERSION, type Color, type GameRecord, type Result, type Score, type Termination } from './types';
 
 export interface LocalOptions {
@@ -32,6 +32,7 @@ export interface LocalEvents {
 export interface LocalDeps {
   timer: Pick<MoveTimer, 'reset' | 'elapsed'>;
   save: (g: GameRecord) => Promise<unknown>;
+  remove: (id: string) => Promise<unknown>;
 }
 
 export const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
@@ -75,6 +76,9 @@ export class LocalGame implements PlayableGame {
   /** Análisis de la posición tras k jugadas. */
   private analyses: Promise<Analysis>[] = [];
   private disposed = false;
+  private remove: LocalDeps['remove'];
+  /** Se dejó sin jugadas: borrada del historial, no se vuelve a guardar. */
+  private discarded = false;
 
   constructor(
     private engine: Pick<Engine, 'ready' | 'analyse' | 'newGame'>,
@@ -84,6 +88,7 @@ export class LocalGame implements PlayableGame {
   ) {
     this.timer = deps.timer ?? new MoveTimer();
     this.save = deps.save ?? saveGame;
+    this.remove = deps.remove ?? deleteGame;
     if ('resume' in opts) this.record = opts.resume;
     else {
       const whiteName = cleanName(opts.whiteName);
@@ -229,6 +234,9 @@ export class LocalGame implements PlayableGame {
       this.record.termination = 'abandoned';
       this.record.endedAt = new Date().toISOString();
       void this.persist();
+    } else if (!this.isOver) {
+      this.discarded = true;
+      void this.remove(this.record.id).catch(() => undefined);
     }
   }
 
@@ -294,6 +302,7 @@ export class LocalGame implements PlayableGame {
   }
 
   private persist() {
+    if (this.discarded) return Promise.resolve();
     return this.save(this.record).catch((e) => this.events.onError(`No se pudo guardar: ${String(e)}`));
   }
 }

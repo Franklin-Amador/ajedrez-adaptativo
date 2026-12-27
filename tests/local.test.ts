@@ -16,6 +16,7 @@ function setup(opts: LocalOptions | { resume: GameRecord } = {}, score: (fen: st
   const saved: GameRecord[] = [];
   const analyse = vi.fn(async (fen: string) => ({ bestUci: 'a2a3', score: score(fen) }));
   const errors: string[] = [];
+  const removed: string[] = [];
   const g = new LocalGame(
     { ready: Promise.resolve(), analyse, newGame: async () => undefined } as never,
     { onChange: () => undefined, onError: (m) => errors.push(m) },
@@ -23,12 +24,13 @@ function setup(opts: LocalOptions | { resume: GameRecord } = {}, score: (fen: st
     {
       timer: { reset: () => void (t.ms = 0), elapsed: () => t.ms },
       save: async (r) => saved.push(structuredClone(r)),
+      remove: async (id) => removed.push(id),
     },
   );
   const play = async (...ucis: string[]) => {
     for (const u of ucis) await g.playerMove(u.slice(0, 2), u.slice(2, 4), u[4]);
   };
-  return { g, t, saved, analyse, errors, play };
+  return { g, t, saved, removed, analyse, errors, play };
 }
 
 describe('partida en el mismo teléfono', () => {
@@ -145,6 +147,22 @@ describe('partida en el mismo teléfono', () => {
       expect(m.evalAfter).toEqual(score(moves[i + 1]?.fenBefore ?? g.chess.fen()));
     });
     g.dispose();
+  });
+
+  it('al dejarla sin jugadas se borra y no se vuelve a guardar; con jugadas, no', async () => {
+    const empty = setup();
+    await empty.g.start();
+    empty.g.dispose();
+    const saves = empty.saved.length;
+    await empty.g.whenAnalysed();
+    expect(empty.removed).toEqual([empty.g.record.id]);
+    expect(empty.saved.length).toBe(saves);
+    const played = setup();
+    await played.g.start();
+    await played.play('e2e4');
+    played.g.dispose();
+    expect(played.removed).toEqual([]);
+    expect(played.saved.at(-1)!.termination).toBe('abandoned');
   });
 
   it('se reanuda donde estaba, sin repetir lo ya analizado', async () => {
